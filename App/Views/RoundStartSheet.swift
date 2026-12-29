@@ -113,7 +113,7 @@ struct RoundStartSheet: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
         }
-        .presentationDetents([.medium, .large])
+        .answerSheet()
         .presentationBackground(NativeDesign.page)
     }
 

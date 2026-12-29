@@ -65,6 +65,15 @@ public sealed class CatalogWorkerTests
         Assert.Equal(["crime", "novels"], book.Shelves);
     }
 
+    /// <summary>193 fables of a few lines stood among the novels: "przypowieść" holds the word "powieść".</summary>
+    [Fact]
+    public void AParableIsNotANovel()
+    {
+        var detail = JsonSerializer.Deserialize<WlBookDetail>(
+            Detail.Replace("""[{"name":"powieść kryminalna"}]""", """[{"name":"Bajka"},{"name":"Przypowieść"}]"""))!;
+        Assert.Equal(["fairy-tales", "short-stories"], WolneLekturySource.Normalize("test-book", detail)!.Shelves);
+    }
+
     [Theory]
     [InlineData("kandyd", "kandyd_001.mp3 kandyd_001.mp3 kandyd_002.mp3", "kandyd_001.mp3 kandyd_002.mp3")]
     [InlineData("wells-wehikul-czasu", "wells-wehikul-czasu_001_epilog.mp3 wells-wehikul-czasu_002_rozdzial-i.mp3 wells-wehikul-czasu_013_rozdzial-xii.mp3",

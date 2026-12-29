@@ -84,13 +84,13 @@ struct CloudAlignmentView: View {
             .navigationTitle(AppLanguage.text("Audio and text"))
             .libraryLimitSheet($model.limit)
             .task {
-                obstacle = await gate.alignmentObstacle()
+                obstacle = await gate.obstacle(.synchronization)
                 // The status of a book already sent stays reachable after Premium has ended.
                 if model.draft.job == nil { model.limit = obstacle }
             }
             // The Premium page has closed: Premium may have been bought on it.
             .onChange(of: model.limit) { _, shown in
-                if shown == nil, obstacle != nil { Task { obstacle = await gate.alignmentObstacle() } }
+                if shown == nil, obstacle != nil { Task { obstacle = await gate.obstacle(.synchronization) } }
             }
             #if DEBUG
             .task {

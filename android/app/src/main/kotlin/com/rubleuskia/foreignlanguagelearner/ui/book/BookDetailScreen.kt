@@ -70,6 +70,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.library.YouTubeBadge
 import com.rubleuskia.foreignlanguagelearner.ui.library.coverFile
 import com.rubleuskia.foreignlanguagelearner.ui.library.resumeLabel
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.rememberOwnBookEntry
 import java.util.UUID
 
 private val COVER_HEIGHT = 260.dp
@@ -119,6 +120,7 @@ private fun BookDetailContent(
     coverHeight: Dp,
     viewModel: BookDetailViewModel,
 ) {
+    val ownBooks = rememberOwnBookEntry(navController)
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).testTag("book.detail")) {
         Box(Modifier.fillMaxWidth().height(coverHeight)) {
             BookCoverImage(
@@ -138,11 +140,7 @@ private fun BookDetailContent(
                 Text(item.title, style = MaterialTheme.typography.headlineMedium, modifier = Modifier.weight(1f))
                 LibraryItemMenu(
                     item = item,
-                    onUpdate = {
-                        navController.openPage(
-                            Route.ImportWizard(itemID = item.id.toString(), action = it.raw),
-                        )
-                    },
+                    onUpdate = { ownBooks.open(Route.ImportWizard(itemID = item.id.toString(), action = it.raw)) },
                     onFiles = { navController.openPage(Route.BookFiles(item.id.toString())) },
                 )
             }

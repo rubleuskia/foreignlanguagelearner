@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.network.cloud
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
 import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
+import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -24,7 +25,6 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.security.MessageDigest
-import java.util.UUID
 
 class CloudAlignmentClientTest {
     @get:Rule val folder = TemporaryFolder()
@@ -72,6 +72,54 @@ class CloudAlignmentClientTest {
         val error = runCatching { client.catalog() }.exceptionOrNull()
         assertEquals("Invalid catalog cursor.", (error as CloudAlignmentException).message)
         assertEquals(2, server.requestCount)
+    }
+
+    /** The open catalog has the free books under other ids: one book is shown once, free, with the cover and the length. */
+    @Test fun aFreeBookIsListedOnceWithTheCoverOfItsTwin() {
+        fun listed(id: String, page: String) = CatalogBook(
+            id = id,
+            title = id,
+            language = "pl",
+            author = "A",
+            genres = listOf("Nowela"),
+            shelves = listOf("short-stories"),
+            coverURL = "https://wolnelektury.pl/media/book/cover/$page.jpg",
+            duration = "26:55",
+            chapterCount = 1,
+            sourceURL = "https://wolnelektury.pl/katalog/lektura/$page/",
+            sourceVersion = "1",
+        )
+        val free = LibraryBook("katarynka", "Katarynka", "pl", bytes = 1, sha256 = "s")
+        val books = CatalogBook.merged(listOf(free), listOf(listed("wl-katarynka", "katarynka"), listed("wl-antek", "antek")))
+        assertEquals(listOf("katarynka", "wl-antek"), books.map { it.id })
+        val first = books.first()
+        assertEquals("https://wolnelektury.pl/media/book/cover/katarynka.jpg", first.coverURL)
+        assertEquals("26:55", first.duration)
+        assertEquals(listOf("Nowela"), first.genres)
+        assertEquals(listOf("ready", "short-stories"), first.shelves)
+        assertEquals(free, first.prepared)
+        // Without the open catalog the free books are still there.
+        assertEquals(listOf("" to null), CatalogBook.merged(listOf(free), emptyList()).map { it.duration to it.coverURL })
+    }
+
+    /** A guest reads the open catalog: the same pages, without an account. */
+    @Test fun theOpenCatalogIsAskedForWithoutTheAccount() = runTest {
+        server.enqueue(json("""{"books":[${book("first")}],"cursor":"next"}"""))
+        server.enqueue(json("""{"books":[${book("second")}],"cursor":null}"""))
+        server.enqueue(json(book("lalka", ""","excerpt":"Lorem","chapters":["I"]""")))
+        assertEquals("next", client.publicCatalogPage(null).cursor)
+        assertEquals(listOf("second"), client.publicCatalogPage("next").books.map { it.id })
+        assertEquals("Lorem", client.publicCatalogDetail("lalka").excerpt)
+        val requests = List(3) { server.takeRequest() }
+        assertEquals(
+            listOf(
+                "/v1/catalog/public-books",
+                "/v1/catalog/public-books?cursor=next",
+                "/v1/catalog/public-books/lalka",
+            ),
+            requests.map { it.path },
+        )
+        assertEquals(listOf(null, null, null), requests.map { it.getHeader("Authorization") })
     }
 
     @Test fun catalogDetailAndImportUseTheBookRoutes() = runTest {
@@ -235,15 +283,14 @@ class CloudAlignmentClientTest {
         assertEquals("Checking status", CloudAlignmentStatus.from("mystery").text)
     }
 
-    private val library = """{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":1,"remaining":2},""" +
+    private val library = """{"premium":true,"premium_expires_at":2000000000,""" +
         """"free_catalog_books":["lalka","carroll-alicja-w-krainie-czarow"],""" +
-        """"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":5000,"used":0,"remaining":5000},""" +
+        """"model_requests":{"limit":5000,"used":0,"remaining":5000},""" +
         """"google_purchases":{"account_id":"account","products":["premium"]}}"""
 
     @Test fun allowanceIsReadAndIsAbsentForOperators() = runTest {
         server.enqueue(json("""{"library":$library}"""))
         val allowance = client.libraryAllowance()!!
-        assertEquals(LibraryAllowance.Shelf(3, 3, 0), allowance.personalBooks)
         assertEquals(LibraryAllowance.Shelf(5000, 0, 5000), allowance.modelRequests)
         assertEquals(LibraryAllowance.Offer("account", listOf("premium")), allowance.purchases)
         assertEquals("/v1/me", server.takeRequest().path)
@@ -288,13 +335,7 @@ class CloudAlignmentClientTest {
         )
     }
 
-    @Test fun ownBookIsClaimedByItsIdAndAPurchaseByItsToken() = runTest {
-        val id = UUID.fromString("5f0c2f0e-7a53-4a5e-9f0e-1d2c3b4a5968")
-        server.enqueue(json("""{"id":"$id"}"""))
-        client.claimPersonalBook(id)
-        val claim = server.takeRequest()
-        assertEquals("POST /v1/library/personal-books", "${claim.method} ${claim.path}")
-        assertEquals("""{"id":"$id"}""", claim.body.readUtf8())
+    @Test fun aPurchaseIsActivatedByItsToken() = runTest {
         server.enqueue(json("""{"schema_version":1,"library":$library}"""))
         assertTrue(client.activatePurchase("token").premium)
         val purchase = server.takeRequest()

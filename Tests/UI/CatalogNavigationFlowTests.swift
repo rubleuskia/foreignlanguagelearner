@@ -13,8 +13,8 @@ final class CatalogNavigationFlowTests: XCTestCase {
         XCTAssertFalse(app.staticTexts["Sign in to your account in Settings."].exists)
     }
 
-    /// A guest sees the catalog; the page of a book offers the sign-in and is open again after it.
-    @MainActor func testGuestSignsInOnThePageOfABookAndComesBackToIt() {
+    /// A guest sees which books are free. Adding another one opens the Premium page, and a sign-in there leads back to the book.
+    @MainActor func testABookOfTheCatalogNeedsPremium() {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--account-fixture", "--guest-catalog-fixture", "--premium-fixture"]
@@ -22,32 +22,37 @@ final class CatalogNavigationFlowTests: XCTestCase {
         app.waitForLibraryStartup()
         app.selectTab("Catalog")
         XCTAssertTrue(app.descendants(matching: .any)["catalog.free-shelf"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.staticTexts.matching(identifier: "Free books").count, 1)
+        let free = app.buttons["catalog.book.carroll-alicja-w-krainie-czarow"].firstMatch
+        XCTAssertTrue(free.waitForExistence(timeout: 5)); XCTAssertTrue(free.label.contains("Free"), free.label)
         capture(app, "Catalog of a guest")
         let book = app.buttons["catalog.book.lalka"].firstMatch
         for _ in 0..<6 where !(book.exists && book.isHittable) { app.swipeUp() }
+        XCTAssertTrue(book.label.contains("Premium"), book.label)
         book.tap()
-        let signIn = app.buttons["catalog.sign-in"]
-        XCTAssertTrue(signIn.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["catalog.places"].exists)
+        let add = app.buttons["catalog.add"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture(app, "Book of a guest")
-        signIn.tap()
-        XCTAssertTrue(app.buttons["account.google"].waitForExistence(timeout: 5))
-        capture(app, "Sign in for a book")
+        add.tap()
+        let limit = app.staticTexts["premium.limit"]
+        XCTAssertTrue(limit.waitForExistence(timeout: 5))
+        XCTAssertEqual(limit.label, "This book is part of Premium. The books marked “Free” are open to everyone.")
+        capture(app, "Premium for a book")
         app.buttons["account.google"].tap()
-        XCTAssertTrue(app.staticTexts["catalog.places"].waitForExistence(timeout: 20), "The page of the book did not come back")
-        XCTAssertTrue(app.navigationBars["Lalka"].exists)
-        XCTAssertEqual(app.staticTexts["catalog.places"].label, "Free catalog books left: 2 of 3")
-        XCTAssertFalse(signIn.exists)
-        XCTAssertTrue(app.buttons["Add to library"].exists)
+        // The sign-in builds the screens anew for the account; the Premium page closes a moment later than the book is there.
+        XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 20))
+        XCTAssertTrue(app.navigationBars["Lalka"].waitForExistence(timeout: 10), "The page of the book did not come back")
+        XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture(app, "Book after the sign-in")
-        app.buttons["catalog.premium"].tap()
-        XCTAssertTrue(app.buttons["premium.buy.yearly"].waitForExistence(timeout: 10))
+        add.tap()
+        XCTAssertTrue(app.buttons["premium.buy.yearly"].waitForExistence(timeout: 10), "An account without Premium")
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 5))
         app.openSettings()
         let status = app.staticTexts["settings.premium-status"]
         for _ in 0..<5 where !status.exists { app.swipeUp() }
         capture(app, "Settings of an account")
         XCTAssertTrue(app.buttons["settings.premium"].label.hasPrefix("Get Premium"), app.buttons["settings.premium"].label)
+        XCTAssertTrue(app.buttons["settings.premium"].label.contains("The whole catalog and your own books"))
     }
 
     @MainActor private func capture(_ app: XCUIApplication, _ name: String) {

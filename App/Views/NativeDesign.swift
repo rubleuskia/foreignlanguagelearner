@@ -171,3 +171,19 @@ struct NativeTransportControls: View {
     }
 }
 
+extension View {
+    /// Half the screen first on iPhone, where a pull makes it whole. On iPad half a window cut the text and the buttons, so the
+    /// sheet is whole at once; `page` also gives it the height of the screen.
+    func answerSheet(page: Bool = false, wholeAtOnce: Bool = false) -> some View { modifier(AnswerSheet(page: page, wholeAtOnce: wholeAtOnce)) }
+}
+
+private struct AnswerSheet: ViewModifier {
+    let page: Bool
+    let wholeAtOnce: Bool
+    private var pad: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    func body(content: Content) -> some View {
+        let sized = content.presentationDetents(pad || wholeAtOnce ? [.large] : [.medium, .large])
+        if pad, page { sized.presentationSizing(.page) } else { sized }
+    }
+}

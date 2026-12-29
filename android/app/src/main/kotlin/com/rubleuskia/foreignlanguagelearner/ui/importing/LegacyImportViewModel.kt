@@ -22,7 +22,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import java.util.UUID
 import javax.inject.Inject
 
 data class LegacyImportUiState(
@@ -37,7 +36,7 @@ data class LegacyImportUiState(
     val importing: Boolean = false,
     val error: LocalizableMessage? = null,
     val result: LearningItemEntity? = null,
-    /** Set when the account has no place for a new own book; the screen shows the limits. */
+    /** Set when own files need Premium; the screen shows its page. */
     val limit: LibraryLimit? = null,
 ) {
     val canImport: Boolean get() = media != null && transcript != null && reviewedFingerprint != null && !importing
@@ -58,9 +57,6 @@ class LegacyImportViewModel @Inject constructor(
     private val local = MutableStateFlow(LegacyImportUiState())
     val state: StateFlow<LegacyImportUiState> = local
     private var previewJob: Job? = null
-
-    /** Names this new book to the account backend; a retry on the same screen does not use another free place. */
-    private val claimId = UUID.randomUUID()
 
     init {
         viewModelScope.launch {
@@ -132,7 +128,7 @@ class LegacyImportViewModel @Inject constructor(
         viewModelScope.launch {
             try {
                 profile.settings().setNewBookLanguage(current.language)
-                gate.claim(claimId)
+                gate.claim()
                 val item = profile.importer().importMedia(
                     mediaSource = media,
                     transcript = transcript,

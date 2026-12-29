@@ -43,8 +43,7 @@ import XCTest
         init(_ account: UUID) { self.account = account }
 
         var allowance: LibraryAllowance {
-            LibraryAllowance(premium: premium, premiumExpiresAt: premium ? 2_000_000_000 : nil, catalogBooks: .init(limit: 3, used: 3, remaining: 0),
-                personalBooks: .init(limit: 3, used: 3, remaining: 0),
+            LibraryAllowance(premium: premium, premiumExpiresAt: premium ? 2_000_000_000 : nil,
                 purchases: onSale ? .init(appAccountToken: account, products: [PremiumProduct.monthly, PremiumProduct.yearly]) : nil)
         }
         var client: PremiumBackend {
@@ -56,7 +55,7 @@ import XCTest
             })
         }
         var gate: PersonalBookGate {
-            PersonalBookGate(signedIn: { true }, allowance: { self.allowance }, take: { _ in if !self.premium { throw LibraryLimit.personalBooks } })
+            PersonalBookGate(signedIn: { true }, allowance: { self.allowance })
         }
     }
 
@@ -93,7 +92,7 @@ import XCTest
 
     func testFreeAccountReachesTheLimitAndAPurchaseLiftsIt() async throws {
         let (store, backend, model) = make()
-        let blocked = await backend.gate.obstacle(), unsynchronized = await backend.gate.alignmentObstacle()
+        let blocked = await backend.gate.obstacle(), unsynchronized = await backend.gate.obstacle(.synchronization)
         XCTAssertEqual(blocked, .personalBooks)
         XCTAssertEqual(unsynchronized, .premiumRequired)
         await model.load()
@@ -106,10 +105,10 @@ import XCTest
         XCTAssertNil(model.message)
         XCTAssertEqual(store.boughtFor, [account])
         XCTAssertEqual(store.finished, ["jws"])
-        let obstacle = await backend.gate.obstacle(), synchronized = await backend.gate.alignmentObstacle()
+        let obstacle = await backend.gate.obstacle(), synchronized = await backend.gate.obstacle(.synchronization)
         XCTAssertNil(obstacle)
         XCTAssertNil(synchronized)
-        try await backend.gate.claim(UUID())
+        try await backend.gate.claim()
 
         // An active subscription cannot be bought twice.
         await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))

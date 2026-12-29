@@ -625,7 +625,7 @@ struct DictionaryEntryDetailView: View {
                     ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
                 }
         }
-        .presentationDetents([.medium, .large])
+        .answerSheet()
     }
 }
 

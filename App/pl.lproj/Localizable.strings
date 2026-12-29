@@ -751,7 +751,7 @@
 "Artifacts uploaded" = "Pliki przesłane";
 "Refresh status" = "Odśwież status";
 "This clears the local draft. Submitted requests stay in the list." = "Lokalna wersja robocza zostanie wyczyszczona. Wysłane zadania pozostaną na liście.";
-"You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account." = "Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane, dopóki nie usuniesz konta.";
+"You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days." = "Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.";
 "Progress follows processing stages; the alignment stage may take a while." = "Postęp pokazuje etap przetwarzania. Synchronizacja może potrwać dłuższą chwilę.";
 "Listen to the result and review uncertain word timings." = "Odsłuchaj wynik i sprawdź niepewne czasy słów.";
 "Processing error: %@" = "Błąd przetwarzania: %@";
@@ -804,7 +804,6 @@
 "This sentence is too long for automatic translation." = "To zdanie jest za długie do automatycznego tłumaczenia.";
 
 "Catalog" = "Katalog";
-"Ready to download" = "Gotowe do pobrania";
 "Novels" = "Powieści";
 "Crime" = "Kryminały";
 "Adventure" = "Przygodowe";
@@ -967,7 +966,7 @@
 "This account's data stays on this device and returns when you sign in again. The app will show guest data." = "Dane tego konta zostaną na urządzeniu i wrócą po ponownym zalogowaniu. Aplikacja pokaże dane gościa.";
 "Delete account" = "Usuń konto";
 "Delete account?" = "Usunąć konto?";
-"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew." = "Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne książki i zapytania nie odnowią się.";
+"Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew." = "Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne zapytania nie odnowią się.";
 "The account was not deleted. Please try again." = "Konto nie zostało usunięte. Spróbuj ponownie.";
 "Move guest data to this account?" = "Przenieść dane gościa na to konto?";
 "Move to account" = "Przenieś na konto";
@@ -1099,13 +1098,7 @@
 "Selected: %@" = "Zaznaczono: %@";
 "You have used today's questions. More tomorrow." = "Wykorzystano dzisiejsze pytania. Jutro będą nowe.";
 "Shorten the question." = "Skróć pytanie.";
-"Sign in to add books. Free books are counted per account." = "Zaloguj się, aby dodawać książki. Darmowe książki są liczone dla konta.";
-"You have added all your free catalog books. Deleting a book does not free a place." = "Dodano już wszystkie darmowe książki z katalogu. Usunięcie książki nie zwalnia miejsca.";
-"You have added all your free own books. Deleting a book does not free a place." = "Dodano już wszystkie darmowe własne książki. Usunięcie książki nie zwalnia miejsca.";
 "Premium is active" = "Premium jest aktywne";
-"Catalog books" = "Książki z katalogu";
-"Own books" = "Własne książki";
-"3 catalog books and 3 own books, for all time. Books you delete still count." = "Łącznie 3 książki z katalogu i 3 własne. Limit się nie odnawia, a usunięte książki też się liczą.";
 "The reader, dictionary, practice and on-device translation have no limits." = "Czytanie, słownik, powtórki i tłumaczenie na urządzeniu są bez limitów.";
 "Free" = "Za darmo";
 "Premium is not on sale yet." = "Premium nie jest jeszcze w sprzedaży.";
@@ -1124,7 +1117,6 @@
 "The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings." = "Subskrypcja odnawia się automatycznie w tej samej cenie, dopóki jej nie anulujesz. Możesz to zrobić w ustawieniach App Store najpóźniej dzień przed końcem okresu.";
 "%@ a year" = "%@ rocznie";
 "%@ a month" = "%@ miesięcznie";
-"Sign in to your account in Settings to open the whole catalog: 3 books are free." = "Zaloguj się na konto w ustawieniach, aby otworzyć cały katalog: 3 książki są za darmo.";
 "This book is not ready yet. Refresh the catalog and choose another one." = "Ta książka nie jest jeszcze gotowa. Odśwież katalog i wybierz inną.";
 "Audio and text" = "Nagranie i tekst";
 "Choose the recording and the text of one book. We synchronize them, so the text follows the voice." = "Wybierz nagranie i tekst jednej książki. Zsynchronizujemy je, a tekst będzie podążał za głosem.";
@@ -1134,7 +1126,6 @@
 "Synchronizing your own audio and text is part of Premium." = "Synchronizacja własnych nagrań i tekstów jest częścią Premium.";
 "This catalog book was added with Premium. Renew Premium to keep reading." = "Ta książka z katalogu została dodana w ramach Premium. Odnów Premium, aby czytać dalej.";
 "Connect to the internet to check your Premium." = "Połącz się z internetem, aby sprawdzić Premium.";
-"Keep this book for free" = "Zachowaj tę książkę za darmo";
 "Needs Premium" = "Wymaga Premium";
 "Your reading progress and words are kept." = "Postęp czytania i słowa zostają zachowane.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "Ta książka jest dłuższa niż godziny synchronizacji, które zostały w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.";
@@ -1285,7 +1276,7 @@
 "Recording license: %@" = "Licencja nagrania: %@";
 "The text is in the public domain." = "Tekst jest w domenie publicznej.";
 "Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording." = "Utwór oparty na książce pochodzącej z serwisu Wolne Lektury. Zmieniliśmy ją: tekst przygotowaliśmy do czytania i zsynchronizowaliśmy z nagraniem.";
-"Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use." = "Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam przechowywane, dopóki nie usuniesz konta. Przesyłaj tylko pliki, do których masz prawo.";
+"Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use." = "Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.";
 "This book is too large to import." = "Książka jest zbyt duża, aby ją zaimportować.";
 "This book has more than 500 audio files, which is the current limit." = "Książka ma ponad 500 plików audio, a to obecny limit.";
 "Could not mark chapter read: %@" = "Nie udało się oznaczyć rozdziału jako przeczytanego: %@";
@@ -1327,12 +1318,15 @@
 "Sign in to ask about sentences" = "Zaloguj się, aby pytać o zdania";
 "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free." = "Odpowiedzi na pytania o gramatykę, słowa i znaczenie są dostępne po zalogowaniu. Pierwsze 100 zapytań jest bezpłatnych.";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "Kopia zawiera karty słownika, poznane słowa, pozycje czytania i ustawienia. Nie zawiera tekstu książek ani nagrań.";
-"Free catalog books left: %d of %d" = "Pozostałe bezpłatne książki z katalogu: %d z %d";
 "Every book here comes with audio and synchronized text, and needs no account." = "Każda książka ma tu nagranie i zsynchronizowany tekst, a konto nie jest potrzebne.";
 "The whole catalog" = "Cały katalog";
-"Sign in to add any 3 of these books for free." = "Zaloguj się, aby bezpłatnie dodać dowolne 3 z tych książek.";
-"Sign in and read for free" = "Zaloguj się i czytaj za darmo";
-"An account may add any 3 books of the catalog for free." = "Z kontem możesz bezpłatnie dodać dowolne 3 książki z katalogu.";
-"Read without limits with Premium" = "Czytaj bez ograniczeń z Premium";
 "This device keeps your books, dictionary and reading history. Use Settings → Library backup to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions." = "Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Ustawienia → Kopia zapasowa biblioteki”, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.";
 "The catalog is temporarily unavailable. Please try again later." = "Katalog jest chwilowo niedostępny. Spróbuj ponownie później.";
+"This book is part of Premium. The books marked “Free” are open to everyone." = "Ta książka jest częścią Premium. Książki oznaczone „Za darmo” są dostępne dla wszystkich.";
+"Adding your own books is part of Premium." = "Dodawanie własnych książek jest częścią Premium.";
+"The whole catalog and your own books" = "Cały katalog i własne książki";
+"The other books of the catalog open with Premium." = "Pozostałe książki z katalogu otwiera Premium.";
+"The books of the catalog marked “Free”." = "Książki z katalogu oznaczone „Za darmo”.";
+"To see a quick translation here, download the languages to this device." = "Aby widzieć tu szybkie tłumaczenie, pobierz języki na to urządzenie.";
+"Download languages" = "Pobierz języki";
+"There is no quick translation for this. Explain translates it with its context." = "Nie ma tu szybkiego tłumaczenia. Przycisk „Objaśnij” przetłumaczy z uwzględnieniem kontekstu.";

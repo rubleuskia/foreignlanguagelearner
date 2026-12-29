@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
+import android.content.Context
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -12,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.catalog.BuiltinDownloads
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowser
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogBrowsing
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCache
+import com.rubleuskia.foreignlanguagelearner.catalog.CatalogCoverLoader
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogModel
 import com.rubleuskia.foreignlanguagelearner.catalog.CatalogPolling
 import com.rubleuskia.foreignlanguagelearner.catalog.DownloadKeeper
@@ -27,8 +29,10 @@ import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScoped
 import com.rubleuskia.foreignlanguagelearner.data.importing.BookImportService
 import com.rubleuskia.foreignlanguagelearner.data.importing.LibraryBookImporter
+import com.rubleuskia.foreignlanguagelearner.data.importing.PackagedBook
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.repository.LibraryRepository
+import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackDraft
@@ -36,6 +40,7 @@ import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReport
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
+import com.rubleuskia.foreignlanguagelearner.premium.knownPremium
 import com.rubleuskia.foreignlanguagelearner.ui.feedback.FeedbackBackend
 import com.rubleuskia.foreignlanguagelearner.ui.syncreport.SyncReportSender
 import dagger.Binds
@@ -44,6 +49,7 @@ import dagger.Provides
 import dagger.hilt.EntryPoint
 import dagger.hilt.EntryPoints
 import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -74,7 +80,9 @@ object CatalogProfileModule {
         profile: AccountProfile,
         browser: CatalogBrowsing,
         premium: PremiumBackend,
+        settings: ProfileSettings,
         importer: LibraryBookImporter,
+        covers: CatalogCoverLoader,
         scope: CoroutineScope,
         keeper: DownloadKeeper,
     ): CatalogModel = CatalogModel(
@@ -83,15 +91,20 @@ object CatalogProfileModule {
         importer = { archive, book ->
             importer.importPackage(
                 archive = archive,
-                bookID = book.id,
-                title = book.title,
-                language = book.language,
-                coverName = book.prepared?.metadata?.coverName,
+                book = PackagedBook(
+                    id = book.id,
+                    title = book.title,
+                    author = book.author,
+                    language = book.language,
+                    coverName = book.prepared?.metadata?.coverName,
+                    cover = { book.coverURL?.let { covers.data(it) } },
+                ),
             )
         },
         directory = File(storage.filesRoot(profile.id), CloudAlignmentModel.DIRECTORY_NAME),
         scope = scope,
         catalogAccess = { premium.account() != null },
+        knownPremium = settings.knownPremium(),
         keeper = keeper,
     )
 
@@ -100,7 +113,9 @@ object CatalogProfileModule {
     fun builtinDownloads(
         scope: CoroutineScope,
         library: BuiltinLibraryService,
+        catalog: CatalogModel,
         importer: LibraryBookImporter,
+        covers: CatalogCoverLoader,
         keeper: DownloadKeeper,
     ): BuiltinDownloads = BuiltinDownloads(
         scope = scope,
@@ -108,10 +123,15 @@ object CatalogProfileModule {
         add = { archive, book ->
             importer.importPackage(
                 archive = archive,
-                bookID = book.id,
-                title = book.title,
-                language = book.language,
-                coverName = book.metadata.coverName,
+                book = PackagedBook(
+                    id = book.id,
+                    title = book.title,
+                    author = book.metadata.author.orEmpty(),
+                    language = book.language,
+                    coverName = book.metadata.coverName,
+                    // The cover of the same book in the catalog, once the catalog was loaded.
+                    cover = { catalog.state.value.book(book.id)?.coverURL?.let { covers.data(it) } },
+                ),
             ).item
         },
         keeper = keeper,
@@ -257,6 +277,11 @@ object SyncReportModule {
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class CatalogModule {
+    companion object {
+        @Provides
+        fun catalogCoverLoader(@ApplicationContext context: Context): CatalogCoverLoader = CatalogCoverLoader.of(context)
+    }
+
     @Binds
     abstract fun catalogServices(implementation: ProfileCatalogServices): CatalogServices
 

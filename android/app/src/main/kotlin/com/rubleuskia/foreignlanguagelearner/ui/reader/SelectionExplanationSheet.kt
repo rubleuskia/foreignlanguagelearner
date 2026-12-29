@@ -44,6 +44,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.rubleuskia.foreignlanguagelearner.R
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordBreakdown
@@ -56,13 +57,17 @@ import kotlinx.coroutines.delay
 /**
  * `SelectionTranslationView` on iOS, as a bottom sheet: the original with its translation, which is what the sheet is
  * opened for, the phrase audio with its speed, the word breakdown, the source sentence, the book, and "Add to
- * Dictionary"; every text has its copy button. A failure for want of an account or the setting links to "How to get
- * translations" instead of "Retry". The sheet opens at its full height and exists while
+ * Dictionary"; every text has its copy button. A failure for want of an account or the setting offers to sign in and
+ * links to "How to get translations" instead of "Retry". The sheet opens at its full height and exists while
  * [ReaderSelectionActions.explanation] holds a request.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SelectionExplanationSheet(selection: ReaderSelectionActions, onOpenTranslationHelp: () -> Unit) {
+fun SelectionExplanationSheet(
+    selection: ReaderSelectionActions,
+    onOpenTranslationHelp: () -> Unit,
+    onSignIn: () -> Unit,
+) {
     val explanation by selection.explanation.collectAsStateWithLifecycle()
     val current = explanation ?: return
     val state by current.state.collectAsStateWithLifecycle()
@@ -85,6 +90,7 @@ fun SelectionExplanationSheet(selection: ReaderSelectionActions, onOpenTranslati
                 onListen = { if (audio?.isPlaying == true) selection.pause() else selection.listenExplanation() },
                 onRate = selection::setPhraseRate,
                 onOpenTranslationHelp = onOpenTranslationHelp,
+                onSignIn = onSignIn,
                 onToggleWord = selection.words::toggle,
                 onRetryWord = selection.words::retry,
             ),
@@ -231,6 +237,11 @@ private fun Failure(state: ExplanationState, callbacks: ExplanationCallbacks) {
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
+            if (state.failureCode == ContextAnalysisError.UNAUTHORIZED) {
+                Button(onClick = callbacks.onSignIn, modifier = Modifier.testTag("preview.sign-in")) {
+                    Text(stringResource(R.string.sign_in))
+                }
+            }
             TextButton(
                 onClick = callbacks.onOpenTranslationHelp,
                 modifier = Modifier.testTag("preview.translation-settings"),

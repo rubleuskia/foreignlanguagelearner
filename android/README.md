@@ -17,7 +17,7 @@ positions, the reader's player bar).
 | `network` | `BookDownloadService` (S3 allowlist, SHA-256), `BuiltinLibraryService` (anonymous and operator routes), `AccountSession` with the Cognito login (`CognitoLoginFlow`, Custom Tabs), `AccountTranslationClient` with `ContextAnalysisService`, `WordExplanationService` and `DiagnosticLog`, `SyncReportService`, the catalog and `CloudAlignmentClient`. |
 | `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
 | `reader` | The reader text engine (phase 3): `ReaderText`, `BookTextPagination`, `VerticalTranscript`, `BookPagedTranscript`, selection with handles, the dock, the "Aa" menu, the chapter picker; `ReaderDemo` in the debug source set. |
-| `app` | Compose screens and view models (library, book, reader, import wizard, built-in library, backup), navigation, theme, DI (`ReaderModule` binds the reader's dictionary and activity seams), the onboarding tips (`ui/onboarding`) and the first-run tour with its anchor registry (`ui/tour`, `ui/common/Anchors.kt`), free places and Premium (`premium`, `ui/premium`; `src/debug` and `src/release` bind the purchase store), resources, manifest, UI-test fixtures. |
+| `app` | Compose screens and view models (library, book, reader, import wizard, built-in library, backup), navigation, theme, DI (`ReaderModule` binds the reader's dictionary and activity seams), the onboarding tips (`ui/onboarding`) and the first-run tour with its anchor registry (`ui/tour`, `ui/common/Anchors.kt`), Premium (`premium`, `ui/premium`; `src/debug` and `src/release` bind the purchase store), resources, manifest, UI-test fixtures. |
 
 Application id `com.rubleuskia.foreignlanguagelearner`, minSdk 26, targetSdk 35. Hilt for DI, Compose BOM with
 Material 3, Navigation Compose with typed routes, kotlinx.serialization, detekt (with ktlint formatting rules) as the linter.
@@ -81,10 +81,10 @@ They are not part of CI. Debug builds read two intent extras, the counterpart of
 `com.rubleuskia.foreignlanguagelearner.uitesting` wipes the guest profile, and the string array
 `com.rubleuskia.foreignlanguagelearner.fixtures` names the fixtures to seed (`progressive-books`, `tutorial-book`,
 `builtin-library`, `learning-ux`, `onboarding`, `russian-ui`, `book-limit`, `premium`, `premium-ended`, `cover-import`; see `UiTestFixtures`). Tips and the first-run tour show in a
-UI test only with the `onboarding` fixture, as with `--onboarding-fixture` on iOS. `book-limit` is an account with every free own book used,
+UI test only with the `onboarding` fixture, as with `--onboarding-fixture` on iOS. `book-limit` is an account without Premium, which is not on sale,
 `premium` the same account with a stand-in Google Play that sells Premium ([purchases](../docs/PURCHASES.md#testing-without-the-stores)),
 `premium-ended` with `premium` and `progressive-books`: Premium has ended, and "Text example" is a catalog book that came with it and
-does not open until Premium is bought again or the book takes a free place (`PremiumEndedFlowTest` runs it on the JVM),
+does not open until Premium is bought again (`PremiumEndedFlowTest` runs it on the JVM),
 `cover-import` opens the book wizard (a new book or a text replacement) on a prepared example text and checks it at once, as
 `--cover-import-fixture` on iOS. To start the app in that state by hand:
 

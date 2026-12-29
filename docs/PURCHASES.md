@@ -6,14 +6,15 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 
 The rules below were approved by the owner on 2026-12-29
 ([decision](../knowledgebase/decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)).
-The backend follows them; the apps still show the free places of the earlier plan until their own changes land.
+The backend and both apps follow the three free books since the owner's walkthrough of 2026-12-26
+([decision](../knowledgebase/decisions/2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md)).
 
 ## What Premium changes
 
 | | Free | Premium |
 | --- | --- | --- |
 | Catalog books | the three books free for everyone (`freeLibraryBooks`), also for a guest | the whole catalog |
-| Own books | not included: adding one opens the Premium page | no limit on their number |
+| Own books, new files for a book | not included: adding one opens the Premium page | no limit on their number |
 | Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC), 10 books a day, one at a time |
 | Own books kept in the cloud | — | 10 GB; a new upload that does not fit asks to delete a book from the cloud first |
 | Cloud translations, explanations, questions | 100 requests for life | 5000 a calendar month (UTC) |
@@ -86,9 +87,11 @@ When the free model requests are used up (`403 TRIAL_EXHAUSTED`), "Get Premium" 
 question, the explanation of a word, and in practice and on the page of a phrase. The first such failure after the app starts opens the Premium page by itself
 (on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
 
-Adding an own book and synchronizing own audio and text need Premium: the apps lead a learner without it to the Premium page before files are
-chosen. Books imported on the device never reach the backend, so this is checked by the apps against `library.premium`; synchronizing is
-checked by the backend too. Replacing files of a book, the three free books and restoring a backup need no Premium.
+Adding an own book, synchronizing own audio and text, and new files for a book need Premium. A guest and an account known to have no Premium
+get the Premium page at once, in place of the import; after a purchase the import that was asked for opens. Before the files enter the library
+the app asks `GET /v1/me` again; without a connection the last known Premium is enough. The built-in books, YouTube, restoring a backup and the
+result of a synchronization that was already made are free of this check. Books imported on the device never reach the backend, so this is
+checked by the apps against `library.premium`; synchronizing is checked by the backend too.
 
 Before a purchase the Premium page says that catalog books close when Premium ends, that downloads are limited to 5 GB a day and questions to
 30 a day, and links the Terms of Use and the Privacy Policy. "Get Premium" is shown only while the backend sells Premium for the store of

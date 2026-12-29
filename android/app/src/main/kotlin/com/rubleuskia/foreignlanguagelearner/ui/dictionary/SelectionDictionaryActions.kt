@@ -9,12 +9,17 @@ import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStore
 import com.rubleuskia.foreignlanguagelearner.data.dictionary.DictionaryStoreException
 import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailability
+import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageModelDownloads
+import com.rubleuskia.foreignlanguagelearner.data.translation.ModelDownloadState
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationStatus
+import com.rubleuskia.foreignlanguagelearner.data.translation.TranslationUnavailable
 import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.di.TranslationServices
+import com.rubleuskia.foreignlanguagelearner.reader.MissingTranslation
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.ui.reader.DictionarySave
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ExplanationState
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderDictionaryActions
@@ -24,6 +29,8 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
@@ -36,12 +43,20 @@ import javax.inject.Inject
 interface SelectionDictionaryServices {
     val store: DictionaryStore
     val selections: SelectionTranslationCache
+    val downloads: LanguageModelDownloads
+
+    /** The packs of a pair arrived: translates the entries that waited for them. */
+    suspend fun languagePackInstalled(sourceLanguage: String, targetLanguage: String)
 }
 
 class HiltSelectionDictionaryServices @Inject constructor(private val translation: TranslationServices) :
     SelectionDictionaryServices {
     override val store: DictionaryStore get() = translation.entry.dictionaryStore()
     override val selections: SelectionTranslationCache get() = translation.entry.selectionTranslations()
+    override val downloads: LanguageModelDownloads get() = translation.entry.modelDownloads()
+
+    override suspend fun languagePackInstalled(sourceLanguage: String, targetLanguage: String) =
+        translation.entry.dictionaryTranslation().languagePackInstalled(sourceLanguage, targetLanguage)
 }
 
 /**
@@ -92,19 +107,35 @@ class SelectionDictionaryActions(
         return true
     }
 
-    override fun quickTranslation(preview: SelectionTranslationPreview): Flow<String?> = flow {
-        val saved = services.store.existing(preview.selectedText, preview.sourceLanguageCode)?.translationText
+    override fun quickTranslation(preview: SelectionTranslationPreview): Flow<QuickTranslation> = flow {
+        val entry = services.store.existing(preview.selectedText, preview.sourceLanguageCode)
+        val saved = entry?.translationText
         if (saved != null) {
-            emit(saved)
+            emit(QuickTranslation(saved))
             return@flow
         }
-        val coordinator = services.selections.coordinator(preview)
-        val onDevice = preview.cachedTranslation ?: onDeviceTranslation(preview)
+        val contextual = services.selections.coordinator(preview).state.map { state ->
+            state.selectedTranslation?.takeIf { state.status == SelectionTranslationStatus.Ready }
+        }
+        val pair = LanguageModelDownloads.pairKey(preview.sourceLanguageCode, preview.targetLanguageCode)
+        val onDevice = services.downloads.state.map { it[pair] }.distinctUntilChanged().map { onDevice(preview, it) }
         emitAll(
-            coordinator.state.map { state ->
-                state.selectedTranslation?.takeIf { state.status == SelectionTranslationStatus.Ready } ?: onDevice
+            combine(contextual, onDevice) { translation, device ->
+                when {
+                    translation != null -> QuickTranslation(translation)
+                    // The entry says itself in the Dictionary what its translation waits for.
+                    entry != null -> device.copy(missing = null)
+                    else -> device
+                }
             },
         )
+    }
+
+    override fun downloadLanguages(preview: SelectionTranslationPreview) {
+        val source = preview.sourceLanguageCode
+        val target = preview.targetLanguageCode
+        services.downloads.clearFailure(source, target)
+        services.downloads.download(source, target) { services.languagePackInstalled(source, target) }
     }
 
     override suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation =
@@ -123,13 +154,32 @@ class SelectionDictionaryActions(
         store.saveInterpretation(entry.id, entry.selectedSenseText, note)
     }
 
-    /** The on-device translation of the selection when its pack is installed; nothing otherwise. */
-    private suspend fun onDeviceTranslation(preview: SelectionTranslationPreview): String? = runCatching {
+    /** The on-device translation of the selection, or what it lacks after the last [download] of its packs. */
+    private suspend fun onDevice(
+        preview: SelectionTranslationPreview,
+        download: ModelDownloadState?,
+    ): QuickTranslation {
+        preview.cachedTranslation?.let { return QuickTranslation(it) }
+        if (download == ModelDownloadState.Downloading) return QuickTranslation(missing = MissingTranslation.DOWNLOADING)
         val source = preview.sourceLanguageCode
         val target = preview.targetLanguageCode
-        if (translator.availability(source, target) != LanguageAvailability.INSTALLED) return null
-        translator.translate(preview.selectedText, source, target)
-    }.getOrNull()
+        return try {
+            when (translator.availability(source, target)) {
+                LanguageAvailability.INSTALLED ->
+                    QuickTranslation(translator.translate(preview.selectedText, source, target))
+                LanguageAvailability.SUPPORTED -> QuickTranslation(
+                    missing = if (download is ModelDownloadState.Failed) {
+                        MissingTranslation.DOWNLOAD_FAILED
+                    } else {
+                        MissingTranslation.LANGUAGES
+                    },
+                )
+                LanguageAvailability.UNSUPPORTED -> QuickTranslation(missing = MissingTranslation.UNAVAILABLE)
+            }
+        } catch (@Suppress("SwallowedException") error: TranslationUnavailable) {
+            QuickTranslation(missing = MissingTranslation.UNAVAILABLE)
+        }
+    }
 
     private companion object {
         const val QUICK_FAILURE_MILLIS = 250L

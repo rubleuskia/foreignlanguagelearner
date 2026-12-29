@@ -14,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
@@ -112,7 +113,7 @@ class ReaderSelectionActions(
         audioSource = null
         sentenceSource = null
         mutableDock.update {
-            it.copy(inDictionary = false, quickTranslation = null, audio = null)
+            it.copy(inDictionary = false, quickTranslation = QuickTranslation(), audio = null)
         }
         val current = selection ?: return
         val context = source() ?: return
@@ -129,6 +130,13 @@ class ReaderSelectionActions(
                 }.collect { (translation, audio) -> mutableDock.update { it.copy(quickTranslation = translation, audio = audio) } }
             }
         }
+    }
+
+    /** "Download languages" on the dock, in place of the quick translation that needs them. */
+    fun downloadLanguages() {
+        val selection = model.selection ?: return
+        val context = source() ?: return
+        dictionary.downloadLanguages(preview(selection, context) ?: return)
     }
 
     fun clear() {

@@ -90,3 +90,13 @@ Nine complete packages from `/Users/arublevsky/Documents/devtest/AudioBooks`, 4,
 Trzej muszkieterowie, Alicja w Krainie Czarów, Don Kichot z La Manchy, Człowiek z blizną,
 Dolina trwogi, Hrabia Monte Christo, Bolesław Prus — Lalka, Robinson Crusoe, Mały Książę.
 The source ZIPs already contain text, audio and alignment files; source directories are not repacked.
+
+## Katarynka, 2026-12-26
+
+The tenth book, one chapter, 13,914,749 bytes, SHA-256 `36383f4e98e1110981bf4a3e7ff92a361b316f021627dcae9e94fb6d4f58f8d8`: the result of the local
+alignment of the catalog book `wl-katarynka-3dab91e1`, unchanged. The previous `library/catalog.json` is the object version
+`4xHqcmQO_muQ7QNTKzKzlM4NGVyAD8Op`.
+
+To add one book without the packages of the others, run `prepare-book-library` on a directory with that book only. Its `catalog.json` then lists one book and
+must not be uploaded: add its entry to the live `library/catalog.json`. Upload the archive with `--if-none-match '*'` and then the catalog with
+`--if-match <ETag of the live catalog>`, so neither an archive nor a simultaneous publication is overwritten.

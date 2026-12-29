@@ -16,8 +16,6 @@ struct ImportItemView: View {
     @State private var pickingFile = false
     @State private var importing = false
     @State private var errorMessage: String?
-    /// Names this new book to the account backend; a retry on the same screen does not use another free place.
-    @State private var claimID = UUID()
     @State private var limit: LibraryLimit?
     private let gate = PersonalBookGate.live
     @State private var splitIntoParts = false
@@ -157,7 +155,7 @@ struct ImportItemView: View {
                                 duration: imported.duration, segments: imported.document.segments, parts: parts,
                                 sourceLanguageCode: language)
         item.readingVocabularyMigrationVersion = 1
-        try await gate.claim(claimID)
+        try await gate.claim()
         context.insert(item)
         do { try context.save() }
         catch { context.delete(item); throw error }

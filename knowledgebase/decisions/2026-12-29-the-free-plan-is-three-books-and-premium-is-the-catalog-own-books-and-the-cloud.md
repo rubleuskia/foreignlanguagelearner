@@ -1,11 +1,10 @@
 ---
-title: "The free plan is three books; Premium is the catalog, own books and the cloud"
+title: "The limits of both plans: requests in units, a page as one request, daily attempts, prices"
 date: 2026-12-29
 status: accepted
-supersedes: 2026-12-23-free-tier-3-catalog-and-3-own-books-for-life-counted.md
 ---
 
-# The free plan is three books; Premium is the catalog, own books and the cloud
+# The limits of both plans: requests in units, a page as one request, daily attempts, prices
 
 The owner approved the final rules of Premium on 2026-12-29, after a review of the documents, the code and the costs
 ([economics](../../docs/PREMIUM_ECONOMICS_2026-12.md)). The table of both plans is in [purchases](../../docs/PURCHASES.md#what-premium-changes).
@@ -19,16 +18,12 @@ day, one at a time), 5000 requests a UTC month, 5 GB of downloads a day. Catalog
 One model for everyone, no trial, no introductory offer, no Family Sharing. Prices: $5.99 a month and $39.99 a year, in Poland zł 29,99
 and zł 199,99, elsewhere the stores' conversion; they assume the 15% commission of the Small Business Program.
 
-What this replaces and why:
+What was added to the decision of 2026-12-26 and why:
 
-- **Three free places for any catalog book and three for own books are gone**
-  ([the earlier decision](2026-12-23-free-tier-3-catalog-and-3-own-books-for-life-counted.md)). A lifetime count needed a list of book ids
-  per person on the server, a request before every own import and texts about places left in both apps, and it let a learner take the
-  three books they wanted most and never need Premium. Three fixed books show the reader as well and leave the catalog as the thing that
-  is sold. The backend keeps no record of who has which book.
-- **The paywall comes at the first book that is not free**, not after three. This changes the second point of
-  [the decision on the guest's catalog](2026-12-25-a-guest-sees-the-whole-catalog-and-pays-nothing-before-the-free-books-are-used.md); the
-  rest of it stands: a guest sees the whole catalog, and offers to buy are shown only while the server sells Premium.
+- **Three fixed books are free and everything else is Premium**: decided on 2026-12-26
+  ([decision](2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md)) and confirmed here with the numbers. One
+  difference on the server: the import of a catalog book is allowed without Premium when the book is one of the three, so the catalog
+  route and the route for guests agree.
 - **A page of parallel text is one request and costs a unit for every three sentences.** Sent sentence by sentence, a reader with
   parallel text on used the 100 free requests in ten pages and a subscriber the month in a few evenings, while the backend paid for a
   Lambda run per sentence. A page in one call is about half the cost per page; a unit per three sentences keeps the price of a page in

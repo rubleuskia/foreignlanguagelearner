@@ -112,9 +112,8 @@ final class CatalogBookAccessTests: XCTestCase {
     /// The profile on screen, with its cloud session.
     private func open(_ profile: String) { ProfileStorage.currentID = profile; world.session = profile }
 
-    private func allowance(premium: Bool, expires: Int? = nil, free: [String] = [], placesLeft: Int = 0) -> LibraryAllowance {
-        .init(premium: premium, premiumExpiresAt: expires, catalogBooks: .init(limit: 3, used: 3 - placesLeft, remaining: placesLeft),
-              personalBooks: .init(limit: 3, used: 0, remaining: 3), freeCatalogBooks: free)
+    private func allowance(premium: Bool, expires: Int? = nil, free: [String] = []) -> LibraryAllowance {
+        .init(premium: premium, premiumExpiresAt: expires, freeCatalogBooks: free)
     }
 
     /// A lock whose backend answers with `reply`, the way the service reports an answer.
@@ -308,102 +307,15 @@ final class CatalogBookAccessTests: XCTestCase {
         XCTAssertNil(lock.snapshot())
     }
 
-    /// A book added to a free place must not look closed until the app comes to the front the next time.
-    func testABookThatHasJustTakenAPlaceIsAskedAboutAtOnce() async {
+    /// What the entries to own books and the marks of the catalog go by.
+    func testPremiumIsKnownFromTheLastAnswer() async {
         let lock = lock()
-        reply = .answer(allowance(premium: false, placesLeft: 3))
-        await lock.appBecameActive()
-        XCTAssertEqual(lock.state(of: "lalka"), .premiumEnded)
-
-        reply = .answer(allowance(premium: false, free: ["lalka"], placesLeft: 2))
-        world.time += 60
-        await lock.placeTaken()
-        XCTAssertEqual(world.requests, 2, "The pause between requests does not hold this one")
-        XCTAssertEqual(lock.state(of: "lalka"), .open)
-
-        world.session = nil; ProfileStorage.currentID = AccountProfile.guest.id
-        await lock.placeTaken()
-        XCTAssertEqual(world.requests, 2, "A guest asks nothing")
-    }
-}
-
-/// "Keep this book for free" on the Premium page.
-@MainActor final class KeepCatalogBookTests: XCTestCase {
-    private struct NoStore: PurchaseStore {
-        func plans(_ ids: [String]) async throws -> [PremiumPlan] { [] }
-        func buy(_ id: String, account: UUID) async throws -> PurchaseOutcome { .cancelled }
-        func owned() async -> [StorePurchase] { [] }
-        func updates() -> AsyncStream<StorePurchase> { AsyncStream { $0.finish() } }
-        func sync() async throws { }
-    }
-    private final class Backend: @unchecked Sendable {
-        private let state = NSLock()
-        private var values: (kept: [String], requests: [String], failure: (any Error)?) = ([], [], nil)
-        var kept: [String] { state.withLock { values.kept } }
-        var requests: [String] { state.withLock { values.requests } }
-        var failure: (any Error)? { get { state.withLock { values.failure } } set { state.withLock { values.failure = newValue } } }
-        var allowance: LibraryAllowance {
-            let kept = kept
-            return .init(premium: false, premiumExpiresAt: nil, catalogBooks: .init(limit: 3, used: 1 + kept.count, remaining: 2 - kept.count),
-                         personalBooks: .init(limit: 3, used: 0, remaining: 3), freeCatalogBooks: ["antek"] + kept)
-        }
-        func keep(_ id: String) throws {
-            try state.withLock {
-                values.requests.append(id)
-                if let failure = values.failure { throw failure }
-                if !values.kept.contains(id) { values.kept.append(id) }
-            }
-        }
-    }
-
-    private let profile = AccountProfile.account(.google, subject: "keep", email: nil, name: nil).id
-    private var openProfile = ""
-
-    override func setUp() async throws { openProfile = ProfileStorage.currentID; ProfileStorage.currentID = profile }
-    override func tearDown() async throws { ProfileStorage.currentID = openProfile }
-
-    /// The model with a backend whose every answer reaches the lock, as the service's do.
-    private func model(_ backend: Backend, _ lock: CatalogBookLock) -> PremiumModel {
-        PremiumModel(store: NoStore(), backend: PremiumBackend(signedIn: { true }, allowance: {
-            let value = backend.allowance
-            await lock.record(value, for: await lock.owner())
-            return value
-        }, activate: { _ in backend.allowance }, keep: { try backend.keep($0) }))
-    }
-
-    func testKeepingABookTakesAFreePlaceAndTheBookOpens() async {
-        let profile = profile, backend = Backend()
-        let lock = CatalogBookLock(store: .memory(), whose: { profile }, refresh: { })
-        let model = model(backend, lock)
-        await model.load()
-        XCTAssertEqual(lock.state(of: "lalka"), .premiumEnded)
-        XCTAssertEqual(model.allowance?.catalogBooks.remaining, 2)
-
-        let kept = await model.keep("lalka")
-
-        XCTAssertTrue(kept)
-        XCTAssertEqual(backend.requests, ["lalka"], "The request that adds a catalog book, and nothing is downloaded")
-        XCTAssertEqual(model.allowance?.catalogBooks.remaining, 1)
-        XCTAssertNil(model.message)
-        XCTAssertEqual(lock.state(of: "lalka"), .open)
-        XCTAssertEqual(lock.state(of: "faraon"), .premiumEnded, "Only the book that took the place")
-        XCTAssertFalse(model.busy)
-    }
-
-    func testARefusedPlaceIsExplainedAndTheBookStaysClosed() async {
-        useInterfaceLanguage("en")
-        let profile = profile, backend = Backend()
-        let lock = CatalogBookLock(store: .memory(), whose: { profile }, refresh: { })
-        let model = model(backend, lock)
-        await model.load()
-        for (failure, text) in [(LibraryLimit.catalogBooks as any Error, "You have added all your free catalog books. Deleting a book does not free a place."),
-                                (URLError(.notConnectedToInternet), URLError(.notConnectedToInternet).interfaceText)] {
-            backend.failure = failure
-            let kept = await model.keep("lalka")
-            XCTAssertFalse(kept)
-            XCTAssertEqual(model.message, text)
-            XCTAssertEqual(lock.state(of: "lalka"), .premiumEnded)
-            XCTAssertFalse(model.busy)
-        }
+        XCTAssertNil(lock.knownPremium)
+        await lock.record(allowance(premium: false), for: first)
+        XCTAssertEqual(lock.knownPremium, false)
+        await lock.record(allowance(premium: true, expires: world.time + 100), for: first)
+        XCTAssertEqual(lock.knownPremium, true)
+        world.time += 101 + CatalogBookAccess.grace
+        XCTAssertNil(lock.knownPremium, "It may have been renewed")
     }
 }

@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.catalog
 
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.test.filterToOne
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -7,6 +8,7 @@ import androidx.compose.ui.test.hasProgressBarRangeInfo
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -148,15 +150,57 @@ class CatalogScreenTest {
         compose.onNode(loadingIndicator).assertExists()
     }
 
-    @Test fun guestSeesTheFreeShelfOnly() {
+    /** The free books first, then the rest of the catalog, which opens with Premium. */
+    @Test fun guestSeesTheFreeBooksAboveTheWholeCatalog() {
+        val lalka = catalogBook("lalka").copy(title = "Lalka")
+        render(CatalogUiState(catalog = CatalogState(books = listOf(ready, lalka), hasCatalogAccess = false)))
+        val list = compose.onNodeWithTag("catalog.list")
+        compose.onNodeWithTag("catalog.free-shelf").assertExists()
+        compose.onNodeWithText("Free books").assertExists()
+        compose.onNodeWithTag("catalog.badge.free", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("catalog.add-own-book").assertExists()
+        list.performScrollToNode(hasTestTag("catalog.premium-hint"))
+        compose.onNodeWithText("The other books of the catalog open with Premium.").assertExists()
+        compose.onNodeWithTag("catalog.genre.ready").assertDoesNotExist()
+        list.performScrollToNode(hasTestTag("catalog.shelf.novels"))
+        compose.onNodeWithTag("catalog.badge.premium", useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag("catalog.shelf.ready").assertDoesNotExist()
+    }
+
+    @Test fun withoutTheCatalogAGuestSeesTheFreeBooksAlone() {
         render(CatalogUiState(catalog = CatalogState(books = listOf(ready), hasCatalogAccess = false)))
         compose.onNodeWithTag("catalog.free-shelf").assertExists()
-        compose.onNodeWithTag("catalog.sign-in-hint").assertExists()
-        compose.onNodeWithText("Free books").assertExists()
-        compose.onNodeWithTag("catalog.add-own-book").assertExists()
+        compose.onNodeWithTag("catalog.premium-hint").assertDoesNotExist()
         compose.onNodeWithTag("catalog.genres").assertDoesNotExist()
-        compose.onNodeWithTag("catalog.shelf.ready").assertDoesNotExist()
         compose.onNodeWithText("Mały Książę").assertExists()
+    }
+
+    @Test fun theSearchOfAGuestFindsMarkedBooksOfTheWholeCatalog() {
+        val lalka = catalogBook("lalka").copy(title = "Lalka")
+        val catalog = CatalogState(books = listOf(ready, lalka), hasCatalogAccess = false)
+        render(CatalogUiState(catalog = catalog, search = "lalka"))
+        compose.onNodeWithTag("catalog.free-shelf").assertDoesNotExist()
+        compose.onNodeWithTag("catalog.book.lalka").performClick()
+        assertEquals(listOf("lalka"), opened)
+        compose.onNodeWithTag("catalog.badge.premium", useUnmergedTree = true).assertExists()
+    }
+
+    /** With Premium and for an operator every book is open: there is nothing to tell apart. */
+    @Test fun booksAreMarkedOnlyWithoutPremium() {
+        val books = listOf(ready, catalogBook("lalka"))
+        val state = mutableStateOf(CatalogState(books = books, hasCatalogAccess = true, premium = true))
+        compose.setContent {
+            ForeignLanguageLearnerTheme(darkTheme = false) {
+                CatalogContent(CatalogUiState(catalog = state.value, search = "a"), actions)
+            }
+        }
+        fun marks(tag: String) = compose.onAllNodesWithTag(tag, useUnmergedTree = true).fetchSemanticsNodes().size
+        for ((premium, count) in listOf(true to 0, null to 0, false to 1)) {
+            state.value = state.value.copy(premium = premium)
+            compose.waitForIdle()
+            assertEquals("$premium", count, marks("catalog.badge.free"))
+            assertEquals("$premium", count, marks("catalog.badge.premium"))
+        }
     }
 }
 

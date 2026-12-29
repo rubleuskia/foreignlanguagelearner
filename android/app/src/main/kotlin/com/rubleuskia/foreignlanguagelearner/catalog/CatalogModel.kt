@@ -14,9 +14,11 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -40,7 +42,7 @@ fun interface CatalogImporting {
 
 /** The catalog as the screens see it: one immutable value of the `@Observable` fields of `CatalogModel`. */
 data class CatalogState(
-    /** The ready shelf first, then the catalog (empty for guests). */
+    /** The free books first, then the catalog without them. */
     val books: List<CatalogBook> = emptyList(),
     val pending: Map<String, PendingImport> = emptyMap(),
     val loading: Boolean = false,
@@ -49,12 +51,13 @@ data class CatalogState(
     val error: LocalizableMessage? = null,
     /** The English message of the last ready-shelf failure. */
     val legacyError: LocalizableMessage? = null,
-    /**
-     * False for guests: they see the free shelf only, and the catalog is not requested.
-     * Starts false so a guest never sees the catalog shelves flash before the first reload.
-     */
+    /** False for guests: they see the open catalog and add its books after signing in. */
     val hasCatalogAccess: Boolean = false,
-    /** Set when the account has no free catalog place left; the screen shows the limits. */
+    /** Whether the account has Premium, as far as the device knows; null for a guest, an operator and an unknown state. */
+    val premium: Boolean? = null,
+    /** Free books by the id they have in the catalog, which does not list them again. */
+    val twins: Map<String, String> = emptyMap(),
+    /** Set when the book needs Premium; the screen shows its page. */
     val limit: LibraryLimit? = null,
     /** Details fetched for the book pages: excerpt and chapters by book id. */
     val details: Map<String, CatalogBook> = emptyMap(),
@@ -66,7 +69,17 @@ data class CatalogState(
             return books.filter { it.parentID == null || it.parentID !in ids }
         }
 
-    fun book(id: String): CatalogBook? = books.firstOrNull { it.id == id } ?: pending[id]?.book
+    /** A free book is found by its id in the catalog too. */
+    fun book(id: String): CatalogBook? {
+        val listed = twins[id] ?: id
+        return books.firstOrNull { it.id == listed } ?: pending[id]?.book
+    }
+
+    /** Books are marked "Free" or "Premium" only for a person to whom the difference matters. */
+    val marksAccess: Boolean get() = !hasCatalogAccess || premium == false
+
+    /** Every book of the catalog except the free ones waits for Premium, for a guest and for an account without it. */
+    fun needsPremium(book: CatalogBook): Boolean = book.prepared == null && marksAccess
 }
 
 /**
@@ -87,6 +100,7 @@ class CatalogModel(
     private val directory: File,
     private val scope: CoroutineScope,
     private val catalogAccess: suspend () -> Boolean,
+    private val knownPremium: Flow<Boolean?>,
     private val keeper: DownloadKeeper,
     private val now: () -> Instant = { Instant.now() },
 ) : CatalogPolling {
@@ -100,6 +114,9 @@ class CatalogModel(
     private val polling = Mutex()
     private val snapshotLock = Mutex()
     private var snapshot = CatalogSnapshot()
+
+    /** The pages of the catalog on screen: the first load shows them before they are all there. */
+    private var shown: List<CatalogBook> = emptyList()
     private var restored = false
     private val automatic = MutableStateFlow<Set<String>>(emptySet())
     private val stateFile = File(directory, IMPORTS_FILE_NAME)
@@ -108,6 +125,7 @@ class CatalogModel(
         runCatching { json.decodeFromString(pendingSerializer, stateFile.readText()) }.getOrNull()?.let { stored ->
             _state.update { it.copy(pending = stored) }
         }
+        scope.launch { knownPremium.collect { known -> _state.update { it.copy(premium = known) } } }
     }
 
     @Synchronized
@@ -130,11 +148,13 @@ class CatalogModel(
         try {
             _state.update { it.copy(loading = true, error = null, legacyError = null) }
             val access = catalogAccess()
-            _state.update { it.copy(hasCatalogAccess = access) }
+            val known = knownPremium.first()
+            _state.update { it.copy(hasCatalogAccess = access, premium = known) }
             if (!restored) {
                 cache.load()?.let { saved -> snapshotLock.withLock { snapshot = saved } }
                 restored = true
             }
+            snapshotLock.withLock { snapshot = snapshot.forViewer(access) }
             display()
             val date = now()
             val changed = coroutineScope {
@@ -149,25 +169,39 @@ class CatalogModel(
         }
     }
 
-    private suspend fun display(catalog: List<CatalogBook>? = null) {
-        val current = snapshotLock.withLock { snapshot }
-        _state.update { state ->
-            state.copy(
-                books = current.ready.map(CatalogBook::ready) +
-                    if (state.hasCatalogAccess) catalog ?: current.catalog else emptyList(),
-            )
-        }
+    /**
+     * Another catalog than the one on hand: an account's is not for a guest, an open one is shown until the account's
+     * arrives.
+     */
+    private fun CatalogSnapshot.forViewer(signedIn: Boolean): CatalogSnapshot = copy(
+        catalog = if (!signedIn && catalogSignedIn != false) emptyList() else catalog,
+        catalogDate = catalogDate.takeIf { (catalogSignedIn ?: true) == signedIn },
+    )
+
+    /** Shows the [catalog], by default the last complete one, with the free books. */
+    private suspend fun display(catalog: List<CatalogBook>? = null) = snapshotLock.withLock {
+        shown = catalog ?: snapshot.catalog
+        displayShown()
+    }
+
+    /** Under [snapshotLock]: the pages and the free books arrive at the same time. */
+    private fun displayShown() {
+        val books = CatalogBook.merged(snapshot.ready, shown)
+        val free = books.filter { it.prepared != null }.associate { it.sourceURL to it.id }
+        val twins = shown.mapNotNull { book -> free[book.sourceURL]?.let { book.id to it } }.toMap()
+        _state.update { it.copy(books = books, twins = twins) }
     }
 
     private suspend fun refreshCatalog(force: Boolean, date: Instant): Boolean {
-        // The catalog routes answer only signed-in accounts; asking as a guest would just show "sign in" errors.
-        if (!_state.value.hasCatalogAccess) return false
         val current = snapshotLock.withLock { snapshot }
         if (!force && CatalogSnapshot.isFresh(current.catalogDate, date)) return false
-        val showPages = current.catalogDate == null
+        val showPages = current.catalog.isEmpty()
+        val signedIn = _state.value.hasCatalogAccess
         return try {
-            val collected = pages { if (showPages) display(it) }
-            snapshotLock.withLock { snapshot = snapshot.copy(catalog = collected, catalogDate = date) }
+            val collected = pages(signedIn) { if (showPages) display(it) }
+            snapshotLock.withLock { 
+                snapshot = snapshot.copy(catalog = collected, catalogDate = date, catalogSignedIn = signedIn)
+            }
             display()
             true
         } catch (error: CancellationException) {
@@ -179,12 +213,15 @@ class CatalogModel(
     }
 
     /** Every page of the catalog; a cursor seen twice would loop forever and is refused. */
-    private suspend fun pages(onPage: suspend (List<CatalogBook>) -> Unit): List<CatalogBook> {
+    private suspend fun pages(
+        signedIn: Boolean,
+        onPage: suspend (List<CatalogBook>) -> Unit,
+    ): List<CatalogBook> {
         val collected = ArrayList<CatalogBook>()
         val seen = HashSet<String>()
         var cursor: String? = null
         do {
-            val page = browser.page(cursor)
+            val page = browser.page(cursor, signedIn)
             collected += page.books
             onPage(collected.toList())
             cursor = page.cursor
@@ -203,13 +240,10 @@ class CatalogModel(
         if (!force && CatalogSnapshot.isFresh(current.readyDate, date)) return false
         return try {
             val ready = browser.readyBooks()
-            snapshotLock.withLock { snapshot = snapshot.copy(ready = ready, readyDate = date) }
-            // Preserve already visible first-load pages while the catalog is still arriving.
-            _state.update { state ->
-                state.copy(
-                    books = ready.map(CatalogBook::ready) +
-                        if (state.hasCatalogAccess) state.books.filter { it.prepared == null } else emptyList(),
-                )
+            snapshotLock.withLock {
+                snapshot = snapshot.copy(ready = ready, readyDate = date)
+                // Preserve already visible first-load pages while the catalog is still arriving.
+                displayShown()
             }
             true
         } catch (error: CancellationException) {
@@ -228,6 +262,7 @@ class CatalogModel(
         return try {
             browser.detail(
                 book.id,
+                _state.value.hasCatalogAccess,
             ).also { detail -> _state.update { it.copy(details = it.details + (book.id to detail)) } }
         } catch (error: CancellationException) {
             throw error
@@ -236,9 +271,16 @@ class CatalogModel(
         }
     }
 
-    /** Asks the server to align the book; the result downloads by itself in this session once the job succeeds. */
+    /**
+     * Asks the server to align the book; the result downloads by itself in this session once the job succeeds. A book
+     * that needs Premium opens its page instead.
+     */
     fun start(book: CatalogBook): Job = scope.launch {
         if (book.id in _state.value.downloading) return@launch
+        if (_state.value.needsPremium(book)) {
+            _state.update { it.copy(limit = LibraryLimit.CATALOG_BOOK) }
+            return@launch
+        }
         _state.update { it.copy(error = null) }
         try {
             val job = browser.startImport(book.id)
@@ -308,10 +350,13 @@ class CatalogModel(
         }
     }
 
-    /** A used up limit opens the limits screen instead of an error line. */
+    /**
+     * A limit opens the Premium page instead of an error line. The service gives one code for everything that needs
+     * Premium; here it is about a book of the catalog.
+     */
     private fun fail(error: Exception) = _state.update {
         if (error is LibraryLimitException) {
-            it.copy(limit = error.limit)
+            it.copy(limit = error.limit.takeIf { limit -> limit != LibraryLimit.PREMIUM_REQUIRED } ?: LibraryLimit.CATALOG_BOOK)
         } else {
             it.copy(error = error.localizableMessage)
         }

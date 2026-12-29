@@ -13,7 +13,11 @@ final class PhraseInContextFlowTests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
         app.buttons["library.continue"].tap()
-        let page = app.readerPage(startingWith: "Pies śpi")
+        // The text of a page is a static text up to iOS 26. Since iOS 27 it is a text view with a label, inside the whole page,
+        // which has the text as its value.
+        let page = app.descendants(matching: .any).matching(NSPredicate(
+            format: "(elementType == %lu AND (value BEGINSWITH %@ OR label BEGINSWITH %@)) OR (elementType == %lu AND label BEGINSWITH %@)",
+            XCUIElement.ElementType.staticText.rawValue, "Pies śpi", "Pies śpi", XCUIElement.ElementType.textView.rawValue, "Pies śpi")).firstMatch
         XCTAssertTrue(page.waitForExistence(timeout: 10))
         page.waitUntilStill()
         page.coordinate(withNormalizedOffset: .zero).withOffset(place).tap()

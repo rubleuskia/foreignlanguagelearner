@@ -16,10 +16,8 @@ struct ContextualTranslationSettingsView: View {
                     Label {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(AppLanguage.text(premium.onSale && !premium.premium ? "Get Premium" : "Premium and free books"))
-                            if let status = premium.status {
-                                Text(status).font(.caption).foregroundStyle(Theme.textSecondary)
-                                    .accessibilityIdentifier("settings.premium-status")
-                            }
+                            Text(premium.status).font(.caption).foregroundStyle(Theme.textSecondary)
+                                .accessibilityIdentifier("settings.premium-status")
                         }
                     } icon: { Image(systemName: "star") }
                 }

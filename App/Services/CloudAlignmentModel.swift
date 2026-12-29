@@ -44,6 +44,8 @@ import Observation
     var statusError: String?
     /// Set when the account has no Premium or no hours left; the view shows the limits screen.
     var limit: LibraryLimit?
+    /// A book was sent and its status may still be asked for.
+    var hasRequests: Bool { draft.job != nil || !jobs.isEmpty }
     var jobs: [CloudAlignmentJob] = []
     let service: CloudAlignmentService
     private let directory: URL

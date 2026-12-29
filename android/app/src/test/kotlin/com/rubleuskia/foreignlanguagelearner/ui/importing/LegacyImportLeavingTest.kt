@@ -21,6 +21,7 @@ import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
+import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
@@ -39,7 +40,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
-import java.util.UUID
 
 /** "Add material" while it imports: like the iOS sheet, it can be neither left nor changed until the import is over. */
 @RunWith(RobolectricTestRunner::class)
@@ -57,14 +57,19 @@ class LegacyImportLeavingTest {
     @get:Rule(order = 2)
     val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private var claiming = false
+    /** The files are chosen: the next question about Premium is the one before the book enters the library. */
+    @Volatile private var chosen = false
+
+    @Volatile private var claiming = false
     private val claimed = CompletableDeferred<Unit>()
     private val fake = FakePremiumBackend().apply { premium = true }
     private val backend = object : PremiumBackend by fake {
-        override suspend fun claimPersonalBook(id: UUID) {
-            claiming = true
-            claimed.await()
-            fake.claimPersonalBook(id)
+        override suspend fun allowance(): LibraryAllowance? {
+            if (chosen) {
+                claiming = true
+                claimed.await()
+            }
+            return fake.allowance()
         }
     }
     private lateinit var profile: MemoryProfile
@@ -85,7 +90,7 @@ class LegacyImportLeavingTest {
                     composable<Route.Library> { Text("library") }
                     composable<Route.BookDetail> { Text("book") }
                     composable<Route.LegacyImport> {
-                        importer = viewModel { LegacyImportViewModel(ProfileServices(profiles), PersonalBookGate(backend)) }
+                        importer = viewModel { LegacyImportViewModel(ProfileServices(profiles), PersonalBookGate(backend, fake)) }
                         LegacyImportScreen(controller, importer)
                     }
                 }
@@ -96,6 +101,7 @@ class LegacyImportLeavingTest {
         importer.pickMedia(compose.activity.contentResolver, Uri.fromFile(file("voice.mp3", "sound")))
         importer.pickTranscript(compose.activity.contentResolver, Uri.fromFile(file("text.txt", "Ala ma kota.")))
         await("the words") { shows(hasTestTag("import.commit") and isEnabled()) }
+        chosen = true
         compose.onNodeWithTag("import.commit").performScrollTo().performClick()
         await("the import") { claiming }
     }
@@ -137,11 +143,12 @@ class LegacyImportLeavingTest {
 
     @Test
     fun anImportNeverReachesTheProfileOpenedMeanwhile() {
+        val asked = fake.asked
         profiles.close()
         profiles.open(AccountProfile.guest)
         claimed.complete(Unit)
         compose.waitForIdle()
-        await("the claim") { fake.claimed.isNotEmpty() }
+        await("the claim") { fake.asked > asked }
         Thread.sleep(SETTLE_MILLIS)
         compose.waitForIdle()
         assertEquals(emptyList<String>(), titles(next))

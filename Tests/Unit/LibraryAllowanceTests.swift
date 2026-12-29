@@ -24,16 +24,11 @@ final class LibraryAllowanceTests: XCTestCase {
         return CloudAlignmentService(authentication: AccountSession(clientID: "client", apiURL: api, store: Store(), client: client),
                                      baseURL: api, client: client)
     }
-    private func allowance(premium: Bool = false, personalLeft: Int) -> LibraryAllowance {
-        .init(premium: premium, premiumExpiresAt: nil, catalogBooks: .init(limit: 3, used: 0, remaining: 3),
-              personalBooks: .init(limit: 3, used: 3 - personalLeft, remaining: personalLeft))
-    }
+    private func allowance(premium: Bool) -> LibraryAllowance { .init(premium: premium, premiumExpiresAt: nil) }
 
-    func testProfileReportsBothShelvesAndOperatorsHaveNoLimits() async throws {
-        let user = Client(200, #"{"role":"user","library":{"premium":false,"catalog_books":{"limit":3,"used":1,"remaining":2},"free_catalog_books":["antek","lalka"],"personal_books":{"limit":3,"used":3,"remaining":0},"model_requests":{"limit":1000,"used":1,"remaining":999,"resets_at":2000000000}}}"#)
+    func testProfileReportsTheFreeBooksAndOperatorsHaveNoLimits() async throws {
+        let user = Client(200, #"{"role":"user","library":{"premium":false,"free_catalog_books":["antek","lalka"],"model_requests":{"limit":1000,"used":1,"remaining":999,"resets_at":2000000000}}}"#)
         let value = try await service(user).libraryAllowance()
-        XCTAssertEqual(value?.catalogBooks, .init(limit: 3, used: 1, remaining: 2))
-        XCTAssertEqual(value?.personalBooks.remaining, 0)
         XCTAssertEqual(value?.freeCatalogBooks, ["antek", "lalka"], "The catalog books that stay without Premium")
         XCTAssertEqual(value?.modelRequests, .init(limit: 1000, used: 1, remaining: 999))
         let unlimited = try await service(Client(200, #"{"role":"operator"}"#)).libraryAllowance()
@@ -41,8 +36,7 @@ final class LibraryAllowanceTests: XCTestCase {
     }
 
     func testServerRefusalsBecomeLimitsAndOtherDenialsStayDenied() async throws {
-        for (code, expected) in [("CATALOG_BOOK_LIMIT", LibraryLimit.catalogBooks), ("PERSONAL_BOOK_LIMIT", .personalBooks),
-                                 ("PREMIUM_REQUIRED", .premiumRequired), ("ALIGNMENT_HOURS_LIMIT", .alignmentHours)] {
+        for (code, expected) in [("PREMIUM_REQUIRED", LibraryLimit.premiumRequired), ("ALIGNMENT_HOURS_LIMIT", .alignmentHours)] {
             do {
                 _ = try await service(Client(403, #"{"error":{"code":"\#(code)"}}"#)).importCatalogBook("book")
                 XCTFail("expected a limit")
@@ -54,20 +48,9 @@ final class LibraryAllowanceTests: XCTestCase {
         } catch { guard case AccountSessionError.denied = error else { return XCTFail("\(error)") } }
     }
 
-    func testClaimSendsTheSameIdentifierOnRetry() async throws {
-        let id = UUID()
-        let client = Client(200, #"{"schema_version":1,"id":"\#(id.uuidString.lowercased())"}"#)
-        let service = service(client)
-        try await service.claimPersonalBook(id)
-        try await service.claimPersonalBook(id)
-        let requests = await client.requests
-        XCTAssertEqual(requests.map(\.url?.path), ["/v1/library/personal-books", "/v1/library/personal-books"])
-        XCTAssertEqual(requests.map(\.httpBody), Array(repeating: Data(#"{"id":"\#(id.uuidString.lowercased())"}"#.utf8), count: 2))
-    }
-
     func testPurchaseIsSentForActivationAndRefusalsAreExplained() async throws {
         let token = UUID()
-        let client = Client(200, #"{"schema_version":1,"library":{"premium":true,"premium_expires_at":2000000000,"catalog_books":{"limit":3,"used":3,"remaining":0},"free_catalog_books":[],"personal_books":{"limit":3,"used":3,"remaining":0},"purchases":{"app_account_token":"\#(token.uuidString.lowercased())","products":["p"]}}}"#)
+        let client = Client(200, #"{"schema_version":1,"library":{"premium":true,"premium_expires_at":2000000000,"free_catalog_books":[],"purchases":{"app_account_token":"\#(token.uuidString.lowercased())","products":["p"]}}}"#)
         let value = try await service(client).activatePurchase("a.b.c")
         XCTAssertEqual(value.premiumExpiresAt, 2_000_000_000)
         XCTAssertEqual(value.purchases, .init(appAccountToken: token, products: ["p"]))
@@ -140,35 +123,44 @@ final class LibraryAllowanceTests: XCTestCase {
         }
     }
 
-    /// Before files are chosen for synchronization: free places do not matter, Premium does.
-    @MainActor func testSynchronizationGateStopsGuestsAndAccountsWithoutPremium() async throws {
-        func gate(signedIn: Bool = true, _ value: @escaping @Sendable () async throws -> LibraryAllowance?) -> PersonalBookGate {
-            .init(signedIn: { signedIn }, allowance: value, take: { _ in })
-        }
-        let full = allowance(personalLeft: 0), free = allowance(personalLeft: 3), premium = allowance(premium: true, personalLeft: 0)
-        let results = [await gate(signedIn: false) { premium }.alignmentObstacle(), await gate { full }.alignmentObstacle(),
-                       await gate { free }.alignmentObstacle(), await gate { premium }.alignmentObstacle(),
-                       // An operator has no limits; without an answer the service decides.
-                       await gate { nil }.alignmentObstacle(),
-                       await gate { throw URLError(.notConnectedToInternet) }.alignmentObstacle()]
-        XCTAssertEqual(results, [.signInRequired, .premiumRequired, .premiumRequired, nil, nil, nil])
+    private func gate(signedIn: Bool = true, known: Bool? = nil, _ value: @escaping @Sendable () async throws -> LibraryAllowance?) -> PersonalBookGate {
+        .init(signedIn: { signedIn }, allowance: value, known: { known })
     }
 
-    @MainActor func testGateStopsGuestsAndFullShelvesButLeavesOutagesToTheClaim() async throws {
-        func gate(signedIn: Bool = true, _ value: @escaping @Sendable () async throws -> LibraryAllowance?) -> PersonalBookGate {
-            .init(signedIn: { signedIn }, allowance: value, take: { _ in })
+    /// Own files need Premium for a new book and for a synchronization alike; each says its own reason.
+    @MainActor func testTheGateStopsGuestsAndAccountsWithoutPremium() async throws {
+        let free = allowance(premium: false), premium = allowance(premium: true)
+        for (purpose, limit) in [(PersonalBookGate.Purpose.book, LibraryLimit.personalBooks), (.synchronization, .premiumRequired)] {
+            let results = [await gate(signedIn: false) { premium }.obstacle(purpose), await gate { free }.obstacle(purpose),
+                           await gate { premium }.obstacle(purpose),
+                           // An operator has no limits; without an answer the claim or the service decides.
+                           await gate { nil }.obstacle(purpose), await gate { throw URLError(.notConnectedToInternet) }.obstacle(purpose)]
+            XCTAssertEqual(results, [limit, limit, nil, nil, nil])
         }
-        let full = allowance(personalLeft: 0), free = allowance(personalLeft: 1), premium = allowance(premium: true, personalLeft: 0)
-        let guest = gate(signedIn: false) { free }
-        let results = [await guest.obstacle(), await gate { full }.obstacle(), await gate { free }.obstacle(),
-                       await gate { premium }.obstacle(), await gate { nil }.obstacle(),
-                       await gate { throw URLError(.notConnectedToInternet) }.obstacle()]
-        XCTAssertEqual(results, [.signInRequired, .personalBooks, nil, nil, nil, nil])
-        let slow = gate { try await Task.sleep(for: .seconds(60)); return full }
-        let inTime = await gate { full }.obstacle(within: .seconds(5)), late = await slow.obstacle(within: .milliseconds(50))
-        XCTAssertEqual(inTime, .personalBooks)
-        XCTAssertNil(late, "a slow backend does not hold the button")
-        do { try await guest.claim(UUID()); XCTFail("a guest cannot add books") }
-        catch { XCTAssertEqual(error as? LibraryLimit, .signInRequired) }
+    }
+
+    /// The Premium page opens in place of the import only when the device knows that there is no Premium, and nothing is asked.
+    @MainActor func testTheEntryIsDecidedWithoutARequest() async {
+        func entry(signedIn: Bool = true, known: Bool?) async -> LibraryLimit? {
+            await gate(signedIn: signedIn, known: known) { XCTFail("a request"); return nil }.knownObstacle()
+        }
+        let results = [await entry(signedIn: false, known: nil), await entry(known: false), await entry(known: true), await entry(known: nil)]
+        XCTAssertEqual(results, [.personalBooks, .personalBooks, nil, nil])
+    }
+
+    @MainActor func testOwnFilesEnterTheLibraryOnlyWithPremium() async throws {
+        let free = allowance(premium: false), premium = allowance(premium: true)
+        try await gate { premium }.claim()
+        try await gate { nil }.claim()
+        // Without a connection the last known Premium is enough.
+        try await gate(known: true) { throw URLError(.notConnectedToInternet) }.claim()
+        for stopped in [gate(signedIn: false) { premium }, gate(known: true) { free }] {
+            do { try await stopped.claim(); XCTFail("own files without Premium") }
+            catch { XCTAssertEqual(error as? LibraryLimit, .personalBooks) }
+        }
+        for known in [nil, false] as [Bool?] {
+            do { try await gate(known: known) { throw URLError(.notConnectedToInternet) }.claim(); XCTFail("nobody has said that there is Premium") }
+            catch { XCTAssertEqual((error as? URLError)?.code, .notConnectedToInternet) }
+        }
     }
 }

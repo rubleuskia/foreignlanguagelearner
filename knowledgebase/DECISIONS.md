@@ -31,10 +31,11 @@ superseded_by: <file name>     # optional
 ## Index (newest first)
 
 - 2026-12-29 — [Own books in the cloud are limited to 10 GB a person, and the person chooses what to delete](decisions/2026-12-29-own-books-in-the-cloud-are-limited-to-10-gb-a-person.md)
-- 2026-12-29 — [The free plan is three books; Premium is the catalog, own books and the cloud](decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)
+- 2026-12-29 — [The limits of both plans: requests in units, a page as one request, daily attempts, prices](decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)
 - 2026-12-29 — [Book files in S3 have no expiry](decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)
 - 2026-12-27 — [A broken book download is resumed, on iOS with the resume data of URLSession](decisions/2026-12-27-a-broken-book-download-is-resumed.md)
 - 2026-12-26 — [An automatic phrase clip is at most two minutes](decisions/2026-12-26-an-automatic-phrase-clip-is-at-most-two-minutes.md)
+- 2026-12-26 — [Only three chosen books are free; the rest of the catalog and own books need Premium](decisions/2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md)
 - 2026-12-26 — [Premium has no free trial](decisions/2026-12-26-premium-has-no-free-trial.md)
 - 2026-12-26 — [The App Store upload is built with Xcode 27; the tests stay on Xcode 26 until the xcode-27 image runs simulators normally](decisions/2026-12-26-the-upload-is-built-with-xcode-27-the-tests-stay-on-xcode-26-for-now.md)
 - 2026-12-26 — [Manual phrase audio boundaries stay within ten seconds of the automatic clip](decisions/2026-12-26-manual-phrase-audio-boundaries-stay-within-ten-seconds-of-the-automatic-clip.md)
@@ -43,7 +44,7 @@ superseded_by: <file name>     # optional
 - 2026-12-25 — [Own files are aligned only with Premium, and downloads have a daily budget](decisions/2026-12-25-own-files-are-aligned-only-with-premium-and-downloads-have-a-daily-budget.md)
 - 2026-12-25 — [A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka](decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)
 - 2026-12-25 — [Settings is the fifth tab, and the bar of the library has the plus only](decisions/2026-12-25-settings-is-a-tab-and-the-library-bar-has-the-plus-only.md)
-- 2026-12-25 — [A guest sees the whole catalog, and Premium is offered after the free books, not before](decisions/2026-12-25-a-guest-sees-the-whole-catalog-and-pays-nothing-before-the-free-books-are-used.md)
+- 2026-12-25 — [A guest sees the whole catalog, and Premium is offered after the free books, not before](decisions/2026-12-25-a-guest-sees-the-whole-catalog-and-pays-nothing-before-the-free-books-are-used.md) — superseded by the 2026-12-26 decision that only three chosen books are free
 - 2026-12-25 — [Consent to cloud analysis is asked at the first Explain or Ask](decisions/2026-12-25-consent-to-cloud-analysis-is-asked-at-the-first-explain-or-ask.md)
 - 2026-12-25 — [The first launch offers sign-in and the guest](decisions/2026-12-25-the-first-launch-offers-sign-in-and-the-guest.md)
 - 2026-12-25 — [The catalog is the only place to get books on iOS](decisions/2026-12-25-the-catalog-is-the-only-place-to-get-books-on-ios.md)
@@ -83,7 +84,7 @@ superseded_by: <file name>     # optional
 - 2026-12-23 — [Android sign-in uses Custom Tabs with the iOS Cognito client and callback](decisions/2026-12-23-android-sign-in-uses-custom-tabs-with-the-ios-cognito-client.md)
 - 2026-12-23 — [Android playback: one ExoPlayer per screen, a mirror player behind the media session, clips stop by position](decisions/2026-12-23-android-playback-one-exoplayer-per-screen-a-mirror-player.md)
 - 2026-12-23 — [Bulk catalog alignment runs locally](decisions/2026-12-23-bulk-catalog-alignment-runs-locally.md)
-- 2026-12-23 — [Free tier: 3 catalog and 3 own books for life, counted by the server](decisions/2026-12-23-free-tier-3-catalog-and-3-own-books-for-life-counted.md) — superseded by the 2026-12-29 decision on the free plan
+- 2026-12-23 — [Free tier: 3 catalog and 3 own books for life, counted by the server](decisions/2026-12-23-free-tier-3-catalog-and-3-own-books-for-life-counted.md) — superseded by the 2026-12-26 decision that only three chosen books are free
 - 2026-12-23 — [Catalog books arrive aligned; cloud alignment is for own uploads](decisions/2026-12-23-catalog-books-arrive-aligned-cloud-alignment-is-for-own-uploads.md)
 - 2026-12-23 — [Every account can align its own books; adding a book is audio plus text](decisions/2026-12-23-every-account-can-align-its-own-books-adding-a-book-is-audio.md)
 - 2026-12-23 — [Premium is granted from the App Store's current state, and only the backend grants it](decisions/2026-12-23-premium-is-granted-from-the-app-store-s-current-state-and-only.md)

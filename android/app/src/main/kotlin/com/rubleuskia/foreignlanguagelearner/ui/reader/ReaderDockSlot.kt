@@ -44,6 +44,7 @@ internal fun SelectionDock(
         onSentence = viewModel.selection::sentence,
         onCopy = { clipboard.setText(AnnotatedString(selection.text)) },
         onClose = viewModel.selection::clear,
+        onDownloadLanguages = viewModel.selection::downloadLanguages,
         modifier = modifier,
         onAsk = viewModel::askAboutSentence,
         compact = compact,

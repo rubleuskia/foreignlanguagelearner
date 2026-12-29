@@ -88,7 +88,7 @@ class CatalogBookGate(
         return stored(catalogId)
     }
 
-    /** The state of the book with every change of the snapshot: a purchase, a free place, a new answer. */
+    /** The state of the book with every change of the snapshot: a purchase, a new answer. */
     fun states(catalogId: String): Flow<CatalogBookAccess.State> {
         val open = profiles.active.value ?: return flowOf(CatalogBookAccess.State.OPEN)
         return open.entry.settings().premiumSnapshot

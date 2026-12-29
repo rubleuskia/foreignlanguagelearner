@@ -146,7 +146,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
             model.selection?.let { selection ->
                 ReaderSelectionDock(
                     selection = selection,
-                    quickTranslation = if (inDictionary) "(saved translation)" else null,
+                    quickTranslation = QuickTranslation(if (inDictionary) "(saved translation)" else null),
                     inDictionary = inDictionary,
                     canAdd = true,
                     audio = DockAudioState(isPlaying = false),
@@ -160,6 +160,7 @@ fun ReaderDemo(modifier: Modifier = Modifier) {
                     onSentence = {},
                     onCopy = {},
                     onClose = { model.clear() },
+                    onDownloadLanguages = {},
                     modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp),
                 )
             }

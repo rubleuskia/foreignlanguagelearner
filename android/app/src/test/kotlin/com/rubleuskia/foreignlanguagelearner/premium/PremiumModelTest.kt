@@ -8,6 +8,7 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblem
 import com.rubleuskia.foreignlanguagelearner.network.cloud.PurchaseProblemException
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate.Purpose
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -22,14 +23,13 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
 import java.net.UnknownHostException
-import java.util.UUID
 
 /** Buying Premium with a stand-in Google Play and backend (`PremiumModelTests` on iOS). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class PremiumModelTest {
     private val store = FakePurchaseStore()
     private val backend = FakePremiumBackend()
-    private val gate = PersonalBookGate(backend)
+    private val gate = PersonalBookGate(backend, backend)
     private val activity = Activity()
 
     private fun check(block: suspend TestScope.(PremiumModel) -> Unit) = runTest(UnconfinedTestDispatcher()) {
@@ -41,10 +41,14 @@ class PremiumModelTest {
 
     private val PremiumModel.message get() = state.value.message
     private suspend fun PremiumModel.buyYearly() = buyNow(activity, state.value.plans.first())
+    private suspend fun refusal(): LibraryLimit? =
+        (runCatching { gate.claim() }.exceptionOrNull() as LibraryLimitException?)?.limit
+
     private fun text(id: Int) = PremiumMessage.Text(id)
 
     @Test fun freeAccountReachesTheLimitAndAPurchaseLiftsIt() = check { model ->
-        assertEquals(LibraryLimit.PERSONAL_BOOKS, gate.obstacle())
+        assertEquals(LibraryLimit.PERSONAL_BOOKS, gate.obstacle(Purpose.BOOK))
+        assertEquals(LibraryLimit.PERSONAL_BOOKS, refusal())
         model.load()
         assertFalse(model.state.value.premium)
         assertEquals(listOf(PremiumPeriod.YEAR, PremiumPeriod.MONTH), model.state.value.plans.map { it.period })
@@ -56,8 +60,8 @@ class PremiumModelTest {
         assertEquals(TEST_PRODUCT, model.state.value.managedProduct)
         assertEquals(listOf(TEST_ACCOUNT), store.boughtFor)
         assertEquals(listOf("token"), backend.activated)
-        assertNull(gate.obstacle())
-        gate.claim(UUID.randomUUID())
+        assertNull(gate.obstacle(Purpose.BOOK))
+        gate.claim()
         // An active subscription cannot be bought twice.
         model.buyNow(activity, plan)
         assertEquals(1, store.boughtFor.size)
@@ -65,7 +69,7 @@ class PremiumModelTest {
 
     /** Own audio and text are synchronized only with Premium: a free account is stopped before it chooses files. */
     @Test fun synchronizingOwnFilesNeedsPremium() = check { model ->
-        assertEquals(LibraryLimit.PREMIUM_REQUIRED, gate.alignmentObstacle())
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, gate.obstacle(Purpose.SYNCHRONIZATION))
         assertEquals(
             "Synchronizing your own audio and text is part of Premium.",
             LibraryLimit.PREMIUM_REQUIRED.userMessage,
@@ -73,73 +77,70 @@ class PremiumModelTest {
         model.load()
         store.outcome = bought(testPurchase("token"))
         model.buyYearly()
-        assertNull(gate.alignmentObstacle())
-    }
-
-    /** A free place does not help, and a used up one does not matter: synchronization takes none. */
-    @Test fun freePlacesDoNotDecideAboutSynchronization() = runTest {
-        val roomy = object : PremiumBackend by backend {
-            override suspend fun allowance() = backend.allowance()?.copy(
-                personalBooks = LibraryAllowance.Shelf(3, 0, 3),
-            )
-        }
-        assertNull(PersonalBookGate(roomy).obstacle())
-        assertEquals(LibraryLimit.PREMIUM_REQUIRED, PersonalBookGate(roomy).alignmentObstacle())
-        backend.premium = true
-        assertNull(gate.alignmentObstacle())
+        assertNull(gate.obstacle(Purpose.SYNCHRONIZATION))
     }
 
     @Test fun anOperatorAndAnUnreachableBackendAreNotStoppedBeforeChoosingFiles() = runTest {
         backend.operator = true
-        assertNull(gate.alignmentObstacle())
-        assertNull(gate.obstacle())
+        assertNull(gate.obstacle(Purpose.SYNCHRONIZATION))
+        assertNull(gate.obstacle(Purpose.BOOK))
         backend.operator = false
         // The server decides anyway when the files are sent.
         backend.unreachable = IOException("offline")
-        assertNull(gate.alignmentObstacle())
-        assertNull(gate.obstacle())
+        assertNull(gate.obstacle(Purpose.SYNCHRONIZATION))
+        assertNull(gate.obstacle(Purpose.BOOK))
         backend.unreachable = null
         backend.signedIn = false
-        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, gate.alignmentObstacle())
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, gate.obstacle(Purpose.SYNCHRONIZATION))
     }
 
-    /**
-     * "Keep this book for free": a catalog book that Premium added takes a free place with the request that adds a
-     * book from the catalog. It does not need Premium to be on sale, and a failure is the message of the page.
-     */
-    @Test fun keepingACatalogBookTakesAFreePlaceAndAFailureIsTold() = check { model ->
-        backend.onSale = false
-        backend.catalogPlaces = 1
-        model.load()
-        assertTrue(model.state.value.hasFreeCatalogPlace)
+    /** The entry points ask the device alone: a guest and a known absence of Premium lead to its page at once. */
+    @Test fun theDeviceKnowsWhomTheImportWouldStop() = runTest {
+        for (purpose in Purpose.entries) {
+            backend.signedIn = true
+            backend.known = false
+            assertEquals(purpose.limit, gate.knownObstacle(purpose))
+            backend.known = true
+            assertNull(gate.knownObstacle(purpose))
+            // An operator, or no answer yet: the import opens and asks itself.
+            backend.known = null
+            assertNull(gate.knownObstacle(purpose))
+            backend.signedIn = false
+            assertEquals(purpose.limit, gate.knownObstacle(purpose))
+        }
+        assertEquals(0, backend.asked)
+    }
 
-        backend.unreachable = UnknownHostException("offline")
-        model.keepCatalogBookNow("lalka")
-        assertEquals(emptyList<String>(), backend.kept)
-        assertEquals(
-            PremiumMessage.Failure(LocalizableMessage("No network connection. Check the connection and try again.")),
-            model.message,
-        )
-        assertFalse(model.state.value.busy)
-
+    /** The import runs without a connection too: the last known Premium is enough, and nothing else is. */
+    @Test fun withoutAConnectionTheLastKnownPremiumLetsTheBookIn() = runTest {
+        backend.unreachable = IOException("offline")
+        backend.known = true
+        gate.claim()
+        for (known in listOf(false, null)) {
+            backend.known = known
+            assertEquals("offline", runCatching { gate.claim() }.exceptionOrNull()?.message)
+        }
+        // An answer counts more than what the device knew.
         backend.unreachable = null
-        model.keepCatalogBookNow("lalka")
-        assertEquals(listOf("lalka"), backend.kept)
-        assertNull(model.message)
-        assertEquals(listOf("lalka"), model.state.value.allowance?.freeCatalogBooks)
-        assertFalse(model.state.value.hasFreeCatalogPlace)
+        backend.known = true
+        assertEquals(LibraryLimit.PERSONAL_BOOKS, refusal())
+        backend.operator = true
+        gate.claim()
+    }
 
-        // The places ran out on another device meanwhile.
-        model.keepCatalogBookNow("faraon")
-        assertEquals(
-            PremiumMessage.Failure(LocalizableMessage(LibraryLimit.CATALOG_BOOKS.userMessage)),
-            model.message,
-        )
-        assertEquals(listOf("lalka"), backend.kept)
-        // With Premium there is nothing to keep.
+    /** The row in Settings asks for the state alone, and a failure leaves what was known. */
+    @Test fun settingsLearnWhetherPremiumIsActive() = check { model ->
         backend.premium = true
-        model.load()
-        assertFalse(model.state.value.hasFreeCatalogPlace)
+        model.refresh()
+        assertTrue(model.state.value.premium)
+        assertEquals(emptyList<PremiumPlan>(), model.state.value.plans)
+        backend.unreachable = IOException("offline")
+        model.refresh()
+        assertTrue(model.state.value.premium)
+        assertNull(model.message)
+        backend.signedIn = false
+        model.refresh()
+        assertFalse(model.state.value.premium)
     }
 
     /** LIVE-06: until the backend answers, not until the prices load; a failure and a guest wait for nothing. */
@@ -286,12 +287,11 @@ class PremiumModelTest {
         assertEquals(TEST_PRODUCT, model.state.value.managedProduct)
     }
 
-    @Test fun guestIsAskedToSignInBeforeAddingABook() = check { model ->
+    @Test fun aGuestIsLedToPremiumBeforeAddingABook() = check { model ->
         backend.signedIn = false
         model.load()
         assertFalse(model.state.value.signedIn)
-        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, gate.obstacle())
-        val refused = runCatching { gate.claim(UUID.randomUUID()) }.exceptionOrNull()
-        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, (refused as LibraryLimitException).limit)
+        assertEquals(LibraryLimit.PERSONAL_BOOKS, gate.obstacle(Purpose.BOOK))
+        assertEquals(LibraryLimit.PERSONAL_BOOKS, refusal())
     }
 }

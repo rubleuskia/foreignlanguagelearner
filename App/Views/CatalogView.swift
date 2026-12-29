@@ -40,7 +40,7 @@ struct CatalogNavigationView: View {
 }
 
 struct CatalogView: View {
-    static let shelves: [(String, String)] = [("ready", "Ready to download"), ("novels", "Novels"),
+    static let shelves: [(String, String)] = [("ready", "Free books"), ("novels", "Novels"),
         ("crime", "Crime"), ("adventure", "Adventure"), ("fairy-tales", "Fairy tales"),
         ("short-stories", "Short stories"), ("poetry", "Poetry"), ("drama", "Drama"), ("essays", "Essays"), ("other", "Other works")]
     @State private var model = CatalogModel.shared
@@ -84,11 +84,11 @@ struct CatalogView: View {
                     if model.books.contains(where: { $0.prepared == nil }) {
                         VStack(alignment: .leading, spacing: 6) {
                             Text("The whole catalog").font(.title2.bold())
-                            Text("Sign in to add any 3 of these books for free.")
+                            Text("The other books of the catalog open with Premium.")
                                 .font(.subheadline).foregroundStyle(Theme.textSecondary)
                         }
                         .accessibilityElement(children: .combine)
-                        .accessibilityIdentifier("catalog.sign-in-hint")
+                        .accessibilityIdentifier("catalog.premium-hint")
                     }
                 }
                 if model.books.contains(where: { $0.prepared == nil }) {
@@ -112,7 +112,7 @@ struct CatalogView: View {
                                 ScrollView(.horizontal) {
                                     LazyHStack(alignment: .top, spacing: 16) {
                                         ForEach(Array(books.prefix(20))) { book in
-                                            NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book, isStart: book.id == startBookID).frame(width: 148) }
+                                            NavigationLink(value: CatalogRoute.book(book.id)) { CatalogCard(book: book, isStart: book.id == startBookID, onShelf: true).frame(width: 148) }
                                                 .buttonStyle(.plain).accessibilityIdentifier("catalog.book.\(book.id)")
                                         }
                                     }
@@ -148,34 +148,60 @@ struct CatalogView: View {
 struct CatalogCard: View {
     let book: CatalogBook
     var isStart = false
+    /// A shelf takes its height from its first book, so every title there gets two lines.
+    var onShelf = false
+    @State private var model = CatalogModel.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            Group {
-                if let url = book.trustedCoverURL {
-                    CatalogCoverImage(url: url)
-                } else { BookCoverImage(bundledName: book.prepared?.metadata.coverName ?? "cover-books") }
-            }.frame(height: 188).frame(maxWidth: .infinity).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
+            CatalogCover(url: book.coverURL, bundledName: book.prepared?.metadata.coverName)
+                .overlay(alignment: .bottomLeading) { // the title stands at the top of every cover
+                    if model.marksAccess { CatalogAccessBadge(free: !model.needsPremium(book)).padding(6) }
+                }
             if isStart {
                 Label("Start here", systemImage: "sparkles").font(.caption.weight(.semibold)).foregroundStyle(Theme.accent)
             }
-            Text(book.title).font(.headline).lineLimit(2)
+            Text(book.title).font(.headline).lineLimit(2, reservesSpace: onShelf)
             Text(book.author).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
             if !book.duration.isEmpty { Text(book.duration).font(.caption).foregroundStyle(.secondary) }
-        }.accessibilityElement(children: .combine)
+        }
+        // The cover keeps its size when the shelf is a little lower than the card.
+        .fixedSize(horizontal: false, vertical: true)
+        .accessibilityElement(children: .combine)
     }
 }
 
-/// `AsyncImage` keeps the placeholder for good after one failed or cancelled request; this asks again, also when the card
-/// comes back on screen.
-private struct CatalogCoverImage: View {
-    let url: URL
+/// The whole cover, in the proportions all covers of the catalog have.
+private struct CatalogCover: View {
+    let url: URL?
+    /// The cover of a free book until its own arrives, or without a connection.
+    let bundledName: String?
     @State private var image: UIImage?
+
     var body: some View {
-        Group {
-            if let image = image ?? CatalogCoverLoader.cached(url) { Image(uiImage: image).resizable().scaledToFill() }
-            else { Rectangle().fill(.gray.opacity(0.2)).overlay(Image(systemName: "book.closed")) }
-        }
-        .task(id: url) { image = await CatalogCoverLoader.image(url) }
+        Color.clear.aspectRatio(360 / 509, contentMode: .fit)
+            .overlay {
+                if let image { Image(uiImage: image).resizable().scaledToFill() }
+                else if url == nil || bundledName != nil { BookCoverImage(bundledName: bundledName ?? "cover-books") }
+                else { Rectangle().fill(.gray.opacity(0.2)).overlay(Image(systemName: "book.closed")) }
+            }
+            .clipShape(RoundedRectangle(cornerRadius: 8))
+            // Runs again each time the cover comes on screen, so a request that scrolling cancelled is repeated.
+            .task(id: url) { if let url, image == nil { image = await CatalogCoverLoader.shared.image(url) } }
+            .accessibilityHidden(true)
+    }
+}
+
+/// Whether the book is free or waits for Premium, on its cover.
+private struct CatalogAccessBadge: View {
+    let free: Bool
+    var body: some View {
+        Label(free ? AppLanguage.text("Free") : "Premium", systemImage: free ? "gift.fill" : "lock.fill")
+            .font(.caption2.weight(.semibold)).lineLimit(1)
+            .foregroundStyle(free ? Theme.onAccent : .white)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .background(free ? AnyShapeStyle(Theme.accent) : AnyShapeStyle(.black.opacity(0.7)), in: Capsule())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .accessibilitySortPriority(-1)
     }
 }
 
@@ -207,9 +233,6 @@ struct CatalogDetailView: View {
     @State private var model = CatalogModel.shared
     @State private var detail: CatalogBook?
     @State private var starting = false
-    @State private var signsIn = false
-    @State private var showsPremium = false
-    @State private var premium = PremiumModel.shared
     private var existing: LearningItem? { BuiltinLibraryIdentity.existing(bookID: book.id, items: items) }
     var body: some View {
         ScrollView {
@@ -253,17 +276,7 @@ struct CatalogDetailView: View {
                 } else if book.prepared != nil {
                     Button { download() } label: { actionLabel("Add to library", systemImage: "plus") }
                         .nativePrimaryAction().accessibilityIdentifier("catalog.add")
-                } else if !model.hasCatalogAccess {
-                    Button { model.bookToReturnTo = book; signsIn = true } label: {
-                        actionLabel("Sign in and read for free", systemImage: "person.crop.circle")
-                    }
-                    .nativePrimaryAction().accessibilityIdentifier("catalog.sign-in")
-                    Text("An account may add any 3 books of the catalog for free.")
-                        .font(.footnote).foregroundStyle(Theme.textSecondary)
-                } else {
-                    startButton
-                    places
-                }
+                } else { startButton }
                 if let error = model.downloadErrors[book.id] ?? model.error { Text(error).foregroundStyle(.red) }
                 if let biography = book.prepared?.metadata.biography {
                     RowDisclosure(title: AppLanguage.text("About the author")) {
@@ -280,7 +293,8 @@ struct CatalogDetailView: View {
                     Text(excerpt).font(.body).foregroundStyle(.secondary)
                 }
                 if let chapters = detail?.chapters {
-                    ForEach(Array(chapters.enumerated()), id: \.offset) { index, name in Text("\(index + 1). \(name)").font(.subheadline) }
+                    let names = CatalogChapterNames.numbered(CatalogChapterNames.short(chapters, title: book.title, author: book.author))
+                    ForEach(Array(names.enumerated()), id: \.offset) { _, name in Text(name).font(.subheadline) }
                 }
                 let children = model.books.filter { $0.parentID == book.id }
                 if !children.isEmpty {
@@ -289,42 +303,36 @@ struct CatalogDetailView: View {
                 }
             }.padding()
         }
-        .libraryLimitSheet($model.limit)
-        .navigationDestination(isPresented: $showsPremium) { PremiumView() }
-        .sheet(isPresented: $signsIn, onDismiss: signInClosed) {
-            SignInSheet(title: "Sign in and read for free", message: "An account may add any 3 books of the catalog for free.")
-        }
+        .premiumOfferSheet($model.limit) { add() }
+        .onChange(of: model.limit) { _, limit in if limit == nil { premiumClosed() } }
         .announcesError(model.downloadErrors[book.id] ?? model.error)
         .background(BookLibraryDesign.background).navigationTitle(book.title).navigationBarTitleDisplayMode(.inline)
         .task(id: book.id) {
             detail = await model.detail(book)
         }
-        // A book taken from the catalog uses a place, so they are counted again.
-        .task(id: model.pending[book.id] == nil) { if book.prepared == nil, model.hasCatalogAccess { await premium.refresh() } }
+        // Premium may have been bought or have ended elsewhere.
+        .task { if book.prepared == nil, model.hasCatalogAccess { await PremiumModel.shared.refresh() } }
     }
-    /// How many books the account may still add, before the learner meets the limit. The offer to buy waits for the sales.
-    @ViewBuilder private var places: some View {
-        if !premium.premium, let status = premium.status {
-            VStack(alignment: .leading, spacing: 8) {
-                Text(status).font(.footnote).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("catalog.places")
-                if premium.onSale {
-                    Button("Read without limits with Premium") { showsPremium = true }
-                        .font(.footnote.weight(.semibold)).accessibilityIdentifier("catalog.premium")
-                }
-            }
-        }
-    }
-    /// While the account changes, the sheet leaves with every other screen and the book is still needed.
-    private func signInClosed() {
+    /// A guest may sign in on the Premium page. While the account changes, the page leaves with every other screen and the book is
+    /// still needed.
+    private func premiumClosed() {
         guard !AccountModel.shared.busy, AccountModel.shared.profile.isGuest || !model.hasCatalogAccess else { return }
         model.bookToReturnTo = nil
         Task { await model.reload(force: false) }
     }
     private var startButton: some View {
-        Button { starting = true; Task { await model.start(book); starting = false } } label: {
-            actionLabel("Add to library", systemImage: "plus")
+        Button(action: add) { actionLabel("Add to library", systemImage: "plus") }
+            .nativePrimaryAction().disabled(starting).accessibilityIdentifier("catalog.add")
+    }
+    private func add() {
+        guard existing == nil else { return }
+        if model.needsPremium(book) {
+            if !model.hasCatalogAccess { model.bookToReturnTo = book }
+            model.limit = .catalogBook
+            return
         }
-        .nativePrimaryAction().disabled(starting)
+        starting = true
+        Task { await model.start(book); starting = false }
     }
     /// The one main action of the page: filled and as wide as the page, like "Continue" on the page of a book.
     private func actionLabel(_ title: String, systemImage: String) -> some View {

@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.catalog.PendingImport
+import com.rubleuskia.foreignlanguagelearner.core.book.CatalogChapterNames
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
@@ -44,7 +45,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.BookLicenseNote
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
-import com.rubleuskia.foreignlanguagelearner.ui.premium.LibraryLimitSheet
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOfferSheet
 
 private const val PROGRESS_TOTAL = 100f
 
@@ -61,9 +62,11 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
         return
     }
     LaunchedEffect(book.id) { viewModel.loadDetail(book) }
-    LibraryLimitSheet(state.catalog.limit, onDismiss = viewModel::dismissLimit)
     val uriHandler = LocalUriHandler.current
     val existing = state.existing(book)
+    PremiumOfferSheet(state.catalog.limit, onDismiss = viewModel::dismissLimit) {
+        if (existing == null) viewModel.start(book)
+    }
     val pending = state.catalog.pending[book.id]
     val detail = state.catalog.details[book.id] ?: book.takeIf { it.chapters != null }
     Column(
@@ -71,7 +74,7 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(book.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CatalogCard(book, Modifier.width(210.dp)) }
+        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CatalogCard(book, state.catalog, Modifier.width(210.dp)) }
         book.parentTitle?.let {
             Text(
                 stringResource(R.string.part_of, it),
@@ -103,8 +106,10 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
                 modifier = Modifier.testTag("catalog.excerpt"),
             )
         }
-        detail?.chapters?.forEachIndexed { index, name ->
-            Text("${index + 1}. $name", style = MaterialTheme.typography.bodyMedium)
+        detail?.chapters?.let { chapters ->
+            for (name in CatalogChapterNames.numbered(CatalogChapterNames.short(chapters, book.title, book.author))) {
+                Text(name, style = MaterialTheme.typography.bodyMedium)
+            }
         }
         val children = state.catalog.books.filter { it.parentID == book.id }
         if (children.isNotEmpty()) {

@@ -91,7 +91,7 @@ struct SignInSheet: View {
         }
         .tint(Theme.accent)
         .guestTransferQuestion()
-        .presentationDetents([.medium, .large])
+        .answerSheet()
     }
 }
 

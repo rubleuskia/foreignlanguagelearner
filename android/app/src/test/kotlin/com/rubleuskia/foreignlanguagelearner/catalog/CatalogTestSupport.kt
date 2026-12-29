@@ -61,6 +61,9 @@ class FakeBrowser(
 ) : CatalogBrowsing {
     private val pages = pages.toMutableList()
     val cursors = ArrayList<String?>()
+
+    /** Whether each page was asked for with an account. */
+    val viewers = ArrayList<Boolean>()
     var readyCalls = 0
         private set
     private val readyReturned = CompletableDeferred<Unit>()
@@ -68,7 +71,8 @@ class FakeBrowser(
     val started = ArrayList<String>()
     val downloaded = ArrayList<String>()
 
-    override suspend fun page(cursor: String?): CatalogPage {
+    override suspend fun page(cursor: String?, signedIn: Boolean): CatalogPage {
+        viewers += signedIn
         cursors += cursor
         if (cursors.size == 2) gate?.enter()
         if (pages.isEmpty()) throw IOException("Bad server response")
@@ -84,7 +88,7 @@ class FakeBrowser(
 
     suspend fun waitUntilReadyReturned() = readyReturned.await()
 
-    override suspend fun detail(id: String): CatalogBook = catalogBook(
+    override suspend fun detail(id: String, signedIn: Boolean): CatalogBook = catalogBook(
         id,
     ).copy(excerpt = "Lorem", chapters = listOf("I", "II"))
 

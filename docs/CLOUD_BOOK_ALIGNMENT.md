@@ -36,7 +36,8 @@ ranges, so a large book on a slow connection starts again after every break. Sta
 | every account | `downloadDailyGigabytes` (5) GB of results and catalog books per UTC day | `429 DOWNLOAD_LIMIT_REACHED` at `…/result` |
 
 The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. The job
-returns the request's idempotency key as `personal_book_id`, the id of the book in the app.
+returns the request's idempotency key as `personal_book_id`, the id of the book in the app; the app imports such a result without asking
+for Premium again.
 
 **Storage.** Files are never removed by age ([decision](../knowledgebase/decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)), so the
 cloud storage of one person is limited instead ([decision](../knowledgebase/decisions/2026-12-29-own-books-in-the-cloud-are-limited-to-10-gb-a-person.md)).

@@ -103,7 +103,11 @@ fun YouTubeReaderScreen(navController: NavController, viewModel: YouTubeReaderVi
         }
     }
     ReaderLifecycle(viewModel)
-    SelectionExplanationSheet(viewModel.selection, onOpenTranslationHelp = openTranslationHelp)
+    SelectionExplanationSheet(
+        viewModel.selection,
+        onOpenTranslationHelp = openTranslationHelp,
+        onSignIn = { navController.openPage(Route.Account) },
+    )
     val message by viewModel.message.collectAsStateWithLifecycle()
     MessageAlert(stringResource(R.string.dictionary), message?.resolve(), onDismiss = viewModel::dismissMessage)
 }
@@ -230,6 +234,7 @@ private fun ReaderText(
                 onSentence = viewModel.selection::sentence,
                 onCopy = { copy(context, selected.text) },
                 onClose = viewModel.selection::clear,
+                onDownloadLanguages = viewModel.selection::downloadLanguages,
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .onSizeChanged { dockHeight = with(density) { it.height.toDp() } }

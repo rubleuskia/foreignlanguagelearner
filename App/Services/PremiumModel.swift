@@ -7,8 +7,6 @@ struct PremiumBackend: Sendable {
     var allowance: @Sendable () async throws -> LibraryAllowance?
     /// Sends a signed purchase and returns the allowance it gives.
     var activate: @Sendable (String) async throws -> LibraryAllowance
-    /// Takes a free place for a catalog book by its id. Repeating it for a book that has one costs nothing.
-    var keep: @Sendable (String) async throws -> Void = { _ in }
 
     static let live: PremiumBackend = {
         #if DEBUG
@@ -17,9 +15,7 @@ struct PremiumBackend: Sendable {
         let service = CloudAlignmentService()
         return PremiumBackend(signedIn: { await AccountModel.shared.hasCatalogAccess() },
                               allowance: { try await service.libraryAllowance() },
-                              activate: { try await service.activatePurchase($0) },
-                              // The same request that adds a book from the catalog; its files are already on the device.
-                              keep: { _ = try await service.importCatalogBook($0) })
+                              activate: { try await service.activatePurchase($0) })
     }()
 }
 
@@ -36,7 +32,7 @@ final class PremiumModel {
     /// Paid, but the backend has not confirmed it yet.
     private(set) var unconfirmed = false
     private(set) var message: String?
-    /// The places or the prices did not load; the learner can ask for them again.
+    /// The account or the prices did not load; the learner can ask for them again.
     private(set) var loadFailed = false
     /// The backend has not answered yet: the first request after a pause takes seconds.
     var loading: Bool { requests > 0 }
@@ -52,12 +48,8 @@ final class PremiumModel {
     /// Purchases are configured on the backend.
     var onSale: Bool { allowance?.purchases != nil }
 
-    /// One line for Settings and the page of a catalog book.
-    var status: String? {
-        guard let allowance else { return nil }
-        return premium ? AppLanguage.text("Premium is active")
-            : AppLanguage.format("Free catalog books left: %d of %d", allowance.catalogBooks.remaining, allowance.catalogBooks.limit)
-    }
+    /// The line under "Get Premium" in Settings: what it gives.
+    var status: String { AppLanguage.text(premium ? "Premium is active" : "The whole catalog and your own books") }
 
     private let store: any PurchaseStore
     private let backend: PremiumBackend
@@ -72,7 +64,7 @@ final class PremiumModel {
         self.backend = backend
     }
 
-    /// Loads the account's places and, when Premium is on sale, the prices.
+    /// Loads what the account may use and, when Premium is on sale, the prices.
     func load() async {
         allowance = nil; plans = []; message = nil; unconfirmed = false; loadFailed = false
         do {
@@ -90,7 +82,7 @@ final class PremiumModel {
         catch { loadFailed = true; message = error.interfaceText }
     }
 
-    /// Brings the places up to date for the screens that only mention them; without an answer they say nothing new.
+    /// Brings the account up to date for the screens that only mention them; without an answer they say nothing new.
     func refresh() async { _ = try? await loadAllowance() }
 
     private func loadAllowance() async throws -> Bool {
@@ -100,20 +92,7 @@ final class PremiumModel {
         return signedIn
     }
 
-    /// "Keep this book for free": a catalog book that came with Premium takes one of the free places and stays after Premium
-    /// has ended. True when the book has its place and the places were counted again.
-    func keep(_ catalogID: String) async -> Bool {
-        guard !busy else { return false }
-        busy = true; message = nil; defer { busy = false }
-        do {
-            try await backend.keep(catalogID)
-            allowance = try await backend.allowance()
-            return true
-        } catch where error.isCancellation { return false }
-        catch { message = error.interfaceText; return false }
-    }
-
-    /// The places belong to the account that was open before.
+    /// What was loaded belongs to the account that was open before.
     func forgetAccount() { session += 1; allowance = nil; plans = []; message = nil; unconfirmed = false; pending = nil }
 
     private static var waiting: String { AppLanguage.text("The purchase is waiting for approval. Premium turns on after it is approved.") }

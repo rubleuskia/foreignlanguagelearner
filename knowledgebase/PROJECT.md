@@ -91,11 +91,10 @@ at once (`/v1/feedback`, answered from Cloud Control).
 There is one account backend, the deployed operator stack: any signed-in account is a `user` with a free
 trial of 100 model requests per person for life on `gpt-6-luna` (`403 TRIAL_EXHAUSTED` when used up),
 and the three catalog books that are free for everyone, a guest included; the Cognito group `operator` adds
-library, exams, sync reports and alignment without limits. A Premium entitlement gives the whole catalog, own books,
-5000 model requests and 20 hours of aligning own audio a month, and 10 GB of own books in the cloud, where files have no expiry and the
-person deletes what they no longer need. A page of parallel text is one request that costs a unit for every three sentences. Every
-account may download 5 GB of books a day. The numbers are settings of the backend and reach the apps in `GET /v1/me`
-(rules of 2026-12-29; the backend follows them, the apps still show the free places of the earlier plan until their changes land).
+library, exams, sync reports and alignment without limits. A Premium entitlement gives the whole catalog, own books (imported, synchronized,
+or new files for a book), 5000 model requests and 20 hours of aligning own audio a month, and 10 GB of own books in the cloud, where files
+have no expiry and the person deletes what they no longer need. A page of parallel text is one request that costs a unit for every three
+sentences. Every account may download 5 GB of books a day. The numbers are settings of the backend and reach the apps in `GET /v1/me`.
 When Premium ends, the catalog books other than the three free ones stay on the device but do not open, also offline (7 days of grace
 past the stored end while the app cannot ask the backend); own books stay open.
 Premium is a subscription in the App Store (StoreKit 2) or Google Play (Play Billing Library) and works in both apps whichever store was
@@ -109,8 +108,8 @@ The normal build has the account backend endpoint and no analytics. Media, saved
 ## Accounts and local profiles
 
 Learners can use the app as a guest or sign in with Google or, on iOS, Apple. The first launch of the iOS app offers
-both and the guest; later the choice is in Settings → Account. On iOS a guest also sees the whole catalog of prepared
-books; the page of a book offers the sign-in and is open again after it. Each account has its own
+both and the guest; later the choice is in Settings → Account. A guest also sees the whole catalog of prepared
+books, each marked "Free" or "Premium"; adding a Premium book or an own book opens the Premium page, which offers the sign-in. Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
 Signing out shows guest data; account data stays on the device. The account cannot be changed while files are
 uploaded for synchronization or a catalog book is downloaded. Guest data can move into a new account once per

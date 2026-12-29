@@ -96,7 +96,7 @@ struct SentenceQuestionView: View {
                 set: { if !$0 { saveError = nil; playback.errorMessage = nil } }
             )) { Button("OK") {} } message: { Text(AppLanguage.text(saveError ?? playback.errorMessage ?? "")) }
         }
-        .presentationDetents([.medium, .large])
+        .answerSheet(page: true)
     }
 
     private var chips: some View {

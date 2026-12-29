@@ -143,6 +143,9 @@ private struct BookLibraryShelfContent: View {
     @State private var sortByTitle = false
     @State private var selectedBook: LearningItem?
     @State private var resourceUpdate: BookResourceRequest?
+    /// Own files come with Premium; the update that was asked for opens after a purchase.
+    @State private var updateLimit: LibraryLimit?
+    @State private var wantedUpdate: BookResourceRequest?
     @State private var lock = CatalogBookLock.shared
     private var stacks: Bool { typeSize.isAccessibilitySize }
 
@@ -253,7 +256,7 @@ private struct BookLibraryShelfContent: View {
                         if item.isYouTube {
                             YouTubeResourceMenu(item: item).buttonStyle(.borderless)
                         } else {
-                            BookResourceMenu(item: item, present: { resourceUpdate = BookResourceRequest(item: item, action: $0) })
+                            BookResourceMenu(item: item, present: { update(BookResourceRequest(item: item, action: $0)) })
                                 .buttonStyle(.borderless)
                         }
                     }
@@ -278,6 +281,7 @@ private struct BookLibraryShelfContent: View {
         .background(BookLibraryDesign.background)
         .navigationDestination(item: $selectedBook) { BookDetailView(item: $0) }
         // The wizards keep their state only when the list, not a row, presents them (see BookResourceMenu.present).
+        .premiumOfferSheet($updateLimit) { resourceUpdate = wantedUpdate }
         .sheet(item: $resourceUpdate) {
             BookImportView(item: $0.item, action: $0.action).environment(\.openImportedBook) { resourceUpdate = nil; resume($0) }
         }
@@ -297,6 +301,12 @@ private struct BookLibraryShelfContent: View {
             Text(count > 0
                  ? AppLanguage.format("Dictionary phrases from this book will also be deleted: %d.", count)
                  : AppLanguage.text("This book has no dictionary phrases."))
+        }
+    }
+
+    private func update(_ request: BookResourceRequest) {
+        Task {
+            if let stop = await PersonalBookGate.live.knownObstacle() { wantedUpdate = request; updateLimit = stop } else { resourceUpdate = request }
         }
     }
 

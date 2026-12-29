@@ -12,14 +12,8 @@ final class BookRedesignFlowTests: XCTestCase {
         direct.tap()
         let slider = app.sliders.firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        // On a loaded machine the drag of XCUITest stops short of the middle or misses the thumb, so any place inside the chapter will do.
-        let inside = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "0:(0[1-9]|1[0-9])")).firstMatch
-        for _ in 0..<3 where !inside.exists {
-            slider.adjust(toNormalizedSliderPosition: 0.5)
-            _ = inside.waitForExistence(timeout: 2)
-        }
-        XCTAssertTrue(inside.exists, "The slider moves the position")
-        let position = inside.label
+        slider.adjust(toNormalizedSliderPosition: 0.5)
+        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         app.staticTexts["Reading vocabulary story"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["О книге"].waitForExistence(timeout: 5))
@@ -28,7 +22,7 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertTrue(resume.exists)
         capture(app, "Redesign — Book details")
         resume.tap()
-        XCTAssertTrue(app.staticTexts[position].waitForExistence(timeout: 5), "The saved position is \(position)")
+        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
         app.navigationBars.buttons.firstMatch.tap()
         let second = app.buttons["book.chapter.two"]
         for _ in 0..<6 where !second.isHittable { app.swipeUp() }
@@ -151,23 +145,24 @@ final class BookRedesignFlowTests: XCTestCase {
         }
     }
 
-    @MainActor func testUsedUpOwnBooksExplainTheLimitBeforeFilesAreChosen() {
+    /// Own books come with Premium: its page opens in place of the import, and closing it leads back to the library.
+    @MainActor func testAddingAnOwnBookOpensPremiumAtOnce() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting", "--book-limit-fixture"]
         app.launch()
+        app.waitForLibraryStartup()
+        let limit = app.descendants(matching: .any)["premium.limit"].firstMatch
         app.buttons["library.upload"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(limit.waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["premium.limit"].label, "Adding your own books is part of Premium.")
         XCTAssertTrue(app.navigationBars["Premium"].exists)
-        capture(app, "Limits — Own books used up")
+        capture(app, "Limits — Own books need Premium")
         app.buttons["premium.done"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForNonExistence(timeout: 5))
-        // The page opened instead of the import screen, so the library is under it.
-        XCTAssertFalse(app.buttons["import.source.text"].waitForExistence(timeout: 2))
-        XCTAssertTrue(app.buttons["library.upload"].isHittable)
+        XCTAssertTrue(limit.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["import.source.text"].exists, "No import window")
         app.buttons["library.add-menu"].tap()
-        let add = app.buttons["Add book"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Add book"].tap()
+        XCTAssertTrue(limit.waitForExistence(timeout: 5))
     }
 
     @MainActor func testBuyingPremiumLiftsTheOwnBookLimit() {
@@ -188,8 +183,7 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["premium.limit"].firstMatch.exists)
         capture(app, "Premium — Active")
         app.buttons["premium.done"].tap()
-        // What the learner came for goes on by itself.
-        XCTAssertTrue(app.buttons["import.source.aligned"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["import.source.aligned"].waitForExistence(timeout: 10), "The import that was asked for opens")
         XCTAssertFalse(app.navigationBars["Premium"].exists)
     }
 
@@ -229,7 +223,6 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertTrue(limit.waitForExistence(timeout: 10))
         XCTAssertEqual(limit.label, "This catalog book was added with Premium. Renew Premium to keep reading.")
         XCTAssertEqual(app.staticTexts["premium.kept"].label, "Your reading progress and words are kept.")
-        XCTAssertTrue(app.buttons["premium.keep"].exists, "Two free places are left")
         XCTAssertFalse(app.buttons["Next page"].exists, "The reader is not behind the page")
         capture(app, "Premium — A catalog book closed after Premium")
 
@@ -280,25 +273,6 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertEqual(place.label, before)
     }
 
-    /// "Continue reading" leads to the same Premium page, and a free place that is still there keeps the book without Premium.
-    @MainActor func testACatalogBookClosedAfterPremiumTakesAFreePlace() {
-        let (app, row, _) = launchWithPremiumEnded()
-        let resume = app.buttons["library.continue"]
-        for _ in 0..<5 where !resume.isHittable { app.swipeDown() }
-        resume.tap()
-        let keep = app.buttons["premium.keep"]
-        XCTAssertTrue(keep.waitForExistence(timeout: 10))
-        XCTAssertEqual(keep.label, "Keep this book for free")
-        XCTAssertFalse(app.buttons["Next page"].exists, "The reader is not behind the page")
-        keep.tap()
-        XCTAssertTrue(app.buttons["Next page"].waitForExistence(timeout: 10), "The book opens with its free place")
-        XCTAssertFalse(app.navigationBars["Premium"].exists)
-        app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(resume.waitForExistence(timeout: 5))
-        showRow(row, in: app)
-        XCTAssertFalse(row.label.contains("Needs Premium"), "No lock on a book with a free place")
-    }
-
     /// LIVE-06: the page looked finished, without the limits, until the backend answered.
     @MainActor func testPremiumPageShowsThatTheLimitsAreLoading() {
         continueAfterFailure = false
@@ -313,7 +287,7 @@ final class BookRedesignFlowTests: XCTestCase {
         let loading = app.descendants(matching: .any)["premium.loading"].firstMatch
         XCTAssertTrue(loading.waitForExistence(timeout: 3))
         capture(app, "Premium — Loading")
-        XCTAssertTrue(app.staticTexts["Catalog books"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Contextual translations"].waitForExistence(timeout: 10))
         XCTAssertFalse(loading.exists)
     }
 

@@ -100,11 +100,15 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Deploy `OperatorAlignment` with the open catalog before an app build that shows the catalog to guests.** Cloud Control must be started from the
   same version: an older one refuses the two routes without a sign-in. Then open `GET /v1/catalog/public-books` without a token, and the Catalog tab as
   a guest. Why: until the deploy a guest sees an error above the free books. See [CATALOG.md](CATALOG.md).
-- [ ] **Publish *Katarynka* in the built-in library and deploy `OperatorStack` with the three free books.** The list is already in the code
-  (`DefaultFreeLibraryBooks`); *Alicja* and *Robinson Crusoe* are in the library. Take the prepared package of the catalog book `wl-katarynka-3dab91e1`, put it
-  with the other packages as `katarynka/katarynka.book.zip` and publish as in [BOOK_LIBRARY.md](BOOK_LIBRARY.md); `catalog.json` must keep the other nine.
-  Then open the Catalog tab as a guest and download each of the three. Why:
+- [x] **Publish *Katarynka* in the built-in library and deploy `OperatorStack` with the three free books.** Done 2026-12-26: `v0.0.1-backend.575` already had
+  the list, the package of `wl-katarynka-3dab91e1` was added to the library, and `catalog.json` keeps the other nine. Without a token the API lists the three
+  books and gives a working download link for each. Details: [BOOK_LIBRARY.md](BOOK_LIBRARY.md#katarynka-2026-12-26). Why:
   [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md).
+- [ ] **As a guest, download each of the three free books in the app, and listen to *Katarynka* against its text.** Why: only the API was checked after the
+  publication, and the package is marked `review-required`: nobody has confirmed its synchronization by ear.
+- [ ] **Look at the covers of the three free books on a device** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library after
+  adding them, on iOS and Android. They come from the catalog of Wolne Lektury, whose metadata declares the three pictures public domain. Why: they are
+  the first books a guest sees.
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.

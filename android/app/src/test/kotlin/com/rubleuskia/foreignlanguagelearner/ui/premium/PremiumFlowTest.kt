@@ -59,7 +59,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * The whole path of a learner who used the free own books: the import wizard stops them, they buy Premium from a
+ * The whole path of a learner without Premium: the import wizard stops them, they buy Premium from a
  * stand-in Google Play and the same wizard adds the book (`testBuyingPremiumLiftsTheOwnBookLimit` on iOS).
  */
 @RunWith(RobolectricTestRunner::class)
@@ -112,7 +112,7 @@ class PremiumFlowTest {
                                 ImportWizardViewModel(
                                     createSavedStateHandle(),
                                     ProfileServices(profiles),
-                                    PersonalBookGate(backend),
+                                    PersonalBookGate(backend, backend),
                                 )
                             }
                         },
@@ -163,7 +163,22 @@ class PremiumFlowTest {
         chooseAndCommit()
         await("import.open-book")
         assertEquals(listOf("Lalka"), books().map { it.title })
-        assertEquals(1, backend.claimed.size)
+    }
+
+    /** The page is closed without a purchase: choosing a file shows it again instead of the file picker. */
+    @Test
+    fun aBookWithoutPremiumDoesNotLetFilesBeChosen() {
+        showWizard()
+        await("premium.limit")
+        compose.onNodeWithTag("premium.done").performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { wizard.state.value.limit == null }
+        compose.onNodeWithTag("import.pick.text").performScrollTo().performClick()
+        await("premium.limit")
+        backend.premium = true
+        compose.onNodeWithTag("premium.done").performClick()
+        compose.waitUntil(TIMEOUT_MILLIS) { wizard.state.value.limit == null }
+        compose.waitForIdle()
+        assertTrue(wizard.mayChooseFiles())
     }
 
     /** The page is closed without a purchase: choosing a file shows it again instead of the file picker. */

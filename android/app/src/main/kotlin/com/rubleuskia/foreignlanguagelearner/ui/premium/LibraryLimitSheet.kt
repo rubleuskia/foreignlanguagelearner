@@ -57,6 +57,20 @@ fun LibraryLimitSheet(limit: LibraryLimit?, onDismiss: () -> Unit) {
 }
 
 /**
+ * The sheet for [limit] in front of an action that needs Premium; [onPremium] goes on with it when the page closes with
+ * Premium active (`premiumOfferSheet` on iOS).
+ */
+@Composable
+fun PremiumOfferSheet(limit: LibraryLimit?, onDismiss: () -> Unit, onPremium: () -> Unit) {
+    if (limit == null) return
+    val premium: PremiumViewModel = hiltViewModel()
+    LibraryLimitSheet(limit) {
+        onDismiss()
+        if (premium.state.value.premium) onPremium()
+    }
+}
+
+/**
  * Beside a failure that only Premium fixes (`ContextAnalysisError.needsPremium`), instead of "Retry". The first such
  * failure after the app starts opens the page by itself; later ones leave it to the button. [onRetry] runs when the page
  * closes with Premium active.
@@ -70,13 +84,7 @@ fun PremiumOfferButton(tag: String, onRetry: () -> Unit) {
         Spacer(Modifier.width(6.dp))
         Text(stringResource(R.string.get_premium))
     }
-    if (open) {
-        val premium: PremiumViewModel = hiltViewModel()
-        LibraryLimitSheet(LibraryLimit.MODEL_REQUESTS) {
-            open = false
-            if (premium.state.value.premium) onRetry()
-        }
-    }
+    PremiumOfferSheet(LibraryLimit.MODEL_REQUESTS.takeIf { open }, onDismiss = { open = false }, onPremium = onRetry)
 }
 
 /** Whether the Premium page has already opened by itself in this process. */

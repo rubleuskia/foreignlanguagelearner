@@ -39,7 +39,7 @@ struct BookReadingView: View {
             guard !admitted, id == item.id else { return }
             if let limit = state.limit { self.limit = limit } else { opened = id }
         }
-        .libraryLimitSheet($limit, book: item.builtinLibraryID)
+        .libraryLimitSheet($limit)
         .onChange(of: limit) { shown, value in
             // The page has closed: after a purchase, or with a free place taken, the book opens; otherwise it stays closed.
             guard shown != nil, value == nil else { return }

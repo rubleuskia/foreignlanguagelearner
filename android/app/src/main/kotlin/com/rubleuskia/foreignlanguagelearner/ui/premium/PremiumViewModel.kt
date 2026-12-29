@@ -32,13 +32,15 @@ class PremiumViewModel @Inject constructor(
         loading = viewModelScope.launch { model.load() }
     }
 
+    fun refresh() {
+        viewModelScope.launch { model.refresh() }
+    }
+
     /** When the app comes to the screen. */
     fun recover() {
         viewModelScope.launch { model.recover() }
         viewModelScope.launch { gate.foreground() }
     }
-
-    fun keepCatalogBook(id: String) = model.keepCatalogBook(id)
 
     fun buy(activity: Activity, plan: PremiumPlan) = model.buy(activity, plan)
 
@@ -50,12 +52,10 @@ class PremiumViewModel @Inject constructor(
 /** What the Premium screen can do. */
 data class PremiumActions(
     val buy: (PremiumPlan) -> Unit,
-    /** Loads the places and the prices again. */
+    /** Loads the limits and the prices again. */
     val reload: () -> Unit,
     val restore: () -> Unit,
     val retry: () -> Unit,
     /** Opens the subscription in Google Play. */
     val manage: (productId: String) -> Unit,
-    /** Takes a free place for the catalog book the page was opened for; null when it was opened for none. */
-    val keepBook: (() -> Unit)? = null,
 )

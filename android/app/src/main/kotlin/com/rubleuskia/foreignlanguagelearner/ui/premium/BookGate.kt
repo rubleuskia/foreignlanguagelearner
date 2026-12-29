@@ -44,14 +44,12 @@ data class BookGateState(
     val checking: Boolean = false,
     /** Why the book stays closed. */
     val limit: LibraryLimit? = null,
-    /** The catalog id of the closed book, for "Keep this book for free". */
-    val catalogBook: String? = null,
 )
 
 /**
  * Decides at a reader's route whether its book opens. Every way into a book ends at one of the two reader routes, so
  * this is where a catalog book that was added with Premium stays closed once Premium has ended. While the limits page
- * is up, a purchase, a free place or an answer from the backend opens the book by itself.
+ * is up, a purchase or an answer from the backend opens the book by itself.
  */
 @HiltViewModel
 class BookGateViewModel @Inject constructor(
@@ -77,7 +75,7 @@ class BookGateViewModel @Inject constructor(
 
     private suspend fun waitUntilOpen(catalogBook: String) {
         gate.states(catalogBook).takeWhile { it != CatalogBookAccess.State.OPEN }.collect {
-            _state.value = BookGateState(limit = LibraryLimit.closing(it), catalogBook = catalogBook)
+            _state.value = BookGateState(limit = LibraryLimit.closing(it))
         }
     }
 }
@@ -90,9 +88,7 @@ class BookGateViewModel @Inject constructor(
 fun BookGate(
     onClose: () -> Unit,
     viewModel: BookGateViewModel = hiltViewModel(),
-    sheet: @Composable (LibraryLimit, catalogBook: String?) -> Unit = { limit, catalogBook ->
-        LibraryLimitSheet(onClose) { PremiumScreen(limit, catalogBook) }
-    },
+    sheet: @Composable (LibraryLimit) -> Unit = { limit -> LibraryLimitSheet(limit, onClose) },
     book: @Composable () -> Unit,
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -101,7 +97,7 @@ fun BookGate(
         state.open -> book()
         limit != null || state.checking -> {
             ClosedBook(checking = state.checking)
-            if (limit != null) sheet(limit, state.catalogBook)
+            if (limit != null) sheet(limit)
         }
     }
 }

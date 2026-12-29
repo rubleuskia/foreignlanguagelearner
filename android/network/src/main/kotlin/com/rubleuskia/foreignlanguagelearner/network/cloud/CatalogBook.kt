@@ -3,7 +3,10 @@ package com.rubleuskia.foreignlanguagelearner.network.cloud
 import com.rubleuskia.foreignlanguagelearner.network.LibraryBook
 import kotlinx.serialization.Serializable
 
-/** A book of the operator catalog (`GET /v1/catalog/books`); `prepared` marks a ready built-in book shown on the same shelf. */
+/**
+ * A book of the operator catalog (`GET /v1/catalog/books`); `prepared` marks a built-in book shown in the same lists,
+ * which is free for everyone.
+ */
 @Serializable
 data class CatalogBook(
     val id: String,
@@ -33,15 +36,16 @@ data class CatalogBook(
         const val READY_SHELF = "ready"
         const val READY_SOURCE_URL = "https://wolnelektury.pl/"
 
-        fun ready(book: LibraryBook): CatalogBook = CatalogBook(
+        /** The built-in [book]; its [twin] in the open catalog gives what the built-in library does not know of it. */
+        fun ready(book: LibraryBook, twin: CatalogBook? = null): CatalogBook = CatalogBook(
             id = book.id,
             title = book.title,
             language = book.language,
             author = book.metadata.author ?: "",
-            genres = emptyList(),
-            shelves = listOf(READY_SHELF),
-            coverURL = book.metadata.coverURL,
-            duration = "",
+            genres = twin?.genres.orEmpty(),
+            shelves = listOf(READY_SHELF) + twin?.shelves.orEmpty(),
+            coverURL = twin?.coverURL,
+            duration = twin?.duration.orEmpty(),
             chapterCount = book.metadata.chapterCount ?: 0,
             parentID = null,
             parentTitle = null,
@@ -49,6 +53,16 @@ data class CatalogBook(
             sourceVersion = book.sha256,
             prepared = book,
         )
+
+        /**
+         * The built-in books [ready] and the open [catalog] as one list: a built-in book takes the place of its twin,
+         * the book of the catalog with the same address at the provider.
+         */
+        fun merged(ready: List<LibraryBook>, catalog: List<CatalogBook>): List<CatalogBook> {
+            val sources = ready.mapNotNullTo(HashSet()) { it.metadata.credits?.url }
+            val twins = catalog.filter { it.sourceURL in sources }.asReversed().associateBy { it.sourceURL }
+            return ready.map { ready(it, twins[it.metadata.credits?.url]) } + catalog.filter { it.sourceURL !in sources }
+        }
     }
 }
 

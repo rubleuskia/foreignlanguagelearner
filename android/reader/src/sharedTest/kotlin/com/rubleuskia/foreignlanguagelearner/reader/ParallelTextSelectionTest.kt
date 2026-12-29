@@ -86,7 +86,7 @@ class ParallelTextSelectionTest {
                 model.selection?.let { selection ->
                     ReaderSelectionDock(
                         selection = selection,
-                        quickTranslation = null,
+                        quickTranslation = QuickTranslation(),
                         inDictionary = false,
                         canAdd = true,
                         audio = null,
@@ -95,6 +95,7 @@ class ParallelTextSelectionTest {
                         onListen = {},
                         onSentence = {},
                         onCopy = {},
+                        onDownloadLanguages = {},
                         onClose = {},
                     )
                 }

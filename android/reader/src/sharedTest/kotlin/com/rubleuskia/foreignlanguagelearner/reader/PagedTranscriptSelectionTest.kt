@@ -86,7 +86,7 @@ class PagedTranscriptSelectionTest {
                 model.selection?.let { selection ->
                     ReaderSelectionDock(
                         selection = selection,
-                        quickTranslation = null,
+                        quickTranslation = QuickTranslation(),
                         inDictionary = false,
                         canAdd = true,
                         audio = null,
@@ -95,6 +95,7 @@ class PagedTranscriptSelectionTest {
                         onListen = {},
                         onSentence = {},
                         onCopy = {},
+                        onDownloadLanguages = {},
                         onClose = {
                             model.clear()
                             clearGeneration = model.clearGeneration
