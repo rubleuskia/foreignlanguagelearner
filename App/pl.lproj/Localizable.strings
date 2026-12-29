@@ -1330,3 +1330,24 @@
 "To see a quick translation here, download the languages to this device." = "Aby widzieć tu szybkie tłumaczenie, pobierz języki na to urządzenie.";
 "Download languages" = "Pobierz języki";
 "There is no quick translation for this. Explain translates it with its context." = "Nie ma tu szybkiego tłumaczenia. Przycisk „Objaśnij” przetłumaczy z uwzględnieniem kontekstu.";
+
+// Premium limits from the server, cloud storage, page requests (2026-12-29)
+"Requests this month: %d of %d" = "Zapytania w tym miesiącu: %d z %d";
+"Free requests: %d of %d" = "Darmowe zapytania: %d z %d";
+"Synchronization hours this month: %@ of %d" = "Godziny synchronizacji w tym miesiącu: %@ z %d";
+"Your books in the cloud: %@ of %@" = "Twoje książki w chmurze: %@ z %@";
+"Manage cloud storage" = "Zarządzaj miejscem w chmurze";
+"The whole catalog, any number of own books and %d hours of audio synchronization a month." = "Cały katalog, dowolna liczba własnych książek i %d godzin synchronizacji audio miesięcznie.";
+"%d contextual translations, explanations and questions a month." = "%d tłumaczeń z kontekstem, objaśnień i pytań miesięcznie.";
+"Up to %d GB of your own books in the cloud." = "Do %d GB własnych książek w chmurze.";
+"Catalog books open while Premium is active. Your own books stay open after it ends." = "Książki z katalogu są otwarte, dopóki Premium jest aktywne. Własne książki pozostają otwarte także po jego zakończeniu.";
+"Up to %d questions a day and %d GB of downloads a day." = "Do %d pytań dziennie i %d GB pobierania dziennie.";
+"A page of parallel text uses one request for every %d sentences." = "Strona tekstu równoległego zużywa jedno zapytanie na każde %d zdania.";
+"Premium synchronizes up to %d hours of audio a month." = "Z Premium zsynchronizujesz do %d godzin audio miesięcznie.";
+"Books in the cloud" = "Książki w chmurze";
+"Delete from cloud" = "Usuń z chmury";
+"Delete this book from the cloud?" = "Usunąć tę książkę z chmury?";
+"The book stays on this device. It can no longer be downloaded to another device, and the hours used for it are not returned." = "Książka zostanie na tym urządzeniu. Nie będzie już można pobrać jej na inne urządzenie, a wykorzystane na nią godziny nie wracają.";
+"Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Miejsce w chmurze jest pełne. Usuń książkę z chmury, aby przesłać nową.";
+"A book that is being synchronized cannot be deleted yet." = "Nie można usunąć książki, dopóki jest synchronizowana.";
+"Too many requests today. Try again tomorrow." = "Dziś jest zbyt wiele zapytań. Spróbuj jutro.";

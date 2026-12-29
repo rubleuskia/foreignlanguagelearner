@@ -608,3 +608,24 @@
 "To see a quick translation here, download the languages to this device." = "To see a quick translation here, download the languages to this device.";
 "Download languages" = "Download languages";
 "There is no quick translation for this. Explain translates it with its context." = "There is no quick translation for this. Explain translates it with its context.";
+
+// Premium limits from the server, cloud storage, page requests (2026-12-29)
+"Requests this month: %d of %d" = "Requests this month: %d of %d";
+"Free requests: %d of %d" = "Free requests: %d of %d";
+"Synchronization hours this month: %@ of %d" = "Synchronization hours this month: %@ of %d";
+"Your books in the cloud: %@ of %@" = "Your books in the cloud: %@ of %@";
+"Manage cloud storage" = "Manage cloud storage";
+"The whole catalog, any number of own books and %d hours of audio synchronization a month." = "The whole catalog, any number of own books and %d hours of audio synchronization a month.";
+"%d contextual translations, explanations and questions a month." = "%d contextual translations, explanations and questions a month.";
+"Up to %d GB of your own books in the cloud." = "Up to %d GB of your own books in the cloud.";
+"Catalog books open while Premium is active. Your own books stay open after it ends." = "Catalog books open while Premium is active. Your own books stay open after it ends.";
+"Up to %d questions a day and %d GB of downloads a day." = "Up to %d questions a day and %d GB of downloads a day.";
+"A page of parallel text uses one request for every %d sentences." = "A page of parallel text uses one request for every %d sentences.";
+"Premium synchronizes up to %d hours of audio a month." = "Premium synchronizes up to %d hours of audio a month.";
+"Books in the cloud" = "Books in the cloud";
+"Delete from cloud" = "Delete from cloud";
+"Delete this book from the cloud?" = "Delete this book from the cloud?";
+"The book stays on this device. It can no longer be downloaded to another device, and the hours used for it are not returned." = "The book stays on this device. It can no longer be downloaded to another device, and the hours used for it are not returned.";
+"Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Your cloud storage is full. Delete a book from the cloud to upload a new one.";
+"A book that is being synchronized cannot be deleted yet." = "A book that is being synchronized cannot be deleted yet.";
+"Too many requests today. Try again tomorrow." = "Too many requests today. Try again tomorrow.";

@@ -1306,3 +1306,24 @@
 "To see a quick translation here, download the languages to this device." = "Чтобы видеть здесь быстрый перевод, скачайте языки на это устройство.";
 "Download languages" = "Скачать языки";
 "There is no quick translation for this. Explain translates it with its context." = "Быстрого перевода здесь нет. Кнопка «Разбор» переведёт с учётом контекста.";
+
+// Premium limits from the server, cloud storage, page requests (2026-12-29)
+"Requests this month: %d of %d" = "Запросы в этом месяце: %d из %d";
+"Free requests: %d of %d" = "Бесплатные запросы: %d из %d";
+"Synchronization hours this month: %@ of %d" = "Часы синхронизации в этом месяце: %@ из %d";
+"Your books in the cloud: %@ of %@" = "Ваши книги в облаке: %@ из %@";
+"Manage cloud storage" = "Управлять облачным хранилищем";
+"The whole catalog, any number of own books and %d hours of audio synchronization a month." = "Весь каталог, любое количество личных книг и %d часов синхронизации аудио в месяц.";
+"%d contextual translations, explanations and questions a month." = "%d переводов с контекстом, объяснений и вопросов в месяц.";
+"Up to %d GB of your own books in the cloud." = "До %d ГБ своих книг в облаке.";
+"Catalog books open while Premium is active. Your own books stay open after it ends." = "Книги каталога открыты, пока действует Premium. Свои книги остаются открытыми и после его окончания.";
+"Up to %d questions a day and %d GB of downloads a day." = "До %d вопросов в день и %d ГБ загрузок в день.";
+"A page of parallel text uses one request for every %d sentences." = "Страница параллельного текста расходует один запрос на каждые %d предложения.";
+"Premium synchronizes up to %d hours of audio a month." = "С Premium синхронизируется до %d часов аудио в месяц.";
+"Books in the cloud" = "Книги в облаке";
+"Delete from cloud" = "Удалить из облака";
+"Delete this book from the cloud?" = "Удалить эту книгу из облака?";
+"The book stays on this device. It can no longer be downloaded to another device, and the hours used for it are not returned." = "Книга останется на этом устройстве. Скачать её на другое устройство больше не получится, а потраченные на неё часы не возвращаются.";
+"Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Облачное хранилище заполнено. Удалите книгу из облака, чтобы загрузить новую.";
+"A book that is being synchronized cannot be deleted yet." = "Книгу нельзя удалить, пока она синхронизируется.";
+"Too many requests today. Try again tomorrow." = "Сегодня слишком много запросов. Попробуйте завтра.";
