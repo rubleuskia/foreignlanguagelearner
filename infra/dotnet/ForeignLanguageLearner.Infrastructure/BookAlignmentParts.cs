@@ -47,10 +47,9 @@ internal sealed class BookStorage
         {
             BlockPublicAccess = BlockPublicAccess.BLOCK_ALL, EnforceSSL = true, Versioned = true,
             ObjectOwnership = ObjectOwnership.BUCKET_OWNER_ENFORCED, Encryption = BucketEncryption.S3_MANAGED, RemovalPolicy = RemovalPolicy.RETAIN,
-            LifecycleRules = [new LifecycleRule
-            {
-                Expiration = Duration.Days(30), NoncurrentVersionExpiration = Duration.Days(30), AbortIncompleteMultipartUploadAfter = Duration.Days(1),
-            }],
+            // No finished file expires: uploads, results and catalog sources stay until the account that owns them is deleted
+            // (decision 2026-12-29). Only the parts of an upload that was never completed are dropped.
+            LifecycleRules = [new LifecycleRule { Id = "AbortIncompleteMultipartUploads", AbortIncompleteMultipartUploadAfter = Duration.Days(1) }],
         });
         Requests = new Table(scope, "Requests", new TableProps
         {

@@ -135,8 +135,8 @@ Polish book it is estimated at about 7 MB. In chapter mode only per-chapter subt
 - **Cost.** 2 vCPU + 8 GiB in eu-north-1 cost $0.1282 per task-hour (on-demand rates recorded on
   2026-11-10 in [the audio pilot benchmark](AUDIO_PILOT_BENCHMARK.md)); the 20 GiB of ephemeral storage above
   the free 20 GiB add about $0.002 and the public IPv4 address $0.005 per hour. About $0.135 per hour gives
-  **≈$90** for the long books (≈$19 for the short ones). S3 adds about 43 GB of cached sources (30-day
-  lifecycle) and about 43 GB of results in the library bucket, around $1 a month each. Check current prices
+  **≈$90** for the long books (≈$19 for the short ones). S3 adds about 43 GB of cached sources (kept, no
+  lifecycle expiry since 2026-12-29) and about 43 GB of results in the library bucket, around $1 a month each. Check current prices
   before relying on these figures.
 - **Order and deployments.** The queue runner submits books shortest first, so long books come last. Cloud
   Control pauses admission and waits for the worker to finish its current book before a deployment, which

@@ -179,6 +179,26 @@ public sealed class CloudStackTests
         }));
     }
 
+    [Fact]
+    public void BookFilesHaveNoExpiry()
+    {
+        using var fixture = new Fixture();
+        var account = new OperatorStack(fixture.App, "Operator", Env, fixture.Code, new OperatorOptions
+        {
+            GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
+            LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
+        });
+        var alignment = new AlignmentStack(fixture.App, "OperatorAlignment", Env, fixture.Code, operatorStack: account, availabilityZones: Zones,
+            bookCode: fixture.Code);
+        var bucket = Assert.Single(Resources(Template.FromStack(alignment)), item =>
+            item.Key.StartsWith("BooksArtifacts", StringComparison.Ordinal) && item.Value!["Type"]!.ToString() == "AWS::S3::Bucket");
+        Assert.Equal("Retain", bucket.Value!["DeletionPolicy"]!.ToString());
+        // Uploads, results and catalog sources stay; only the parts of an unfinished upload are dropped.
+        var rule = Assert.Single(bucket.Value["Properties"]!["LifecycleConfiguration"]!["Rules"]!.AsArray())!.AsObject();
+        Assert.Equal(["AbortIncompleteMultipartUpload", "Id", "Status"], rule.Select(field => field.Key).Order(StringComparer.Ordinal));
+        Assert.Equal(1, rule["AbortIncompleteMultipartUpload"]!["DaysAfterInitiation"]!.GetValue<int>());
+    }
+
     private static void AssertWorkerLimit(JsonObject resources, int limit)
     {
         foreach (var handler in new[] { "BookScale", "BookApi" })

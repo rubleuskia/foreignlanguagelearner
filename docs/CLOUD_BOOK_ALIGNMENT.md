@@ -176,7 +176,9 @@ There is no five-minute, one-hour or legacy watchdog duration admission limit on
 Finite container disk and model limitations still apply (a 50 h book needs about 21 GB of the 40 GiB and
 about a day); alignment quality requires review.
 
-S3 artifacts expire after 30 days; database request/history records are retained, encrypted and
+S3 artifacts (uploads, results and staged catalog sources) do not expire: the bucket's only lifecycle rule drops the parts of
+an upload that was never completed, and a result is downloadable whatever its age. An account's files are erased, with every
+version, when the account is deleted. Database request/history records are retained, encrypted and
 protected by PITR/deletion protection. Files are not added automatically to the curated catalog.
 The legacy pilot's Step Functions/resources are retained to avoid destructive migration, but its
 operator `/v1/alignments` routes are removed. Public-test and paid v2 contracts remain unchanged.

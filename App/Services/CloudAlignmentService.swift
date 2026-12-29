@@ -153,9 +153,9 @@ actor CloudAlignmentService {
         } while cursor != nil
         return jobs.sorted { ($0.created_at ?? 0, $0.id) > ($1.created_at ?? 0, $1.id) }
     }
-    /// Shown before own files leave the device. The periods are those of the artifacts bucket (`BookStorage`): 30 days until
-    /// the files expire and 30 more until their old versions are erased.
-    nonisolated static let uploadNotice = "Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use."
+    /// Shown before own files leave the device. The artifacts bucket (`BookStorage`) has no expiry: the files stay until the
+    /// account is deleted, which erases every version of them.
+    nonisolated static let uploadNotice = "Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use."
 
     /// `catalog` marks an import from the catalog, where the learner chooses no files and the limits are the worker's.
     /// What to say about an answer without a code of its own: this service also loads the catalog, which is not alignment.

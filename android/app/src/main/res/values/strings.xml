@@ -1248,7 +1248,7 @@
     <string name="wrong">Неверно</string>
     <string name="wrong_attempts">Ошибочных ответов</string>
     <string name="wrong_attempts_d">Ошибочных ответов: %1$d</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся 30 дней.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся, пока вы не удалите аккаунт.</string>
     <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">Вы уже добавили все бесплатные книги из каталога. Удаление книги не освобождает место.</string>
     <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">Вы уже добавили все бесплатные личные книги. Удаление книги не освобождает место.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">Вы достигли дневного лимита скачивания. Попробуйте завтра.</string>
@@ -1259,7 +1259,7 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Аккаунт в сервисе, через который вы входили, останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные книги и запросы не восстановятся.</string>
     <string name="your_answer">ваш ответ</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Ответы и уровни слов сохранены. Вы сможете продолжить раунд позже.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Аудио и текст отправятся на наш сервер для синхронизации. Они доступны там 30 дней и полностью стираются примерно за 60 дней или при удалении аккаунта. Загружайте только файлы, на использование которых у вас есть право.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Аудио и текст отправятся на наш сервер для синхронизации. Они хранятся там, пока вы не удалите аккаунт. Загружайте только файлы, на использование которых у вас есть право.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>
     <string name="your_data">Ваши данные</string>
     <string name="your_first_phrase">Ваша первая фраза</string>
