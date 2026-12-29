@@ -80,6 +80,7 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
     case trialExhausted
     case questionLimitReached
     case monthlyLimitReached
+    case dailyAttemptsReached
 }
 
 extension ContextAnalysisError {
@@ -90,7 +91,12 @@ extension ContextAnalysisError {
     /// The free requests are used up for good: only Premium gives more, so the screens show it.
     var needsPremium: Bool { self == .trialExhausted }
     /// Another attempt may succeed now, which it cannot for want of an account or before a used-up limit starts anew.
-    var allowsRetry: Bool { !needsSetup && !needsPremium && self != .questionLimitReached && self != .monthlyLimitReached }
+    var allowsRetry: Bool {
+        !needsSetup && !needsPremium && self != .questionLimitReached && self != .monthlyLimitReached && self != .dailyAttemptsReached
+    }
+    /// The requests of the account have run out, for life, for the month or for the day: the automatic translation of a book
+    /// sends nothing more after this answer.
+    var stopsAutomaticTranslation: Bool { self == .trialExhausted || self == .monthlyLimitReached || self == .dailyAttemptsReached }
 
     var userMessage: String {
         switch self {
@@ -113,6 +119,7 @@ extension ContextAnalysisError {
         case .trialExhausted: "You have used all free contextual translation requests."
         case .questionLimitReached: "You have used today's questions. More tomorrow."
         case .monthlyLimitReached: "You have used all contextual translations for this month. New ones start on the 1st."
+        case .dailyAttemptsReached: "Too many requests today. Try again tomorrow."
         case .unknown: "Context analysis failed for an unknown reason."
         }
     }

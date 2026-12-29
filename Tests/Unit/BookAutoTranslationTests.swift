@@ -4,15 +4,32 @@ import XCTest
 @testable import ForeignLanguageLearner
 
 private actor SentenceAnalysisFixture: ContextAnalysisServing {
+    /// Sentences sent alone.
     private(set) var requests: [ContextAnalysisRequest] = []
+    /// Page requests, each with its sentences.
+    private(set) var pages: [PageTranslationRequest] = []
     let fail: Bool
     private var failuresRemaining: Int
+    /// What the backend answers to every page while it is set, and to pages of more sentences than `affordable`.
+    private var refusal: ContextAnalysisError?
+    private var affordable: Int?
+    /// The translation of this sentence comes back empty.
+    private var unusable: String?
     init(fail: Bool = false, failuresRemaining: Int = 0) { self.fail = fail; self.failuresRemaining = failuresRemaining }
+    func refuse(_ error: ContextAnalysisError?, over affordable: Int? = nil) { refusal = error; self.affordable = affordable }
+    func answerNothing(for sentence: String?) { unusable = sentence }
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
         requests.append(request)
         if fail { throw ContextAnalysisError.networkUnavailable }
         if failuresRemaining > 0 { failuresRemaining -= 1; throw ContextAnalysisError.networkUnavailable }
         return .init(directTranslation: "Перевод: \(request.selectedText)", contextExplanation: "")
+    }
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
+        pages.append(request)
+        if fail { throw ContextAnalysisError.networkUnavailable }
+        if failuresRemaining > 0 { failuresRemaining -= 1; throw ContextAnalysisError.networkUnavailable }
+        if let refusal, request.sentences.count > affordable ?? 0 { throw refusal }
+        return request.sentences.map { $0 == unusable ? "" : "Перевод: \($0)" }
     }
 }
 
@@ -23,6 +40,12 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
         calls += 1
         return try await withCheckedThrowingContinuation { pending.append($0) }
+    }
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
+        let translation = try await analyze(try ContextAnalysisRequestBuilder.build(.init(subject: .preview(UUID()), revision: 1,
+            expectedSelectedText: request.sentences[0], context: .init(text: request.sentences[0], selection: NSRange(location: 0, length: request.sentences[0].utf16.count)),
+            sourceLanguage: request.sourceLanguage, targetLanguage: "ru", translationOnly: true))).directTranslation
+        return request.sentences.map { _ in translation }
     }
     func finish() {
         let waiting = pending; pending = []
@@ -76,10 +99,11 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         coordinator.setMode(.tap)
         XCTAssertFalse(coordinator.requestManualTurn())
         try await waitFor { coordinator.pendingCount == 0 }
-        let requests = await service.requests
-        XCTAssertEqual(requests.map(\.selectedText), ["Cats run.", "Cats sleep."])
-        XCTAssertTrue(requests.allSatisfy { $0.translationOnly && $0.wordsToExplain.isEmpty })
-        XCTAssertTrue(requests.allSatisfy { $0.contextFragment == $0.selectedText && $0.selectionLocationUTF16 == 0 })
+        let pages = await service.pages, alone = await service.requests
+        XCTAssertEqual(pages, [.init(sentences: ["Cats run.", "Cats sleep."], sourceLanguage: "en", targetLanguage: "ru")],
+                       "The sentences of the page go in one request")
+        XCTAssertEqual(alone.count, 0)
+        XCTAssertEqual(coordinator.translations.map(\.translation), ["Перевод: Cats run.", "Перевод: Cats sleep."])
         XCTAssertEqual(vocabulary.forms(for: "en"), ["cats", "run", "sleep"])
         XCTAssertEqual(coordinator.retainedNewForms, ["cats", "run", "sleep"])
         XCTAssertEqual(coordinator.translations.count, 2)
@@ -127,9 +151,9 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
         coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
-        let requests = await service.requests
-        XCTAssertEqual(requests.map(\.selectedText), [sentences[0], sentences[3], sentences[5]])
-        XCTAssertTrue(requests.allSatisfy { $0.contextFragment == $0.selectedText })
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [[sentences[0], sentences[3], sentences[5]]])
+        XCTAssertEqual(pages.map(\.sourceLanguage), ["pl"])
         XCTAssertEqual(coordinator.retainedNewForms, new)
         coordinator.setMode(.off)
     }
@@ -150,8 +174,8 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.translations.map(\.text), ["Cats run."])
         coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
-        let requests = await service.requests
-        XCTAssertEqual(requests.map(\.selectedText), ["Dogs sleep!"])
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [["Dogs sleep!"]], "A sentence already translated is not sent again")
         XCTAssertEqual(coordinator.translations.map(\.text), ["Cats run.", "Dogs sleep!"])
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<SentenceTranslation>()), 3)
         coordinator.setMode(.off)
@@ -184,8 +208,8 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         show(second, text: "CATS RUN.", item: other, vocabulary: fresh, context: container.mainContext, service: service)
         second.setMode(.tap)
         try await waitFor { second.pendingCount == 0 }
-        let requests = await service.requests
-        XCTAssertEqual(requests.count, 1)
+        let pages = await service.pages
+        XCTAssertEqual(pages.count, 1)
         XCTAssertEqual(second.translations.count, 1)
         XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<BookSentenceTranslation>()), 2)
         second.close()
@@ -228,15 +252,17 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
         XCTAssertNotNil(coordinator.errorMessage)
+        XCTAssertNil(coordinator.limitReached)
         XCTAssertTrue(coordinator.requestManualTurn())
-        XCTAssertEqual(vocabulary.forms(for: "en"), ["cats"])
-        XCTAssertEqual(coordinator.translations.count, 1)
+        XCTAssertEqual(vocabulary.forms(for: "en"), [], "The page failed as a whole")
+        XCTAssertEqual(coordinator.translations.count, 0)
         coordinator.retry()
         try await waitFor { coordinator.pendingCount == 0 }
         XCTAssertNil(coordinator.errorMessage)
         XCTAssertEqual(coordinator.translations.count, 2)
-        let requests = await service.requests
-        XCTAssertEqual(requests.map(\.selectedText), ["Cats.", "Cats!", "Cats."])
+        XCTAssertEqual(vocabulary.forms(for: "en"), ["cats"])
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [["Cats.", "Cats!"], ["Cats.", "Cats!"]])
         coordinator.setMode(.off)
     }
 
@@ -342,8 +368,8 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
             scope: "full", vocabulary: vocabulary, context: container.mainContext, service: service, newVisit: false)
         try await waitFor { coordinator.pendingCount == 0 }
         XCTAssertEqual(coordinator.retainedNewForms, ["cats", "run", "dogs", "sleep"])
-        let requests = await service.requests
-        XCTAssertEqual(requests.map(\.selectedText), ["Cats run.", "Dogs sleep."])
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [["Cats run."], ["Dogs sleep."]])
         coordinator.setMode(.off)
     }
 
@@ -357,15 +383,14 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
             vocabulary: vocabulary, context: container.mainContext, service: service)
         coordinator.setMode(.tap)
         try await waitFor { coordinator.pendingCount == 0 }
-        let requests = await service.requests
-        XCTAssertEqual(requests.count, 1)
-        XCTAssertEqual(requests.first?.selectedText, "The cat runs quickly.")
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [["The cat runs quickly."]])
         XCTAssertEqual(vocabulary.forms(for: "en"), ["the", "cat", "runs", "quickly"])
         coordinator.pageVisible(transcript.ranges[1], document: transcript, item: item, scope: "track:one",
             vocabulary: vocabulary, context: container.mainContext, service: service)
         XCTAssertTrue(coordinator.retainedNewForms.isEmpty)
         XCTAssertEqual(coordinator.translations.count, 1)
-        let afterTurn = await service.requests
+        let afterTurn = await service.pages
         XCTAssertEqual(afterTurn.count, 1)
         coordinator.setMode(.off)
     }
@@ -411,5 +436,294 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.translations.first?.range, range)
         XCTAssertTrue(coordinator.retainedNewForms.isEmpty)
         XCTAssertEqual(vocabulary.forms(for: "en"), ["cats", "run"])
+    }
+
+    // MARK: One request per page
+
+    private static let limits = PlanLimits(trialRequests: 100, premiumRequests: 5000, questionsPerDay: 30, pageSentencesPerRequest: 3,
+                                           alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5)
+
+    /// What `GET /v1/me` answers about the requests of the account.
+    @MainActor private final class Account {
+        /// The requests left by each answer in turn; the last one is repeated.
+        var remaining: [Int] = []
+        private(set) var asked = 0
+        func answer() -> LibraryAllowance? {
+            asked += 1
+            let value = remaining.count > 1 ? remaining.removeFirst() : remaining.first
+            return value.map { BookAutoTranslationTests.account(remaining: $0) }
+        }
+    }
+
+    private static func account(remaining: Int, limit: Int = 100) -> LibraryAllowance {
+        LibraryAllowance(premium: false, premiumExpiresAt: nil, modelRequests: .init(limit: limit, used: limit - remaining, remaining: remaining),
+                         limits: limits)
+    }
+
+    private func coordinator(_ account: Account = Account()) -> BookAutoTranslationCoordinator {
+        BookAutoTranslationCoordinator(defaults: UserDefaults(suiteName: "auto-translation-\(UUID().uuidString)")!,
+                                       networkIsUnmetered: { true }, account: { account.answer() }, sentencesPerUnit: { 3 })
+    }
+
+    /// Sentences with a word of their own each, so each is new to the reader; `walks` makes them longer.
+    private func sentences(_ count: Int, walks: Int = 1) -> [String] {
+        (0..<count).map { index in
+            let name = String(UnicodeScalar(UInt8(97 + index / 26))) + String(UnicodeScalar(UInt8(97 + index % 26)))
+            return "Zebra\(name) " + Array(repeating: "walks", count: walks).joined(separator: " ") + "."
+        }
+    }
+
+    func testAPageLongerThanOneRequestIsSentInSeveral() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let coordinator = coordinator(), service = SentenceAnalysisFixture()
+        let all = sentences(30)
+        show(coordinator, text: all.joined(separator: " "), item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.pendingCount == 0 }
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [Array(all.prefix(24)), Array(all.suffix(6))], "At most 24 sentences a request, in reading order")
+        XCTAssertEqual(coordinator.translations.map(\.text), all, "Shown per sentence, as before")
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<SentenceTranslation>()), 30, "Cached per sentence")
+        XCTAssertNil(coordinator.errorMessage)
+        coordinator.setMode(.off)
+    }
+
+    func testAPageOfLongSentencesIsCutByItsTextAtAWholeNumberOfUnits() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let coordinator = coordinator(), service = SentenceAnalysisFixture()
+        // Nine sentences of about 280 UTF-16 units: seven fit 2000 units, six cost the same two units.
+        let all = sentences(9, walks: 45)
+        XCTAssertTrue(all.allSatisfy { (270...290).contains($0.utf16.count) }, "\(all[0].utf16.count)")
+        show(coordinator, text: all.joined(separator: " "), item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.pendingCount == 0 }
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [Array(all.prefix(6)), Array(all.suffix(3))])
+        XCTAssertTrue(pages.allSatisfy { PageTranslationRequest.fits($0.sentences) })
+        XCTAssertEqual(coordinator.translations.count, 9)
+        coordinator.setMode(.off)
+    }
+
+    func testOnlyTheSentencesWithoutATranslationAreSentAndEachIsSentOnce() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        // Translated earlier, by a tap or in another book: on the device, without a place in this book.
+        container.mainContext.insert(SentenceTranslation(text: "Dogs sleep.", sourceLanguage: "en", targetLanguage: "ru", translation: "Собаки спят."))
+        try container.mainContext.save()
+        let coordinator = coordinator(), service = SentenceAnalysisFixture()
+        let text = "Cats run. Dogs sleep. Birds sing. Cats run."
+        show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.pendingCount == 0 }
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [["Cats run.", "Birds sing."]])
+        XCTAssertEqual(coordinator.translations.map(\.translation),
+                       ["Перевод: Cats run.", "Собаки спят.", "Перевод: Birds sing.", "Перевод: Cats run."])
+        XCTAssertEqual(vocabulary.forms(for: "en"), ["cats", "run", "dogs", "sleep", "birds", "sing"])
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<SentenceTranslation>()), 3)
+        XCTAssertEqual(try container.mainContext.fetchCount(FetchDescriptor<BookSentenceTranslation>()), 4)
+        coordinator.setMode(.off)
+    }
+
+    func testASentenceTooLongForAPageIsRefusedAsBeforeAndTheOthersAreTranslated() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let coordinator = coordinator(), service = SentenceAnalysisFixture()
+        let long = (0..<300).map { "long\(String(UnicodeScalar(UInt8(97 + $0 % 26))))" }.joined(separator: " ") + "."
+        XCTAssertGreaterThan(long.utf16.count, ContextAnalysisLimits.maximumSentenceUTF16)
+        show(coordinator, text: "Cats run. \(long) Dogs sleep.", item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.pendingCount == 0 }
+        let pages = await service.pages, alone = await service.requests
+        XCTAssertEqual(pages.map(\.sentences), [["Cats run.", "Dogs sleep."]])
+        XCTAssertEqual(alone.count, 0, "It is refused on the device")
+        XCTAssertEqual(coordinator.errorMessage, "This sentence is too long for automatic translation.")
+        XCTAssertEqual(coordinator.translations.map(\.text), ["Cats run.", "Dogs sleep."])
+        coordinator.setMode(.off)
+    }
+
+    func testAnUnusableTranslationFailsItsSentenceOnly() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let coordinator = coordinator(), service = SentenceAnalysisFixture()
+        await service.answerNothing(for: "Dogs sleep.")
+        show(coordinator, text: "Cats run. Dogs sleep.", item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.pendingCount == 0 }
+        XCTAssertEqual(coordinator.translations.map(\.text), ["Cats run."])
+        XCTAssertEqual(coordinator.errorMessage, ContextAnalysisError.invalidOutput.userMessage)
+        await service.answerNothing(for: nil)
+        coordinator.retry()
+        try await waitFor { coordinator.pendingCount == 0 }
+        let pages = await service.pages
+        XCTAssertEqual(pages.map(\.sentences), [["Cats run.", "Dogs sleep."], ["Dogs sleep."]])
+        XCTAssertEqual(coordinator.translations.count, 2)
+        XCTAssertNil(coordinator.errorMessage)
+        coordinator.setMode(.off)
+    }
+
+    func testPagesAheadAreSentPageByPageAndLearnNothing() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let coordinator = coordinator(), service = SentenceAnalysisFixture()
+        coordinator.setOptions(.init(onlyNewWords: true, audioFirst: true, prefetch: true))
+        let text = "Cats run. Dogs sleep. Birds sing. Fish swim."
+        let pages = [NSRange(location: 0, length: 9), NSRange(location: 10, length: 23), NSRange(location: 34, length: 10)]
+        coordinator.pageVisible(pages[0], document: document(text), item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service, lookahead: Array(pages.dropFirst()))
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.translations.count == 4 }
+        let sent = await service.pages
+        XCTAssertEqual(sent.map(\.sentences), [["Cats run."], ["Dogs sleep.", "Birds sing."], ["Fish swim."]])
+        XCTAssertEqual(vocabulary.forms(for: "en"), ["cats", "run"], "Only the visible page is learnt")
+        // The next page is on the device already: shown and learnt without a request.
+        coordinator.pageVisible(pages[1], document: document(text), item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service, lookahead: [pages[2]])
+        try await waitFor { coordinator.pendingCount == 0 && vocabulary.forms(for: "en").count == 6 }
+        let later = await service.pages
+        XCTAssertEqual(later.count, 3)
+        coordinator.setMode(.off)
+    }
+
+    // MARK: When the requests run out
+
+    func testUsedUpFreeRequestsStopTheBookUntilTheAccountHasRequestsAgain() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let account = Account(); account.remaining = [0]
+        let coordinator = coordinator(account), service = SentenceAnalysisFixture()
+        coordinator.setOptions(.init(onlyNewWords: true, audioFirst: true, prefetch: true))
+        await service.refuse(.trialExhausted)
+        // "Fish swim." was translated ahead before the requests ran out.
+        container.mainContext.insert(SentenceTranslation(text: "Fish swim.", sourceLanguage: "en", targetLanguage: "ru", translation: "Рыбы плавают."))
+        try container.mainContext.save()
+        let text = "Cats run. Dogs sleep. Birds sing. Fish swim."
+        let pages = [NSRange(location: 0, length: 21), NSRange(location: 22, length: 22)]
+        coordinator.pageVisible(pages[0], document: document(text), item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service, lookahead: [pages[1]])
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.limitReached != nil && coordinator.pendingCount == 0 && account.asked == 1 }
+        XCTAssertEqual(coordinator.limitReached, .trialExhausted)
+        XCTAssertNil(coordinator.errorMessage, "One line, and no \"Retry\"")
+        XCTAssertTrue(coordinator.requestManualTurn(), "The page can be turned")
+        var sent = await service.pages
+        XCTAssertEqual(sent.map(\.sentences), [["Cats run.", "Dogs sleep."]], "Nothing is sent after the refusal, ahead neither")
+        XCTAssertEqual(vocabulary.forms(for: "en"), [])
+
+        coordinator.retry()
+        coordinator.pageVisible(pages[1], document: document(text), item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service)
+        try await waitFor { coordinator.pendingCount == 0 && coordinator.translations.count == 1 }
+        sent = await service.pages
+        XCTAssertEqual(sent.count, 1, "The next page asks for nothing")
+        XCTAssertEqual(coordinator.translations.map(\.translation), ["Рыбы плавают."], "What is on the device is still shown")
+        XCTAssertEqual(coordinator.limitReached, .trialExhausted, "“Birds sing.” has no translation")
+        XCTAssertEqual(account.asked, 1, "The backend is asked once")
+
+        // An answer that shows no requests changes nothing; Premium bought on the page of the line does.
+        coordinator.accountAnswered(Self.account(remaining: 0))
+        coordinator.accountAnswered(nil)
+        XCTAssertEqual(coordinator.limitReached, .trialExhausted)
+        await service.refuse(nil)
+        coordinator.accountAnswered(Self.account(remaining: 5000, limit: 5000))
+        XCTAssertNil(coordinator.limitReached)
+        try await waitFor { coordinator.pendingCount == 0 && coordinator.translations.count == 2 }
+        sent = await service.pages
+        XCTAssertEqual(sent.map(\.sentences), [["Cats run.", "Dogs sleep."], ["Birds sing."]])
+        coordinator.setMode(.off)
+    }
+
+    /// A page costs a unit for every three sentences and is admitted only whole: the few requests left pay for a shorter page.
+    func testTheLastRequestsAreUsedForAShorterPage() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let account = Account(); account.remaining = [1, 0]
+        let coordinator = coordinator(account), service = SentenceAnalysisFixture()
+        await service.refuse(.monthlyLimitReached, over: 3)
+        let all = sentences(7)
+        show(coordinator, text: all.joined(separator: " "), item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { account.asked == 2 && coordinator.pendingCount == 0 && coordinator.limitReached != nil }
+        let sent = await service.pages
+        XCTAssertEqual(sent.map(\.sentences.count), [7, 3, 4], "The whole page, what one request pays for, the rest")
+        XCTAssertEqual(coordinator.translations.map(\.text), Array(all.prefix(3)))
+        XCTAssertEqual(coordinator.limitReached, .monthlyLimitReached)
+        // The first day of the month.
+        await service.refuse(nil)
+        coordinator.accountAnswered(Self.account(remaining: 5000, limit: 5000))
+        try await waitFor { coordinator.pendingCount == 0 && coordinator.translations.count == 7 }
+        XCTAssertNil(coordinator.limitReached)
+        coordinator.setMode(.off)
+    }
+
+    /// The backend says a request is left and refuses the page that request pays for: the same answer again proves nothing, and
+    /// the book stays stopped instead of asking in a circle.
+    func testARefusalThatTheAnswerDoesNotExplainIsNotRepeated() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let account = Account(); account.remaining = [1]
+        let coordinator = coordinator(account), service = SentenceAnalysisFixture()
+        await service.refuse(.trialExhausted)
+        let all = sentences(7)
+        show(coordinator, text: all.joined(separator: " "), item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { account.asked == 2 && coordinator.pendingCount == 0 && coordinator.limitReached != nil }
+        try await Task.sleep(for: .milliseconds(100))
+        let sent = await service.pages
+        XCTAssertEqual(sent.map(\.sentences.count), [7, 3])
+        XCTAssertEqual(account.asked, 2)
+        XCTAssertEqual(coordinator.limitReached, .trialExhausted)
+        coordinator.accountAnswered(Self.account(remaining: 1))
+        XCTAssertEqual(coordinator.limitReached, .trialExhausted)
+        coordinator.setMode(.off)
+    }
+
+    func testTheAttemptsOfADayStopTheBookUntilItIsOpenedAgain() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let account = Account(); account.remaining = [4000]
+        let coordinator = coordinator(account), service = SentenceAnalysisFixture()
+        await service.refuse(.dailyAttemptsReached)
+        let text = "Cats run. Dogs sleep."
+        show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        coordinator.setMode(.tap)
+        try await waitFor { coordinator.limitReached != nil && coordinator.pendingCount == 0 }
+        XCTAssertEqual(coordinator.limitReached, .dailyAttemptsReached)
+        XCTAssertFalse(ContextAnalysisError.dailyAttemptsReached.needsPremium, "Plain text: Premium does not lift it")
+        coordinator.accountAnswered(Self.account(remaining: 4000, limit: 5000))
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(coordinator.limitReached, .dailyAttemptsReached, "The requests of the month say nothing about the day")
+        XCTAssertEqual(account.asked, 0)
+        var sent = await service.pages
+        XCTAssertEqual(sent.count, 1)
+
+        // The book is opened again the next day.
+        coordinator.close()
+        await service.refuse(nil)
+        show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        try await waitFor { coordinator.pendingCount == 0 && coordinator.translations.count == 2 }
+        XCTAssertNil(coordinator.limitReached)
+        sent = await service.pages
+        XCTAssertEqual(sent.count, 2)
+        coordinator.setMode(.off)
+    }
+
+    func testPagesAheadStopSilently() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let account = Account(); account.remaining = [0]
+        let coordinator = coordinator(account), service = SentenceAnalysisFixture()
+        coordinator.setOptions(.init(onlyNewWords: true, audioFirst: true, prefetch: true))
+        container.mainContext.insert(SentenceTranslation(text: "Cats run.", sourceLanguage: "en", targetLanguage: "ru", translation: "Коты бегут."))
+        try container.mainContext.save()
+        await service.refuse(.trialExhausted)
+        let text = "Cats run. Dogs sleep. Birds sing."
+        let pages = [NSRange(location: 0, length: 9), NSRange(location: 10, length: 11), NSRange(location: 22, length: 11)]
+        coordinator.pageVisible(pages[0], document: document(text), item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service, lookahead: Array(pages.dropFirst()))
+        coordinator.setMode(.tap)
+        try await waitFor { account.asked == 1 && coordinator.pendingCount == 0 }
+        XCTAssertNil(coordinator.limitReached, "The visible page lacks nothing")
+        XCTAssertNil(coordinator.errorMessage)
+        var sent = await service.pages
+        XCTAssertEqual(sent.map(\.sentences), [["Dogs sleep."]], "The page after it is not asked for")
+        // The line appears on the page that lacks its translations.
+        coordinator.pageVisible(pages[1], document: document(text), item: item, scope: "full", vocabulary: vocabulary,
+                                context: container.mainContext, service: service, lookahead: [pages[2]])
+        try await waitFor { coordinator.limitReached == .trialExhausted && coordinator.pendingCount == 0 }
+        sent = await service.pages
+        XCTAssertEqual(sent.count, 1)
+        coordinator.setMode(.off)
     }
 }

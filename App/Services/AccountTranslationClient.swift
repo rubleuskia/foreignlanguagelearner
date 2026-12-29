@@ -95,6 +95,29 @@ struct ListeningPayload: Encodable, Sendable {
     }
 }
 
+/// Body of `v1/page-translations`: sentences of one page translated by one request. The field set is the contract: the server
+/// rejects any other field.
+struct PageTranslationPayload: Encodable, Sendable {
+    let schemaVersion = 1
+    let sentences: [String]
+    let sourceLanguage: String
+    let targetLanguage: String
+    enum CodingKeys: String, CodingKey {
+        case schemaVersion = "schema_version", sentences, sourceLanguage = "source_language", targetLanguage = "target_language"
+    }
+    init(_ request: PageTranslationRequest) {
+        sentences = request.sentences
+        sourceLanguage = SourceLanguage.canonical(request.sourceLanguage); targetLanguage = request.targetLanguage
+    }
+    func validate() throws {
+        guard SourceLanguage.supportedCodes.contains(sourceLanguage), targetLanguage == "ru" else { throw ContextAnalysisError.invalidLanguage }
+        guard !sentences.isEmpty, sentences.allSatisfy({ !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+            throw ContextAnalysisError.invalidContext
+        }
+        guard PageTranslationRequest.fits(sentences) else { throw ContextAnalysisError.inputTooLarge }
+    }
+}
+
 /// LLM requests through the shared backend, authorized by the Google sign-in (`AccountSession`). The server chooses the
 /// model and prompts. Every request carries an idempotency key: a retry with the same key never pays for the model twice.
 actor AccountTranslationClient {
@@ -144,6 +167,16 @@ actor AccountTranslationClient {
         let reply = try await run("v1/context-analyses", body: Self.encode(payload), as: Value.self)
         return try ContextAnalysisReply.result(translation: reply.result.phrase_translation,
             rows: reply.result.word_explanations, request: request, requestID: reply.requestID)
+    }
+
+    /// One translation for each sentence, in the same order.
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
+        let payload = PageTranslationPayload(request)
+        try payload.validate()
+        struct Value: Decodable, Sendable { let translations: [String] }
+        let reply = try await run("v1/page-translations", body: Self.encode(payload), as: Value.self)
+        guard reply.result.translations.count == payload.sentences.count else { throw ContextAnalysisError.invalidOutput }
+        return reply.result.translations.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
     }
 
     func explain(_ input: WordExplanationInput) async throws -> WordExplanation {
@@ -261,6 +294,7 @@ actor AccountTranslationClient {
         case (403, _): .forbidden
         case (429, "QUESTION_LIMIT_REACHED"): .questionLimitReached // Today's sentence questions are spent.
         case (429, "MONTHLY_LIMIT_REACHED"): .monthlyLimitReached // The month of a Premium user.
+        case (429, "DAILY_ATTEMPTS_REACHED"): .dailyAttemptsReached // The person's attempts of the day, with or without Premium.
         case (429, _): .rateLimited // The daily model limit (ADMISSION_UNAVAILABLE) or API Gateway throttling.
         case (409, _): .invalidOutput // IDEMPOTENCY_CONFLICT: the key was reused for another body, an app defect.
         case (410, _): .cloudResultExpired

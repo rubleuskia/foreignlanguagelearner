@@ -27,6 +27,42 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         original.name = "Original — exactly one sentence"; original.lifetime = .keepAlways; add(original)
     }
 
+    /// The free requests are used up: the page shows one line in place of its translations, with the way to Premium while it
+    /// is on sale and without "Retry", and its pages can be turned.
+    @MainActor func testUsedUpRequestsLeaveOneLineInPlaceOfTheTranslations() {
+        continueAfterFailure = false
+        for (fixture, onSale) in [("--premium-fixture", true), ("--book-limit-fixture", false)] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture", "--trial-exhausted-fixture", fixture]
+            app.launch()
+            XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
+            openReader(app)
+            let number = app.staticTexts["reader.page-number"]
+            XCTAssertTrue(number.waitForExistence(timeout: 10))
+            let firstPage = number.label
+            app.readerOption("reader.parallel-text.tap").tap()
+            let line = app.staticTexts["reader.translation-limit"]
+            XCTAssertTrue(line.waitForExistence(timeout: 10), fixture)
+            XCTAssertEqual(line.label, "You have used all free contextual translation requests.")
+            XCTAssertFalse(app.buttons["reader.retry-auto-translation"].exists, "Another attempt cannot help")
+            let premium = app.buttons["reader.translation-limit.premium"]
+            XCTAssertEqual(premium.waitForExistence(timeout: 3), onSale, fixture)
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "Parallel text — the free requests are used up, \(onSale ? "Premium on sale" : "not on sale")"
+            screenshot.lifetime = .keepAlways; add(screenshot)
+            if onSale {
+                premium.tap()
+                XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
+                app.buttons["premium.done"].tap()
+                XCTAssertTrue(line.waitForExistence(timeout: 5))
+            }
+            app.buttons["Next page"].tap()
+            let changed = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in number.label != firstPage }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [changed], timeout: 5), .completed, "Nothing is pending: the page turns")
+            app.terminate()
+        }
+    }
+
     @MainActor func testAutoTranslationBlocksButtonsAndSwipeUntilDisabled() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

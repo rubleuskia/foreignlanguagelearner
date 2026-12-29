@@ -113,15 +113,34 @@ struct ReaderTranslationProgress: View {
 }
 
 /// Translation state that is not a control: an error strip with Retry (rare, so
-/// it may push the text down), the blocked-turn alert, and leaving the
+/// it may push the text down), the line about used-up requests, the blocked-turn alert, and leaving the
 /// page-only translation when the layout changes.
 struct ReaderTranslationStatus: View {
     @Bindable var coordinator: BookAutoTranslationCoordinator
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
+    @State private var premium = PremiumModel.shared
+    @State private var offer: LibraryLimit?
 
     var body: some View {
         VStack(spacing: 0) {
-            if let error = coordinator.errorMessage {
+            if let limit = coordinator.limitReached {
+                // One line in place of the translations the page lacks. "Retry" would only be refused again.
+                HStack {
+                    Text(AppLanguage.text(limit.userMessage)).font(.caption).lineLimit(3)
+                        .accessibilityIdentifier("reader.translation-limit")
+                    Spacer(minLength: 4)
+                    // The learner did not ask for this page, so the Premium page waits for the button. With Premium bought, the
+                    // answer of the backend starts the translation again by itself.
+                    if limit.needsPremium, premium.onSale, !premium.premium {
+                        Button("Get Premium", systemImage: "checkmark.seal") { offer = .modelRequests }
+                            .font(.caption).frame(minHeight: 44)
+                            .accessibilityIdentifier("reader.translation-limit.premium")
+                    }
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: 44)
+                Divider()
+            } else if let error = coordinator.errorMessage {
                 HStack {
                     Text(AppLanguage.text(error)).font(.caption).lineLimit(2)
                     Spacer(minLength: 4)
@@ -139,6 +158,9 @@ struct ReaderTranslationStatus: View {
         .onAppear {
             if layout != ReaderTextLayout.pages.rawValue { coordinator.leavePages() }
         }
+        .libraryLimitSheet($offer)
+        // A new month, a purchase: the account has requests again.
+        .onChange(of: premium.allowance) { _, allowance in coordinator.accountAnswered(allowance) }
         .alert("Translations in progress", isPresented: $coordinator.showBlockedPopup) {
             Button("OK", role: .cancel) {}
         } message: {
