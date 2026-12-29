@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-30 — [Android signs in with Apple through the hosted login](decisions/2026-12-30-android-signs-in-with-apple-through-the-hosted-login.md)
 - 2026-12-29 — [Own books in the cloud are limited to 10 GB a person, and the person chooses what to delete](decisions/2026-12-29-own-books-in-the-cloud-are-limited-to-10-gb-a-person.md)
 - 2026-12-29 — [The limits of both plans: requests in units, a page as one request, daily attempts, prices](decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)
 - 2026-12-29 — [Book files in S3 have no expiry](decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)
