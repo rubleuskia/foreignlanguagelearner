@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
@@ -14,20 +15,42 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOfferButton
 
 /**
  * `ReaderTranslationStatus`: how many sentences of the page are still translating, or the first failure with
  * "Retry". While the reading vocabulary is not ready the mode cannot queue a sentence; the strip says so instead
  * of staying silent, with the vocabulary's own error when loading it failed.
+ *
+ * When the account has no requests left, one line says so in place of the translations that are missing: with
+ * "Get Premium" for the used-up free requests (while Premium is on sale), as plain text for the month and the day of
+ * Premium. There is no "Retry": the next request would be refused the same way.
  */
 @Composable
 internal fun AutoTranslationStatus(state: AutoTranslationUiState, onRetry: () -> Unit) {
-    val idle = state.pendingCount == 0 && state.errorMessage == null && !state.waitingForVocabulary
-    if (!state.enabled || idle) return
-    Row(
-        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("reader.auto-translation"),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    if (!state.enabled) return
+    val limit = state.limit
+    if (limit != null) {
+        StatusRow {
+            Text(
+                localizedMessage(limit.userMessage).orEmpty(),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f).testTag("reader.auto-translation.limit"),
+            )
+            // The page is not opened by itself: the learner asked for nothing, the book did.
+            if (limit.needsPremium) {
+                PremiumOfferButton(
+                    "reader.auto-translation.premium",
+                    opensByItself = false,
+                    onRetry = onRetry,
+                )
+            }
+        }
+        return
+    }
+    if (state.pendingCount == 0 && state.errorMessage == null && !state.waitingForVocabulary) return
+    StatusRow {
         val error = localizedMessage(state.errorMessage)
         Text(
             error ?: stringResource(
@@ -43,4 +66,13 @@ internal fun AutoTranslationStatus(state: AutoTranslationUiState, onRetry: () ->
             }
         }
     }
+}
+
+@Composable
+private fun StatusRow(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp).testTag("reader.auto-translation"),
+        verticalAlignment = Alignment.CenterVertically,
+        content = content,
+    )
 }

@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.settings
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.edit
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -67,6 +68,12 @@ class DeviceSettingsTest {
             """{"id":"${account.id}","provider":"google","email":"a@example.com","name":"A"}""",
             store.data.first()[DeviceSettings.ACTIVE_PROFILE],
         )
+
+        // An Apple account is kept the same way; Apple may give neither a name nor an e-mail.
+        val apple = AccountProfile.account(SignInProvider.APPLE, subject = "001", email = null, name = null)
+        settings.setActiveProfile(apple)
+        assertEquals(apple, settings.activeProfile.first())
+        assertEquals("""{"id":"${apple.id}","provider":"apple"}""", store.data.first()[DeviceSettings.ACTIVE_PROFILE])
 
         settings.setActiveProfile(AccountProfile.guest)
         assertNull(settings.activeProfile.first())

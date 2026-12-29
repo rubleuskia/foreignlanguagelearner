@@ -74,7 +74,10 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         Text(book.title, style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { CatalogCard(book, state.catalog, Modifier.width(210.dp)) }
+        Box(
+            Modifier.fillMaxWidth(),
+            contentAlignment = Alignment.Center,
+        ) { CatalogCard(book, state.catalog, Modifier.width(210.dp)) }
         book.parentTitle?.let {
             Text(
                 stringResource(R.string.part_of, it),
@@ -111,25 +114,27 @@ fun CatalogDetailScreen(navController: NavController, id: String, viewModel: Cat
                 Text(name, style = MaterialTheme.typography.bodyMedium)
             }
         }
-        val children = state.catalog.books.filter { it.parentID == book.id }
-        if (children.isNotEmpty()) {
-            Text(
-                stringResource(R.string.works_in_this_collection),
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-            )
-            for (child in children) {
-                Text(
-                    child.title,
-                    Modifier.fillMaxWidth().clickable {
-                        navController.openPage(
-                            Route.CatalogBook(child.id),
-                        )
-                    }.padding(vertical = 8.dp),
-                    color = MaterialTheme.colorScheme.primary,
-                )
-            }
+        CollectionWorks(state.catalog.books.filter { it.parentID == book.id }) {
+            navController.openPage(Route.CatalogBook(it.id))
         }
+    }
+}
+
+/** The works of a collection, each opening its own page. */
+@Composable
+private fun CollectionWorks(works: List<CatalogBook>, onOpen: (CatalogBook) -> Unit) {
+    if (works.isEmpty()) return
+    Text(
+        stringResource(R.string.works_in_this_collection),
+        style = MaterialTheme.typography.titleLarge,
+        fontWeight = FontWeight.Bold,
+    )
+    for (work in works) {
+        Text(
+            work.title,
+            Modifier.fillMaxWidth().clickable { onOpen(work) }.padding(vertical = 8.dp),
+            color = MaterialTheme.colorScheme.primary,
+        )
     }
 }
 

@@ -78,7 +78,7 @@ The interface starts in the first language of the device that is Russian, Englis
 - Local Activity dashboard with day/week/month views, language-scoped reading-word counts, distinct phrase advancements and level-4 completions, reading/listening wall time, charts, monthly activity calendar, current streak and recent transitions. Phrase/time history starts with the update, survives source deletion and is included in library-state backups; reading words reuse their existing first-learned dates. Statistics reuse a persistent derived snapshot and prepared reports; pull down from the top of Activity to refresh explicitly. A missing cache is built once, and the last-update timestamp remains visible.
 - XcodeGen project generation, XCTest unit/UI coverage, GitHub Actions CI, and manually triggered signed publishing.
 - Local subtitle alignment with normal and guided modes, diagnostics, review flags, SRT/WebVTT output, and manifest-driven sequential audiobook batch/rerun support.
-- Google sign-in, on iOS also Apple, through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 5000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
+- Google and Apple sign-in through the Cognito pool; contextual translations, word explanations, listening choices and sentence questions through the account backend, within a free trial of 100 requests, 5000 a month with Premium, or the operator role; sentence questions also count against a per-person daily quota (`questionDailyLimit`, default 30).
 - AWS implementations for optional temporary audio + TXT alignment jobs. The private operator
   variant is deployed for Polish up to 5 minutes. The anonymous public-test variant with per-job
   bearer capabilities, strict global admission limits and a 60-minute ceiling remains undeployed.
@@ -107,7 +107,7 @@ The normal build has the account backend endpoint and no analytics. Media, saved
 
 ## Accounts and local profiles
 
-Learners can use the app as a guest or sign in with Google or, on iOS, Apple. The first launch of the iOS app offers
+Learners can use the app as a guest or sign in with Google or Apple. The first launch of the iOS app offers
 both and the guest; later the choice is in Settings → Account. A guest also sees the whole catalog of prepared
 books, each marked "Free" or "Premium"; adding a Premium book or an own book opens the Premium page, which offers the sign-in. Each account has its own
 isolated local profile: books, dictionary, progress, reading vocabulary, statistics and learning preferences.
@@ -282,7 +282,7 @@ three interface languages, the first one taken from the device, and the same hid
 
 Different by design (`DECISIONS.md`, plan section 4): ML Kit on-device translation instead of Apple Translation,
 with explicit model downloads; the sign-in in a Chrome Custom Tab, which is not ephemeral, so "Switch Google account"
-goes through Cognito's logout URL; Material 3 instead of Liquid Glass; Room instead of SwiftData; no Sign in with Apple; devices
+goes through Cognito's logout URL; Material 3 instead of Liquid Glass; Room instead of SwiftData; devices
 without Google Play services get no on-device translation and cannot buy Premium. Google Play is replaced by a stand-in only in
 the Debug source set and tests.
 

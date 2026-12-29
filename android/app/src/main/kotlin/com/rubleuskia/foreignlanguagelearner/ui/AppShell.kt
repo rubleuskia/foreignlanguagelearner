@@ -22,6 +22,7 @@ import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffo
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldDefaults
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -30,6 +31,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
@@ -67,6 +69,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.onboarding.OnboardingGuideScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.LearningSessionScreen
 import com.rubleuskia.foreignlanguagelearner.ui.practice.ListeningPracticeScreen
 import com.rubleuskia.foreignlanguagelearner.ui.premium.BookGate
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LocalPremiumTerms
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumScreen
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
@@ -244,7 +247,6 @@ fun AppShell() {
 }
 
 /** The tabs and pages of the open profile, built anew for every change of account. */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ProfileShell(navController: NavHostController) {
     // Purchases the backend may have missed and Premium that has ended since: at launch, after a change of account
@@ -254,6 +256,13 @@ private fun ProfileShell(navController: NavHostController) {
         premium.recover()
         onPauseOrDispose { }
     }
+    val terms by premium.terms.collectAsStateWithLifecycle()
+    CompositionLocalProvider(LocalPremiumTerms provides terms) { ProfilePages(navController) }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ProfilePages(navController: NavHostController) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val destination = backStackEntry?.destination
     val currentTab = MainTab.entries.firstOrNull { tab -> destination?.hasRoute(tab.route::class) == true }

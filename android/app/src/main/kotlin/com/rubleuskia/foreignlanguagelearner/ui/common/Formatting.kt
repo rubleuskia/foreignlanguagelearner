@@ -37,6 +37,9 @@ object Formatting {
 
     fun bytes(context: Context, value: Long): String = Formatter.formatFileSize(context, value)
 
+    /** A size as the plans name it ("3.4 GB" of "10 GB"): decimal units, as the server counts a gigabyte. */
+    fun storage(context: Context, value: Long): String = Formatter.formatShortFileSize(context, value)
+
     /** The language name in the interface language, capitalized (`SourceLanguage.name(for:)`). */
     fun languageName(code: String, locale: Locale): String {
         val name = Locale(code).getDisplayLanguage(locale)

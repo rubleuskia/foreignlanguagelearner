@@ -5,9 +5,11 @@
     <string name="a_backup_keeps_dictionary_cards_studied_words_reading">Kopia zawiera karty słownika, poznane słowa, pozycje czytania i ustawienia. Nie zawiera tekstu książek ani nagrań.</string>
     <string name="a_book_must_contain_1_100_tracks">Książka musi mieć od 1 do 100 ścieżek.</string>
     <string name="a_book_must_contain_at_least_one_track">Książka musi mieć co najmniej jedną ścieżkę.</string>
+    <string name="a_book_that_is_being_synchronized_cannot_be_deleted_yet">Nie można usunąć książki, dopóki jest synchronizowana.</string>
     <string name="a_little_practice_every_day">Trochę ćwiczeń każdego dnia</string>
     <string name="a_month">%1$s miesięcznie</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Tłumaczenie z kontekstem wymaga połączenia z siecią.</string>
+    <string name="a_page_of_parallel_text_uses_one_request_for_every_d">Strona tekstu równoległego zużywa jedno zapytanie na każde %1$d zdania.</string>
     <string name="a_recovered_library_record_is_missing_its_book_files_keep">Brakuje plików odzyskanej książki. Nie usuwaj danych aplikacji, aby można ją było naprawić.</string>
     <string name="a_recovered_library_record_is_missing_its_resource_update">Brakuje plików aktualizacji %1$s odzyskanej książki.</string>
     <string name="a_short_round_from_your_saved_expressions">Krótka runda z zapisanych wyrażeń.</string>
@@ -144,6 +146,7 @@
     <string name="book_updated">Zaktualizowano książkę</string>
     <string name="books">Książki</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Książki, słownik, postęp i statystyki utworzone bez logowania można jednorazowo przenieść do %1$s. Po przeniesieniu gość zaczyna od zera. Jeśli je zostawisz, pozostaną u gościa.</string>
+    <string name="books_in_the_cloud">Książki w chmurze</string>
     <string name="bookshelf">Półka z książkami</string>
     <string name="boundary">Granica</string>
     <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Wbudowane okładki działają offline. Rozdziały używają okładki książki.</string>
@@ -158,6 +161,7 @@
     <string name="captured_moment">Zgłaszany moment</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Fiszki wymagają gotowego rosyjskiego tłumaczenia, a przerwa przed powtórką musi minąć. Pozostały czas widać w słowniku.</string>
     <string name="catalog">Katalog</string>
+    <string name="catalog_books_open_while_premium_is_active_your_own_books">Książki z katalogu są otwarte, dopóki Premium jest aktywne. Własne książki pozostają otwarte także po jego zakończeniu.</string>
     <string name="change_round_size">Zmień rozmiar rundy</string>
     <string name="changes">Zmiany</string>
     <string name="chapter_d_0944240e">Rozdział %1$d</string>
@@ -247,7 +251,8 @@
     <string name="contextual_translation_needs_a_signed_in_account">Tłumaczenie kontekstowe wymaga zalogowania.</string>
     <string name="contextual_translation_timed_out_try_again">Upłynął limit czasu tłumaczenia. Spróbuj ponownie.</string>
     <string name="contextual_translation_was_cancelled">Anulowano tłumaczenie z kontekstem.</string>
-    <string name="contextual_translation_with_notes_on_grammar_and_word_use">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_439e8be0">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach.</string>
+    <string name="contextual_translation_with_notes_on_grammar_and_word_use_a4080623">Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.</string>
     <string name="contextual_translations">Tłumaczenia kontekstowe</string>
     <string name="contextual_translations_this_month">Tłumaczenia kontekstowe w tym miesiącu</string>
     <string name="continue_">Kontynuuj</string>
@@ -316,6 +321,8 @@
         <item quantity="many">%1$d rozdziałów</item>
         <item quantity="other">%1$d rozdziału</item>
     </plurals>
+    <string name="d_contextual_translations_explanations_and_questions_a_month">%1$d tłumaczeń z kontekstem, objaśnień i pytań miesięcznie.</string>
+    <string name="d_contextual_translations_explanations_and_questions_for">Łącznie %1$d tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.</string>
     <string name="d_d">%1$d d</string>
     <string name="d_day_streak">Seria dni: %1$d</string>
     <string name="d_exams">Egzaminy: %1$d</string>
@@ -358,7 +365,9 @@
     <string name="delete_account_f5842316">Usunąć konto?</string>
     <string name="delete_d_books">Usunąć książki: %1$d?</string>
     <string name="delete_f6fdbe48">Usuń</string>
+    <string name="delete_from_cloud">Usuń z chmury</string>
     <string name="delete_from_dictionary">Usuń ze słownika</string>
+    <string name="delete_this_book_from_the_cloud">Usunąć tę książkę z chmury?</string>
     <string name="delete_token">Usuń token</string>
     <string name="deleted">Usunięto „%1$s”</string>
     <string name="diagnostics">Diagnostyka</string>
@@ -432,6 +441,7 @@
     <string name="free">Za darmo</string>
     <string name="free_books">Darmowe książki</string>
     <string name="free_limits_used">Wykorzystane za darmo</string>
+    <string name="free_requests_d_of_d">Darmowe zapytania: %1$d z %2$d</string>
     <string name="full_text">Pełny tekst</string>
     <string name="future_day">Przyszły dzień</string>
     <string name="generate_alignment">Wygeneruj synchronizację</string>
@@ -559,6 +569,7 @@
     <string name="loading_catalog">Wczytywanie katalogu…</string>
     <string name="loading_exams">Wczytywanie egzaminów…</string>
     <string name="loading_transcript">Wczytywanie transkrypcji…</string>
+    <string name="manage_cloud_storage">Zarządzaj miejscem w chmurze</string>
     <string name="manage_subscription">Zarządzaj subskrypcją</string>
     <string name="manifest_exceeds_1_mib">Manifest przekracza 1 MiB.</string>
     <string name="manifest_json_does_not_match_schema_v1">Manifest nie jest zgodny ze schematem v1: %1$s</string>
@@ -752,6 +763,7 @@
     <string name="premium_and_free_books">Premium i darmowe książki</string>
     <string name="premium_is_active">Premium jest aktywne</string>
     <string name="premium_is_not_on_sale_yet">Premium nie jest jeszcze w sprzedaży.</string>
+    <string name="premium_synchronizes_up_to_d_hours_of_audio_a_month">Z Premium zsynchronizujesz do %1$d godzin audio miesięcznie.</string>
     <string name="prepared_zip_1f_mb">Gotowy ZIP: %1$.1f MB</string>
     <string name="preparing_audio_and_text">Przygotowywanie audio i tekstu</string>
     <string name="preparing_files">Przygotowywanie plików…</string>
@@ -829,6 +841,7 @@
     <string name="replace_text">Zastąp tekst</string>
     <string name="replace_token">Zastąp token</string>
     <string name="report_a_sync_issue">Zgłoś problem z synchronizacją</string>
+    <string name="requests_this_month_d_of_d">Zapytania w tym miesiącu: %1$d z %2$d</string>
     <string name="reset_filter">Wyczyść filtr</string>
     <string name="reset_tips">Zresetuj wskazówki</string>
     <string name="reset_to_automatic_boundaries">Przywróć automatyczne granice</string>
@@ -979,6 +992,7 @@
     <string name="switch_google_account">Zmień konto Google</string>
     <string name="switching_account">Przełączanie konta…</string>
     <string name="symbolic_links_are_not_allowed_in_book_archives">Archiwum książki nie może zawierać dowiązań symbolicznych.</string>
+    <string name="synchronization_hours_this_month_of_d">Godziny synchronizacji w tym miesiącu: %1$s z %2$d</string>
     <string name="synchronization_included_tracks_marked_for_review_may_need">Synchronizacja dołączona. Ścieżki oznaczone do sprawdzenia mogą wymagać korekty czasów.</string>
     <string name="synchronization_needs_review">Synchronizacja wymaga sprawdzenia</string>
     <string name="synchronization_requires_a_complete_package_with_a_manifest">Synchronizacja wymaga pełnego pakietu z manifestem, tekstem i audio.</string>
@@ -1013,6 +1027,7 @@
     <string name="the_app_version_device_model_system_version_and_language">Razem z wiadomością wysyłane są wersja aplikacji, model urządzenia, wersja systemu i język. Odpowiedź pojawi się tutaj.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">Automatyczne tłumaczenie nie zadziałało. Spróbuj ponownie lub wpisz własne.</string>
     <string name="the_book_is_no_longer_in_the_library">Tej książki nie ma już w bibliotece.</string>
+    <string name="the_book_stays_on_this_device_it_can_no_longer_be">Książka zostanie na tym urządzeniu. Nie będzie już można pobrać jej na inne urządzenie, a wykorzystane na nią godziny nie wracają.</string>
     <string name="the_books_of_the_catalog_marked_free">Książki z katalogu oznaczone „Za darmo”.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Przycisk ⋮ u góry: dodaj lub zastąp tekst, audio i synchronizację książki oraz zaktualizuj audio fraz.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Przycisk ✓ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
@@ -1029,6 +1044,7 @@
     <string name="the_file_is_damaged_download_the_book_again">Plik jest uszkodzony. Pobierz książkę ponownie.</string>
     <string name="the_file_is_not_a_zip_archive">Plik nie jest archiwum ZIP.</string>
     <string name="the_files_could_not_be_read_or_saved_check_the_free_space">Nie udało się odczytać lub zapisać plików. Sprawdź wolne miejsce na urządzeniu i wybierz pliki ponownie.</string>
+    <string name="the_first_d_requests_are_free">Pierwsze %1$d zapytań jest darmowych.</string>
     <string name="the_language_is_locked_after_marking_a_text_read">Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.</string>
     <string name="the_library_is_still_in_use_guest_data_was_not_moved_please">Biblioteka jest jeszcze w użyciu. Dane gościa nie zostały przeniesione. Spróbuj ponownie.</string>
     <string name="the_marked_days_had_reading_listening_or_phrase_practice">Zaznaczono dni z czytaniem, słuchaniem lub ćwiczeniem fraz.</string>
@@ -1076,6 +1092,7 @@
     <string name="the_whole_catalog">Cały katalog</string>
     <string name="the_whole_catalog_and_your_own_books">Cały katalog i własne książki</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.</string>
+    <string name="the_whole_catalog_any_number_of_own_books_and_d_hours_of">Cały katalog, dowolna liczba własnych książek i %1$d godzin synchronizacji audio miesięcznie.</string>
     <string name="there_is_no_quick_translation_for_this_explain_translates">Nie ma tu szybkiego tłumaczenia. Przycisk „Objaśnij” przetłumaczy z uwzględnieniem kontekstu.</string>
     <string name="thinking">Myślę…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">To konto ma już dane na tym urządzeniu. Dane gościa nie zostały przeniesione.</string>
@@ -1122,6 +1139,7 @@
     <string name="token_saved_in_keychain">Token zapisany w pęku kluczy</string>
     <string name="too_many_language_training_checkpoints">Kopia zapasowa zawiera zbyt wiele niedokończonych treningów.</string>
     <string name="too_many_messages_are_waiting_for_an_answer_you_can_write">Zbyt wiele wiadomości czeka na odpowiedź. Napiszesz ponownie, gdy odpowiemy na jedną z nich.</string>
+    <string name="too_many_requests_today_try_again_tomorrow">Dziś jest zbyt wiele zapytań. Spróbuj jutro.</string>
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Zbyt wiele próśb o synchronizację dzisiaj. Spróbuj jutro.</string>
     <string name="track">Rozdział</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Audio ścieżki %1$s przekracza 2 GiB.</string>
@@ -1173,6 +1191,7 @@
     <string name="turn_on_contextual_translation_ad5359ff">Włączyć tłumaczenie z kontekstem?</string>
     <string name="tutorial_skipped">Samouczek pominięty</string>
     <string name="two_columns">Dwie kolumny</string>
+    <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip_premium_synchronizes">TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio · Premium synchronizuje do 20 godzin nagrań miesięcznie</string>
     <string name="type_the_translation_yourself_on_the_phrase_page_the_phrase">Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.</string>
     <string name="unchanged">Bez zmian</string>
@@ -1193,6 +1212,8 @@
     <string name="unsupported_file_type">Nieobsługiwany typ pliku: %1$s</string>
     <string name="unsupported_library_backup_format_or_version">Nieobsługiwany format lub wersja kopii zapasowej biblioteki.</string>
     <string name="untimed_track_must_not_reference_subtitles">Ścieżka %1$s jest oznaczona jako niezsynchronizowana, ale wskazuje napisy.</string>
+    <string name="up_to_d_gb_of_your_own_books_in_the_cloud">Do %1$d GB własnych książek w chmurze.</string>
+    <string name="up_to_d_questions_a_day_and_d_gb_of_downloads_a_day">Do %1$d pytań dziennie i %2$d GB pobierania dziennie.</string>
     <string name="update_book">Zaktualizuj książkę</string>
     <string name="update_phrase_audio">Zaktualizuj audio frazy</string>
     <string name="update_synchronization">Zaktualizuj synchronizację</string>
@@ -1244,7 +1265,8 @@
     <string name="wrong">Źle</string>
     <string name="wrong_attempts">Błędne odpowiedzi</string>
     <string name="wrong_attempts_d">Błędne odpowiedzi: %1$d</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen_3ee09b9b">Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane przez 30 dni.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen_8d7d44c2">You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">Osiągnięto dzisiejszy limit pobierania. Spróbuj jutro.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Wykorzystano wszystkie bezpłatne żądania tłumaczenia kontekstowego.</string>
@@ -1253,8 +1275,11 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Z serwera zostaną usunięte konto, Twoje wiadomości do nas i przesłane pliki, a z tego urządzenia książki, słownik i postępy tego konta. Tego nie można cofnąć. Konto w usłudze, przez którą się logujesz, pozostanie. Subskrypcja nie zostanie anulowana: anuluj ją w sklepie, w którym została kupiona. Wykorzystane bezpłatne zapytania nie odnowią się.</string>
     <string name="your_answer">twoja odpowiedź</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Twoje odpowiedzi i poziomy słów zostały zapisane. Możesz dokończyć tę rundę później.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be_0c6de5ff">Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam dostępne przez 30 dni i zostają całkowicie usunięte w ciągu około 60 dni lub przy usunięciu konta. Przesyłaj tylko pliki, do których masz prawo.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be_76520de3">Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Twoje książki, słownik i historia czytania są przechowywane na tym urządzeniu. Użyj opcji „Utwórz kopię biblioteki” w Bibliotece, aby zachować karty, przerobione słowa, pozycje czytania i ustawienia. Kopie nie zawierają tekstu książek ani nagrań: przed przywróceniem na innym urządzeniu zaimportuj pliki książek osobno. Starsze pliki JSON słownika zawierają karty i przerobione słowa, ale bez pozycji w książkach.</string>
+    <string name="your_books_in_the_cloud_of">Twoje książki w chmurze: %1$s z %2$s</string>
+    <string name="your_cloud_storage_is_full_delete_a_book_from_the_cloud_to">Miejsce w chmurze jest pełne. Usuń książkę z chmury, aby przesłać nową.</string>
     <string name="your_data">Twoje dane</string>
     <string name="your_first_phrase">Twoja pierwsza fraza</string>
     <string name="your_interpretation">Twoja interpretacja</string>

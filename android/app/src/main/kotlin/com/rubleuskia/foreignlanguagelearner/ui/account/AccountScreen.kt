@@ -79,7 +79,7 @@ fun AccountContent(state: AccountUiState, actions: AccountActions, modifier: Mod
                     modifier = Modifier.padding(bottom = 8.dp).testTag("account.message"),
                 )
                 OutlinedButton(
-                    onClick = if (profile.isGuest) actions.signIn else actions.switchAccount,
+                    onClick = if (profile.isGuest) actions.retrySignIn else actions.switchAccount,
                     modifier = Modifier.padding(bottom = 16.dp).testTag("account.retry"),
                 ) { Text(stringResource(R.string.retry)) }
             }

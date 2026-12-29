@@ -32,6 +32,7 @@ import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.premium.premiumGate
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogDetailScreen
@@ -88,6 +89,9 @@ class CloudAlignmentCatalogBookTest {
         override suspend fun download(id: String): File = error("unused")
         override suspend fun recognize(audioSha256: List<String>): CatalogBook? =
             lalka.takeIf { audioSha256 == listOf(ABC_SHA256) }
+
+        override suspend fun usage(): CloudAlignmentUsage = error("unused")
+        override suspend fun delete(id: String) = error("unused")
     }
     private val model by lazy { CloudAlignmentModel(remote, folder.root, profile) }
 

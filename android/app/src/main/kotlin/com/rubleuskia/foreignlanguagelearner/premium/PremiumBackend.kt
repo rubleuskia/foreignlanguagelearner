@@ -1,10 +1,10 @@
 package com.rubleuskia.foreignlanguagelearner.premium
 
-import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
@@ -23,6 +23,9 @@ interface PremiumBackend {
 
     /** Reports a purchase and returns the allowance it gives. */
     suspend fun activate(purchaseToken: String): LibraryAllowance
+
+    /** What the account has used of the synchronization hours and of its cloud storage. */
+    suspend fun usage(): CloudAlignmentUsage
 }
 
 /** The backend of the build type, before its answers about Premium are kept for the open profile. */
@@ -46,13 +49,14 @@ class AccountPremiumBackend @Inject constructor(
         } catch (@Suppress("SwallowedException") error: AccountSessionException) {
             null
         } ?: return null
-        val signedIn = AccountProfile.google(credentials.subject, credentials.email, credentials.name)
-        return profile.id.takeIf { it == signedIn.id }
+        return profile.id.takeIf { it == credentials.profile.id }
     }
 
     override suspend fun allowance(): LibraryAllowance? = client.libraryAllowance()
 
     override suspend fun activate(purchaseToken: String): LibraryAllowance = client.activatePurchase(purchaseToken)
+
+    override suspend fun usage(): CloudAlignmentUsage = client.usage()
 }
 
 /**

@@ -183,6 +183,7 @@ class DeviceSettings(
             val kind = when (provider) {
                 "guest" -> AccountProfile.Provider.GUEST
                 "google" -> AccountProfile.Provider.GOOGLE
+                "apple" -> AccountProfile.Provider.APPLE
                 else -> return null
             }
             return AccountProfile(id = id, provider = kind, email = email, name = name).takeUnless { it.isGuest }

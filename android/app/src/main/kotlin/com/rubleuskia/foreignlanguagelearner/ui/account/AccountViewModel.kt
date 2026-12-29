@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
@@ -15,7 +16,9 @@ class AccountViewModel @Inject constructor(val account: AccountModel) : ViewMode
 
 /** What the account rows can do; built from the model with the activity context the browser needs. */
 data class AccountActions(
-    val signIn: () -> Unit,
+    val signIn: (SignInProvider) -> Unit,
+    /** After a failed sign-in of the guest: the same provider again. */
+    val retrySignIn: () -> Unit,
     val switchAccount: () -> Unit,
     val signOut: () -> Unit,
     val deleteLocalData: () -> Unit,
@@ -25,7 +28,7 @@ data class AccountActions(
     val cancelSignIn: () -> Unit,
 ) {
     companion object {
-        val none = AccountActions({}, {}, {}, {}, {}, { _, _ -> }, {}, {})
+        val none = AccountActions({}, {}, {}, {}, {}, {}, { _, _ -> }, {}, {})
     }
 }
 
@@ -34,7 +37,8 @@ fun rememberAccountActions(model: AccountModel): AccountActions {
     val context = LocalContext.current
     return remember(model, context) {
         AccountActions(
-            signIn = { model.signIn(context) },
+            signIn = { model.signIn(context, it) },
+            retrySignIn = { model.retrySignIn(context) },
             switchAccount = { model.switchAccount(context) },
             signOut = model::signOut,
             deleteLocalData = model::deleteLocalData,

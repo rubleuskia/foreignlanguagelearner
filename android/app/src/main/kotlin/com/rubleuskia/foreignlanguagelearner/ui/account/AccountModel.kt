@@ -5,14 +5,15 @@ import android.util.Log
 import androidx.annotation.StringRes
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountIdentity
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
-import com.rubleuskia.foreignlanguagelearner.network.account.GoogleIdentity
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
@@ -67,7 +68,11 @@ class AccountModel(
 
     /** "Switch account": the hosted sign-out is open in the browser; the sign-in starts when the app resumes. */
     @Volatile
-    private var switchAccountPending = false
+    /** The provider to sign in with once the hosted sign-out of "switch account" has brought the app back. */
+    private var switchAccountPending: SignInProvider? = null
+
+    /** The provider of the last sign-in attempt, for "Retry" after its failure. */
+    private var attempted = SignInProvider.GOOGLE
 
     /** The profile is closed for a switch, which opens the next one itself. */
     @Volatile
@@ -96,9 +101,7 @@ class AccountModel(
         scope.launch { refreshCloudSession() }
     }
 
-    private suspend fun credentialsProfile(): AccountProfile? = cloudCredentials()?.let {
-        AccountProfile.google(subject = it.subject, email = it.email, name = it.name)
-    }
+    private suspend fun credentialsProfile(): AccountProfile? = cloudCredentials()?.profile
 
     private suspend fun cloudCredentials() = try {
         gateway.credentials()
@@ -107,16 +110,20 @@ class AccountModel(
         null
     }
 
-    fun signIn(context: Context) {
-        scope.launch { signInNow(context) }
+    fun signIn(context: Context, provider: SignInProvider) {
+        scope.launch { signInNow(context, provider) }
     }
 
-    /** Opens the hosted sign-in; returns once the account is open, the transfer question is up or the attempt ended. */
-    suspend fun signInNow(context: Context) {
+    /**
+     * Opens the hosted sign-in of [provider]; returns once the account is open, the transfer question is up or the
+     * attempt ended.
+     */
+    suspend fun signInNow(context: Context, provider: SignInProvider) {
         if (_state.value.busy || refusedWhileCatalogBusy()) return
+        attempted = provider
         _state.update { it.copy(busy = true, message = null, notice = null) }
         try {
-            open(gateway.signIn(context))
+            open(gateway.signIn(context, provider))
         } catch (@Suppress("SwallowedException") error: CancellationException) {
             // The learner closed the browser tab (`onResumed`): not an error, nothing changes. A cancellation of this
             // coroutine itself is rethrown by `ensureActive`.
@@ -129,23 +136,28 @@ class AccountModel(
         }
     }
 
+    /** "Retry" under a failed sign-in of the guest: the same provider again. */
+    fun retrySignIn(context: Context) = signIn(context, attempted)
+
     /**
-     * "Switch Google account": ends the hosted-UI session in the browser first, because a Custom Tab keeps the
-     * Cognito cookies (`DECISIONS.md`); the sign-in itself starts in [onResumed], when the redirect brought the app back.
-     * Without a cloud session there is nothing to end and the sign-in starts at once.
+     * "Switch Google account" (for an Apple account "Switch account"): ends the hosted-UI session in the browser first,
+     * because a Custom Tab keeps the Cognito cookies (`DECISIONS.md`); the sign-in itself starts in [onResumed], when the
+     * redirect brought the app back. Without a cloud session there is nothing to end and the sign-in starts at once.
+     * The sign-in is with the provider of the open account: another provider is reached through "Sign out".
      */
     fun switchAccount(context: Context) {
-        if (_state.value.busy || refusedWhileCatalogBusy()) return
+        val provider = profile.signInProvider
+        if (provider == null || _state.value.busy || refusedWhileCatalogBusy()) return
         if (!_state.value.cloudSession) {
-            signIn(context)
+            signIn(context, provider)
             return
         }
         _state.update { it.copy(message = null, notice = null) }
-        switchAccountPending = true
+        switchAccountPending = provider
         try {
             gateway.signOutOfBrowser(context)
         } catch (error: AccountSessionException) {
-            switchAccountPending = false
+            switchAccountPending = null
             setMessage(error)
         }
     }
@@ -155,9 +167,10 @@ class AccountModel(
      * browser tab was closed without a callback is cancelled, as the browser gives no signal itself.
      */
     fun onResumed(context: Context) {
-        if (switchAccountPending) {
-            switchAccountPending = false
-            signIn(context)
+        val provider = switchAccountPending
+        if (provider != null) {
+            switchAccountPending = null
+            signIn(context, provider)
         } else {
             gateway.cancelSignIn()
         }
@@ -167,15 +180,15 @@ class AccountModel(
      * Opens the profile of the synthetic test user, whose session `LiveTestSession` has already stored. The guest's data stays
      * with the guest, and cloud analysis is switched on: the test user is no person whose consent is needed.
      */
-    suspend fun openLiveTest(identity: GoogleIdentity) {
-        val target = AccountProfile.google(subject = identity.subject, email = identity.email, name = identity.name)
+    suspend fun openLiveTest(identity: AccountIdentity) {
+        val target = identity.profile
         if (target.id == profile.id) refreshCloudSession() else switchProfile(target, moveGuest = false)
         if (profile.id == target.id) settings.setCloudAnalysisEnabled(true)
     }
 
     /** Opens the account for a verified identity, first offering the one-time guest transfer when it applies. */
-    private suspend fun open(identity: GoogleIdentity) {
-        val target = AccountProfile.google(subject = identity.subject, email = identity.email, name = identity.name)
+    private suspend fun open(identity: AccountIdentity) {
+        val target = identity.profile
         val current = profile
         if (target.id == current.id) {
             settings.setActiveProfile(target)
@@ -268,11 +281,17 @@ class AccountModel(
         if (_state.value.busy || profile.isGuest || refusedWhileCatalogBusy()) return
         _state.update { it.copy(busy = true, message = null, notice = null) }
         try {
-            val removal = Removal(profile.id, R.string.the_account_is_deleted_its_data_on_this_device_will_be)
+            val deleted = profile
+            val removal = Removal(deleted.id, R.string.the_account_is_deleted_its_data_on_this_device_will_be)
             gateway.deleteAccount()
             // Before the screens close: an app that ends meanwhile opens the guest and deletes the files at its next launch.
             settings.removeActiveProfile(removal.profileId)
             switchProfile(AccountProfile.guest, moveGuest = false, removal = removal)
+            // Cognito keeps no Apple token, so the backend cannot end the link at Apple: the person is told how (TN3194).
+            val unlinked = deleted.provider != AccountProfile.Provider.APPLE || _state.value.message != null
+            if (!unlinked && _state.value.notice == null) {
+                _state.update { it.copy(notice = R.string.android_apple_account_deleted) }
+            }
         } catch (error: AccountSessionException) {
             Log.e(TAG, "Account deletion failed: ${error.error}")
             setMessage(error)

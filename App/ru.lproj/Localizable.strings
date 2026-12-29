@@ -1325,3 +1325,4 @@
 "Questions about grammar, words and meaning are answered for signed-in learners." = "Ответы на вопросы о грамматике, словах и смысле доступны после входа.";
 "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Аудио: MP3, M4A или WAV, один или несколько файлов по порядку имён. Текст: TXT или EPUB. Запись должна совпадать с текстом.";
 "You have no books in the cloud." = "В облаке нет ваших книг.";
+"TXT or EPUB · MP3, M4A, WAV or audio ZIP" = "TXT или EPUB · MP3, M4A, WAV или ZIP с аудио";

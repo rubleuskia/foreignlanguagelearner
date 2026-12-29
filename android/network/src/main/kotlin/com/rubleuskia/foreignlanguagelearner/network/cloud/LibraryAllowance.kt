@@ -2,6 +2,8 @@ package com.rubleuskia.foreignlanguagelearner.network.cloud
 
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
+import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
+import com.rubleuskia.foreignlanguagelearner.core.premium.PlanLimits
 import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
@@ -10,8 +12,8 @@ import kotlinx.serialization.Serializable
 import java.io.IOException
 
 /**
- * What the signed-in account may use, as `GET /v1/me` reports it. Contextual translations are counted for the person's
- * whole life, with Premium for a calendar month.
+ * What the signed-in account may use, as `GET /v1/me` reports it in `library`. Model requests are counted for the
+ * person's whole life, with Premium for a calendar month.
  */
 @Serializable
 data class LibraryAllowance(
@@ -23,8 +25,10 @@ data class LibraryAllowance(
      * other catalog books when it has ended.
      */
     @SerialName("free_catalog_books") val freeCatalogBooks: List<String>,
-    /** Contextual translations, word explanations and questions together. */
-    @SerialName("model_requests") val modelRequests: Shelf? = null,
+    /** Contextual translations, word explanations, questions and page translations together. */
+    @SerialName("model_requests") val modelRequests: ModelRequests? = null,
+    /** The numbers of both plans, which the app shows instead of numbers of its own. */
+    val limits: PlanLimits? = null,
     /** Absent while Premium is not on sale in Google Play. */
     @SerialName("google_purchases") val purchases: Offer? = null,
 ) {
@@ -35,10 +39,10 @@ data class LibraryAllowance(
         freeCatalogBooks = freeCatalogBooks,
         checkedAt = now,
         clock = now,
+        limits = limits,
+        modelRequests = modelRequests,
+        onSale = purchases != null,
     )
-
-    @Serializable
-    data class Shelf(val limit: Int, val used: Int, val remaining: Int)
 
     @Serializable
     data class Offer(

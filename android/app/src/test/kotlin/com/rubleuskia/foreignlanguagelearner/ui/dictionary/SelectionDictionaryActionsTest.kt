@@ -23,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExp
 import com.rubleuskia.foreignlanguagelearner.reader.MissingTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ExplanationState
+import com.rubleuskia.foreignlanguagelearner.ui.reader.awaitUntil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
@@ -181,19 +182,18 @@ class SelectionDictionaryActionsTest {
         availability = LanguageAvailability.SUPPORTED
         val shown = ArrayList<QuickTranslation>()
         val watching = launch { actions.quickTranslation(preview()).toList(shown) }
-        testScheduler.advanceUntilIdle()
+        // The dictionary is read on Room's own thread, outside the virtual clock.
+        awaitUntil(dispatcher) { shown.isNotEmpty() }
         assertEquals(listOf(QuickTranslation(missing = MissingTranslation.LANGUAGES)), shown)
 
         downloadFailure = TranslationUnavailable(TranslationUnavailable.Reason.NETWORK)
         actions.downloadLanguages(preview())
-        testScheduler.advanceUntilIdle()
-        assertEquals(QuickTranslation(missing = MissingTranslation.DOWNLOAD_FAILED), shown.last())
+        awaitUntil(dispatcher) { shown.last() == QuickTranslation(missing = MissingTranslation.DOWNLOAD_FAILED) }
         assertEquals(emptyList<String>(), arrived)
 
         downloadFailure = null
         actions.downloadLanguages(preview())
-        testScheduler.advanceUntilIdle()
-        assertEquals(QuickTranslation("dom (ru)"), shown.last())
+        awaitUntil(dispatcher) { shown.last() == QuickTranslation("dom (ru)") }
         assertEquals(listOf("pl>ru"), arrived)
         watching.cancel()
     }

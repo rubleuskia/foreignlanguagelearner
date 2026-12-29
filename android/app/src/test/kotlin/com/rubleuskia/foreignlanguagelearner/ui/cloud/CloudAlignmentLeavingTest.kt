@@ -25,6 +25,7 @@ import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
@@ -38,6 +39,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import org.junit.After
@@ -100,6 +102,10 @@ class CloudAlignmentLeavingTest {
         }
 
         override suspend fun recognize(audioSha256: List<String>): CatalogBook? = null
+
+        override suspend fun usage(): CloudAlignmentUsage = error("unused")
+
+        override suspend fun delete(id: String) = error("unused")
     }
     private val model by lazy { CloudAlignmentModel(remote, directory, profile) }
 
@@ -276,8 +282,11 @@ class CloudAlignmentLeavingTest {
         val ended = FakePremiumBackend()
         val screen = screen(PersonalBookGate(ended, ended)).also { screens.put("alignment", it) }
         val job = alignmentJob("job", "succeeded")
+        // The state of the screen is shared only while somebody looks at it.
+        val watching = launch(Dispatchers.Unconfined) { screen.state.collect {} }
         screen.importResult(job)
         await("the refusal") { screen.state.value.result.limit == LibraryLimit.PERSONAL_BOOKS }
+        watching.cancel()
         assertEquals(0, guest.database().learningItems().all().size)
 
         screen.importResult(job.copy(personalBookId = "5f0c2f0e-7a53-4a5e-9f0e-1d2c3b4a5968"))

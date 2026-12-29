@@ -52,6 +52,10 @@ and the place among the books of the day stay used (kept in the account table as
 `GET /v1/book-alignments/usage` answers `{audio_seconds: {limit, used}, jobs_today: {limit, used}, storage_bytes: {limit, used},
 hours_reset_at}` for the Premium page; without Premium the limits are those Premium gives, and the storage is what the cloud still holds.
 When an upload does not fit, the apps list the books in the cloud by size and offer to delete one.
+On Android this is the page "Books in the cloud" (`CloudStorageSheet`): it opens from "Manage cloud storage" on the Premium page and under
+the error "Your cloud storage is full…" of this screen, and asks before every deletion; after one the learner presses the same button of the
+screen again and the same request is sent. Deleting the request the screen is working on keeps the chosen files and starts a new request
+with a new key.
 
 ### Books in the cloud in the app
 

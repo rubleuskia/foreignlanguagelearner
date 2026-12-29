@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess.State
+import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
 import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
@@ -78,8 +79,16 @@ class CatalogBookGateTest {
 
     private suspend fun snapshot(profile: MemoryProfile = first) = profile.settings().premiumSnapshot.first()
 
-    private fun ended(free: List<String> = emptyList(), at: Long = NOW) =
-        PremiumSnapshot(premium = false, freeCatalogBooks = free, checkedAt = at, clock = at)
+    /** What is kept of an answer: with the numbers of the plans, the requests left and whether Premium is sold. */
+    private fun ended(free: List<String> = emptyList(), at: Long = NOW) = PremiumSnapshot(
+        premium = false,
+        freeCatalogBooks = free,
+        checkedAt = at,
+        clock = at,
+        limits = testLimits,
+        modelRequests = ModelRequests(100, 12, 88),
+        onSale = true,
+    )
 
     private fun paid(until: Long, at: Long = NOW) = PremiumSnapshot(
         premium = true,
@@ -87,6 +96,9 @@ class CatalogBookGateTest {
         freeCatalogBooks = emptyList(),
         checkedAt = at,
         clock = at,
+        limits = testLimits,
+        modelRequests = ModelRequests(5000, 40, 4960),
+        onSale = true,
     )
 
     private suspend fun book(catalogId: String?): UUID {
@@ -131,6 +143,22 @@ class CatalogBookGateTest {
         backend.allowance()
         assertEquals(paid(PAID_UNTIL, at = NOW + 60), snapshot(second))
         assertEquals(ended(free = listOf("free")), snapshot(first))
+    }
+
+    /** The screens take the numbers of the plans and "on sale" from what the open profile kept, also offline. */
+    @Test
+    fun theTermsOfTheOpenProfileFollowItsAnswers() = runBlocking {
+        profiles
+        assertEquals(PremiumTerms(), profiles.premiumTerms().first())
+        backend.allowance()
+        assertEquals(PremiumTerms(onSale = true, limits = testLimits), profiles.premiumTerms().first())
+        // The backend stopped selling Premium to this account.
+        fake.onSale = false
+        backend.allowance()
+        assertEquals(PremiumTerms(onSale = false, limits = testLimits), profiles.premiumTerms().first())
+        // Another account on the same device has no answer yet.
+        profiles.open(AccountProfile.google("2", email = null, name = null))
+        assertEquals(PremiumTerms(), profiles.premiumTerms().first())
     }
 
     @Test

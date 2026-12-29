@@ -95,7 +95,12 @@ class CatalogModelTest {
     @Test fun theCatalogOfAGuestAndOfAnAccountAreKeptApart() = runBlocking {
         suspend fun reload(saved: Boolean?, access: Boolean, browser: FakeBrowser): List<String> {
             CatalogCache(folder.root).save(
-                CatalogSnapshot(listOf(catalogBook("saved")), catalogDate = date, readyDate = date, catalogSignedIn = saved),
+                CatalogSnapshot(
+                    listOf(catalogBook("saved")),
+                    catalogDate = date,
+                    readyDate = date,
+                    catalogSignedIn = saved,
+                ),
             )
             val model = model(browser, access = access)
             model.reload(force = false)
@@ -127,7 +132,11 @@ class CatalogModelTest {
         assertEquals(listOf("katarynka", "lalka"), model.ids())
         val book = model.state.value.book("wl-katarynka")
         assertEquals("a link to the twin opens the free book", "katarynka", book?.id)
-        assertEquals("https://wolnelektury.pl/cover.jpg", book?.coverURL)
+        assertEquals(
+            "the cover the library names goes before the twin's",
+            "https://wolnelektury.pl/media/book/cover/katarynka.jpg",
+            book?.coverURL,
+        )
         assertTrue(book?.shelves.orEmpty().contains("novels"))
         // The twin stays in the cache: the free books may change without the catalog.
         assertEquals(listOf("wl-katarynka", "lalka"), CatalogCache(folder.root).load()?.catalog?.map { it.id })
@@ -411,7 +420,9 @@ class CatalogModelTest {
         }
         assertNull(model(failing).detail(catalogBook("other")))
         val cancelled = object : CatalogBrowsing by FakeBrowser() {
-            override suspend fun detail(id: String, signedIn: Boolean): CatalogBook = throw CancellationException("gone")
+            override suspend fun detail(id: String, signedIn: Boolean): CatalogBook = throw CancellationException(
+                "gone",
+            )
         }
         yield()
         assertTrue(

@@ -43,7 +43,7 @@ class AccountSectionTest {
                 androidx.compose.foundation.layout.Column {
                     AccountSection(
                         state = AccountUiState(),
-                        actions = AccountActions.none.copy(signIn = { clicks += "signIn" }),
+                        actions = AccountActions.none.copy(signIn = { clicks += "signIn ${it.key}" }),
                         onOpenAccount = { clicks += "open" },
                     )
                     ContextualTranslationSection(enabled = false, signedIn = false, onToggle = {})
@@ -52,13 +52,14 @@ class AccountSectionTest {
         }
         tag("account.guest").assertIsDisplayed()
         tag("account.google").assertIsDisplayed().assertIsEnabled().performClick()
+        tag("account.apple").assertIsDisplayed().assertIsEnabled().performClick()
         tag("account.sign-out").assertDoesNotExist()
         tag("account.switch").assertDoesNotExist()
         tag("account.operator").assertDoesNotExist()
         tag("settings.cloud-analysis").assertIsEnabled().assertIsOff()
         tag("settings.provider-description").assertIsDisplayed()
         tag("account.open").performClick()
-        assertEquals(listOf("signIn", "open"), clicks)
+        assertEquals(listOf("signIn google", "signIn apple", "open"), clicks)
     }
 
     @Test

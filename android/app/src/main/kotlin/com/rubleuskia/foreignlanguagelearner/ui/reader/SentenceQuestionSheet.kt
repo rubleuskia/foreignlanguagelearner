@@ -217,7 +217,7 @@ internal fun Answer(state: SentenceQuestionActions.State, onRetry: () -> Unit, o
                     Spacer(Modifier.width(6.dp))
                     Text(stringResource(R.string.how_to_get_translations))
                 }
-                state.failureCode?.needsPremium == true -> PremiumOfferButton("ask.premium", onRetry)
+                state.failureCode?.needsPremium == true -> PremiumOfferButton("ask.premium", onRetry = onRetry)
                 state.failureCode?.allowsRetry != false && state.asked != null -> TextButton(
                     onClick = onRetry,
                     modifier = Modifier.testTag("ask.retry"),

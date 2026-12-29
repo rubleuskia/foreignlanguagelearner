@@ -95,6 +95,9 @@ Try again tomorrow.") are plain messages without "Retry" in every model feature:
 When the free model requests are used up (`403 TRIAL_EXHAUSTED`), "Get Premium" stands in both apps where "Retry" is for other failures: under a translation, a
 question, the explanation of a word, and in practice and on the page of a phrase. The first such failure after the app starts opens the Premium page by itself
 (on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
+On Android the line of the reader that replaces the automatic translations ([parallel text](PARALLEL_TEXT.md#1-parallel-text-modes)) has the
+button too but never opens the page by itself, because the reader asked for nothing; and while Premium is not on sale the button is absent
+everywhere and nothing opens.
 
 Adding an own book, synchronizing own audio and text, and new files for a book need Premium. A guest and an account known to have no Premium
 get the Premium page at once, in place of the import; after a purchase the import that was asked for opens. Before the files enter the library
@@ -104,7 +107,7 @@ checked by the apps against `library.premium`; synchronizing is checked by the b
 
 Before a purchase the Premium page says that catalog books close when Premium ends and own books stay open, how many questions and
 gigabytes of downloads a day there are, and that a page of parallel text uses one request for every three sentences (the numbers from
-`library.limits`). The links to the Terms of Use and the Privacy Policy belong there too; the iOS app does not show them yet, because the
+`library.limits`). The links to the Terms of Use and the Privacy Policy belong there too; neither app shows them yet, because the
 pages have no address ([checklist](PRODUCTION_CHECKLIST.md#premium-purchases)). "Get Premium" is shown only while the backend sells Premium
 for the store of the app (`library.purchases` on iOS, `library.google_purchases` on Android): on iOS that holds for the plans of the
 Premium page, the row in Settings, the button beside a failed translation, question or explanation, the alert on the page of a phrase,
@@ -117,6 +120,13 @@ failure stands alone.
 Premium that still has books in the cloud sees the storage row and "Manage cloud storage" as well. The rows of the hours and the storage
 are asked for after the page has its plans and are left out while that answer is missing. "Manage cloud storage" opens
 [the books in the cloud](CLOUD_BOOK_ALIGNMENT.md#books-in-the-cloud-in-the-app).
+
+The Android app keeps `limits`, `model_requests` and whether Premium is on sale with the stored answer of the profile, so the numbers and
+the offer are the same offline; a guest and an account that was never online see the texts without numbers. The Premium page shows
+"Free requests: N of M" without Premium and "Requests this month: N of M" with it, and with Premium the synchronization hours and the
+cloud storage from `GET /v1/book-alignments/usage`, with "Manage cloud storage" ([storage](CLOUD_BOOK_ALIGNMENT.md#limits)). Without
+Premium the storage line and the button appear only while the cloud still holds books of the person. Where each part lives:
+[the Android README](../android/README.md#premium-and-the-limits-of-the-server).
 
 ## App Store flow
 
@@ -231,6 +241,7 @@ Premium. Stubs exist only in test projects and Debug builds.
 | `FakeGooglePlay` (.NET tests) | Google's network and signing keys | the API client, token signature checks, state rules, DynamoDB Local |
 | `PremiumModelTest`, `PlayPlansTest` (Android) | Google Play and backend | purchase, restore and recovery logic, the choice of plans |
 | `PremiumFlowTest` (Android, JVM with Robolectric) | Google Play and backend | the import wizard, the Premium screen and the library: limit, purchase, added book |
+| `PremiumTermsTest` (Android, JVM with Robolectric) | Google Play and backend | the numbers of the server on the screens, what is used, no offer while not on sale, the books in the cloud |
 | fixtures `premium` and `book-limit` (Android Debug build, [how to start](../android/README.md#build-test-run)) | Google Play and backend | the whole app with the own-book limit |
 | scheme **Premium StoreKit** | App Store by `Tests/StoreKit/Premium.storekit`, and the backend | the system purchase sheet |
 

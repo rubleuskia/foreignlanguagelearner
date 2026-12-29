@@ -160,7 +160,11 @@ class SelectionDictionaryActions(
         download: ModelDownloadState?,
     ): QuickTranslation {
         preview.cachedTranslation?.let { return QuickTranslation(it) }
-        if (download == ModelDownloadState.Downloading) return QuickTranslation(missing = MissingTranslation.DOWNLOADING)
+        if (download == ModelDownloadState.Downloading) {
+            return QuickTranslation(
+                missing = MissingTranslation.DOWNLOADING,
+            )
+        }
         val source = preview.sourceLanguageCode
         val target = preview.targetLanguageCode
         return try {

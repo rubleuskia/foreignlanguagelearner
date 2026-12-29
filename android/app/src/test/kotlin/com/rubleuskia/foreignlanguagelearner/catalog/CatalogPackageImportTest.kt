@@ -6,8 +6,6 @@ import com.rubleuskia.foreignlanguagelearner.data.importing.PackagedBook
 import com.rubleuskia.foreignlanguagelearner.ui.importing.MemoryProfile
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -38,6 +36,9 @@ class CatalogPackageImportTest {
                 zip.putNextEntry(ZipEntry(name))
                 zip.write(name.toByteArray())
             }
+            // A package always has its text: the library tells its books apart by it.
+            zip.putNextEntry(ZipEntry("lalka.txt"))
+            zip.write("W początkach roku 1878 polityczny świat zajmował się pokojem san-stefańskim.".toByteArray())
         }
         val book = PackagedBook(id, "Lalka", "Prus", "pl", coverName = "cover-lalka", cover = cover)
         return runBlocking { profile.importer().importPackage(archive, book).item }
@@ -53,9 +54,9 @@ class CatalogPackageImportTest {
 
     @Test
     fun aBookWithoutAPictureIsStillAdded() {
-        assertNull(add("offline") { null }.coverFilename)
+        assertEquals("", add("offline") { null }.coverFilename.orEmpty())
         val damaged = add("damaged") { "<html>".toByteArray() }
-        assertNull(damaged.coverFilename)
-        assertNotNull(damaged.bundledCoverName)
+        assertEquals("", damaged.coverFilename.orEmpty())
+        assertEquals("an unknown bundled cover falls back to the common one", "cover-books", damaged.bundledCoverName)
     }
 }

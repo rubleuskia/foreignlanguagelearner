@@ -199,7 +199,7 @@ class CatalogModel(
         val signedIn = _state.value.hasCatalogAccess
         return try {
             val collected = pages(signedIn) { if (showPages) display(it) }
-            snapshotLock.withLock { 
+            snapshotLock.withLock {
                 snapshot = snapshot.copy(catalog = collected, catalogDate = date, catalogSignedIn = signedIn)
             }
             display()
@@ -277,7 +277,7 @@ class CatalogModel(
      */
     fun start(book: CatalogBook): Job = scope.launch {
         if (book.id in _state.value.downloading) return@launch
-        if (_state.value.needsPremium(book)) {
+        if (waitsForPremium(book)) {
             _state.update { it.copy(limit = LibraryLimit.CATALOG_BOOK) }
             return@launch
         }
@@ -292,6 +292,18 @@ class CatalogModel(
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             fail(error)
         }
+    }
+
+    /**
+     * [CatalogState.needsPremium] as of now, not as of the last [reload]: a book page may be open before the catalog
+     * was ever loaded in this session, and the account may have changed since.
+     */
+    private suspend fun waitsForPremium(book: CatalogBook): Boolean {
+        if (book.prepared != null) return false
+        val access = catalogAccess()
+        val known = knownPremium.first()
+        _state.update { it.copy(hasCatalogAccess = access, premium = known) }
+        return !access || known == false
     }
 
     /** Finished imports now wait for the user: the app left the foreground or the account is changing. */
@@ -356,7 +368,9 @@ class CatalogModel(
      */
     private fun fail(error: Exception) = _state.update {
         if (error is LibraryLimitException) {
-            it.copy(limit = error.limit.takeIf { limit -> limit != LibraryLimit.PREMIUM_REQUIRED } ?: LibraryLimit.CATALOG_BOOK)
+            it.copy(
+                limit = error.limit.takeIf { limit -> limit != LibraryLimit.PREMIUM_REQUIRED } ?: LibraryLimit.CATALOG_BOOK,
+            )
         } else {
             it.copy(error = error.localizableMessage)
         }

@@ -96,6 +96,9 @@ class CloudAlignmentClient(
     @Serializable
     private data class Recognition(val book: CatalogBook? = null)
 
+    @Serializable
+    private data class Deleted(val deleted: Boolean)
+
     /** One request to the account API. */
     data class ApiCall(
         val path: String,
@@ -130,10 +133,6 @@ class CloudAlignmentClient(
         return decode(reply, deserializer)
     }
 
-    /** A call without an account: the catalog as a guest sees it. */
-    private suspend fun <T> anonymous(call: ApiCall, deserializer: DeserializationStrategy<T>): T =
-        decode(send(call, token = null), deserializer)
-
     private fun <T> decode(reply: HttpReply, deserializer: DeserializationStrategy<T>): T {
         if (reply.code != HTTP_OK) throw failure(reply)
         return try {
@@ -148,7 +147,10 @@ class CloudAlignmentClient(
             ?: "HTTP_${reply.code}"
         LibraryLimit.fromCode(code)?.let { return LibraryLimitException(it) }
         PurchaseProblem.fromCode(code)?.let { return PurchaseProblemException(it) }
-        if (reply.code == HTTP_FORBIDDEN) return AccountSessionException(AccountSessionError.DENIED)
+        // A full storage is refused like a missing role, but the person can do something about it.
+        if (reply.code == HTTP_FORBIDDEN && code != STORAGE_LIMIT_REACHED) {
+            return AccountSessionException(AccountSessionError.DENIED)
+        }
         return CloudAlignmentException(code)
     }
 
@@ -156,7 +158,7 @@ class CloudAlignmentClient(
         val url = baseUrl.newBuilder().addPathSegments(call.path)
             .apply { if (call.cursor != null) addQueryParameter("cursor", call.cursor) }
             .build()
-        val body = call.body ?: if (call.method == "GET") null else ByteArray(0)
+        val body = call.body ?: if (call.method == "GET" || call.method == "DELETE") null else ByteArray(0)
         val builder = Request.Builder().url(url)
             .apply { if (token != null) header("Authorization", "Bearer $token") }
             .header("Content-Type", "application/json")
@@ -238,6 +240,24 @@ class CloudAlignmentClient(
         return complete(id)
     }
 
+    /** What the person has used of the hours, the books of the day and the cloud storage. */
+    suspend fun usage(): CloudAlignmentUsage =
+        request(ApiCall("v1/book-alignments/usage"), CloudAlignmentUsage.serializer())
+
+    /**
+     * Removes the job and every version of its files from the cloud, which frees the storage; it needs no Premium. The
+     * book on this device stays. A job that is being synchronized is refused.
+     */
+    suspend fun delete(id: String) {
+        val answer = try {
+            request(ApiCall("v1/book-alignments/$id", "DELETE"), Deleted.serializer())
+        } catch (error: CloudAlignmentException) {
+            if (error.code != ALIGNMENT_IN_PROGRESS) throw error
+            throw CloudAlignmentException(error.code, DELETE_IN_PROGRESS).apply { initCause(error) }
+        }
+        if (!answer.deleted) throw CloudAlignmentException(INVALID_RESPONSE)
+    }
+
     /**
      * The aligned book package of a finished job, own or of the catalog, downloaded and verified like a library book.
      * The backend counts its bytes against the account's downloads of the day for every link and refuses with `DOWNLOAD_LIMIT_REACHED`.
@@ -259,14 +279,14 @@ class CloudAlignmentClient(
         CatalogBook.serializer(),
     )
 
-    /** The catalog as a guest sees it, with the paging of [catalogPage]. */
-    suspend fun publicCatalogPage(cursor: String?): CatalogPage = anonymous(
-        ApiCall("v1/catalog/public-books", cursor = cursor),
+    /** The catalog as a guest sees it, without an account, with the paging of [catalogPage]. */
+    suspend fun publicCatalogPage(cursor: String?): CatalogPage = decode(
+        send(ApiCall("v1/catalog/public-books", cursor = cursor), token = null),
         CatalogPage.serializer(),
     )
 
-    suspend fun publicCatalogDetail(id: String): CatalogBook = anonymous(
-        ApiCall("v1/catalog/public-books/$id"),
+    suspend fun publicCatalogDetail(id: String): CatalogBook = decode(
+        send(ApiCall("v1/catalog/public-books/$id"), token = null),
         CatalogBook.serializer(),
     )
 
@@ -317,6 +337,13 @@ class CloudAlignmentClient(
         const val INVALID_CURSOR_MESSAGE = "Invalid catalog cursor."
         const val INVALID_RESPONSE = "INVALID_RESPONSE"
         const val UPLOAD_FAILED = "UPLOAD_FAILED"
+
+        /** `403` at create: the uploads and results the person keeps in the cloud leave no room for this one. */
+        const val STORAGE_LIMIT_REACHED = "STORAGE_LIMIT_REACHED"
+        const val ALIGNMENT_IN_PROGRESS = "ALIGNMENT_IN_PROGRESS"
+
+        /** `409 ALIGNMENT_IN_PROGRESS` of a deletion; the same code refuses a second start with another text. */
+        const val DELETE_IN_PROGRESS = "A book that is being synchronized cannot be deleted yet."
         private const val HTTP_OK = 200
         private const val HTTP_UNAUTHORIZED = 401
         private const val HTTP_FORBIDDEN = 403
@@ -340,7 +367,9 @@ class CloudAlignmentClient(
             "INPUT_TOO_LARGE" to "Audio and text together exceed 2 GB. Choose smaller files.",
             "TRACK_LIMIT_EXCEEDED" to
                 "This book has more than 500 audio files, which is the current limit.",
-            "ALIGNMENT_IN_PROGRESS" to "Another book is being synchronized. Start this one when it is finished.",
+            ALIGNMENT_IN_PROGRESS to "Another book is being synchronized. Start this one when it is finished.",
+            STORAGE_LIMIT_REACHED to
+                "Your cloud storage is full. Delete a book from the cloud to upload a new one.",
             "ALIGNMENT_DAILY_LIMIT" to "Too many synchronization requests today. Try again tomorrow.",
             // As the error of a job: the audio, measured after decoding, is longer than the Premium hours left. A
             // request refused with the same code means the month's hours are used up (LibraryLimit.ALIGNMENT_HOURS).

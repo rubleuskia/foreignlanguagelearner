@@ -14,7 +14,7 @@ positions, the reader's player bar).
 | --- | --- |
 | `core` | Pure Kotlin/JVM: models, portable formats, algorithms. No Android dependencies; JUnit 5 tests run in seconds. |
 | `data` | Room (`default.db` per profile, seven record types), the vocabulary index (`index-v1.sqlite`), DataStore (device and profile, the `reader.*` settings), `ProfileStorage` folder layout, file transactions and journals, import services, `LibraryRepository`, `RoomPlaybackPositionStore` and `ReadingProgressStore` (`data/playback`), Keystore-backed `SessionSecrets`, the Hilt `ProfileComponent`. |
-| `network` | `BookDownloadService` (S3 allowlist, SHA-256), `BuiltinLibraryService` (anonymous and operator routes), `AccountSession` with the Cognito login (`CognitoLoginFlow`, Custom Tabs), `AccountTranslationClient` with `ContextAnalysisService`, `WordExplanationService` and `DiagnosticLog`, `SyncReportService`, the catalog and `CloudAlignmentClient`. |
+| `network` | `BookDownloadService` (S3 allowlist, SHA-256), `BuiltinLibraryService` (anonymous and operator routes), `AccountSession` with the Cognito login (`CognitoLoginFlow`, Custom Tabs), `AccountTranslationClient` (context, questions, pages of parallel text) with `ContextAnalysisService`, `WordExplanationService` and `DiagnosticLog`, `SyncReportService`, the catalog and `CloudAlignmentClient` (alignment jobs, their usage and deletion, the Premium answer of `GET /v1/me`). |
 | `playback` | `PlaybackController` on Media3 ExoPlayer, `PlaybackSessionService` with the `MediaSession` notification and lock-screen controls, `BookPlaybackController` on the `core` timeline, `PhraseAudioPlayer`, `PlaybackPositionStore` (phase 4). |
 | `reader` | The reader text engine (phase 3): `ReaderText`, `BookTextPagination`, `VerticalTranscript`, `BookPagedTranscript`, selection with handles, the dock, the "Aa" menu, the chapter picker; `ReaderDemo` in the debug source set. |
 | `app` | Compose screens and view models (library, book, reader, import wizard, built-in library, backup), navigation, theme, DI (`ReaderModule` binds the reader's dictionary and activity seams), the onboarding tips (`ui/onboarding`) and the first-run tour with its anchor registry (`ui/tour`, `ui/common/Anchors.kt`), Premium (`premium`, `ui/premium`; `src/debug` and `src/release` bind the purchase store), resources, manifest, UI-test fixtures. |
@@ -121,14 +121,43 @@ opens the Hilt `ProfileComponent` for the active profile (its Room database and 
 a switch.
 
 `AccountModel` (`app/ui/account`) decides which profile is open: at launch the account stored under
-`account.active-profile.v1` (else the account of a kept Cognito session, else the guest), after a sign-in the Google
-account's profile, after a sign-out the guest. A switch first takes every screen away and clears its view models
+`account.active-profile.v1` (else the account of a kept Cognito session, else the guest), after a sign-in the profile of
+the Google or Apple account (`SignInProvider` in `core`; the two buttons of `AccountControls`), after a sign-out the guest. A switch first takes every screen away and clears its view models
 (`ProfileScreens`; "Switching account…" shows instead), then closes the scope, moves the guest's data when asked, records
 the profile, opens the new scope and builds the screens anew: the learner returns to the account page and sees the
 result there. The close waits for work started with `launchToTheEnd` or `keepingProfileOpen` (last saves of a screen,
 imports) and for the queries still running; without an open profile `ProfileServices` ends its caller as cancelled. The
 sign-in itself is `CognitoLoginFlow` in a Chrome Custom Tab (`fll://operator/callback` returns through
 `CognitoCallbackActivity`); a tab closed without a callback is cancelled when the activity resumes.
+
+## Premium and the limits of the server
+
+The rules are in [purchases](../docs/PURCHASES.md); this is where they live in the app.
+
+- **The answer of `GET /v1/me`.** `CloudAlignmentClient.libraryAllowance()` decodes `library` (`LibraryAllowance` with `PlanLimits`
+  and `ModelRequests` from `core/premium`). `RecordingPremiumBackend` keeps every answer in the DataStore of the open profile as
+  `PremiumSnapshot` (`premium`, the free books, `limits`, `model_requests`, `on_sale`), which is all the app has offline.
+- **Numbers.** No text of the app has a number of a plan: the screens format the parameterized strings with `PlanLimits`. They read
+  them from `LocalPremiumTerms` (`PremiumTerms(onSale, limits)`), which `ProfileShell` provides from the stored snapshot of the open
+  profile (`ProfileScopeManager.premiumTerms()`); the Premium page prefers the fresh answer. Without limits (a guest, an account
+  that was never online) the texts without numbers are shown.
+- **On sale.** Premium is offered only while `library.google_purchases` is present: `PremiumState.onSale` on the Premium page and
+  in Settings, `PremiumTerms.onSale` for `PremiumOfferButton`, the one "Get Premium" button of every other screen.
+- **The Premium page** (`ui/premium/PremiumScreen.kt`) shows the requests used, with Premium also the hours and the cloud storage
+  from `GET /v1/book-alignments/usage` (`PremiumModel.loadUsage`; its failure only hides those lines), and the terms a buyer is told
+  above the purchase buttons.
+- **Books in the cloud** (`cloud/CloudStorage.kt`, `ui/cloud/CloudStorageSheet.kt`): the person's own alignment jobs, largest first,
+  each with "Delete from cloud". It opens from the Premium page and from the error of the alignment screen when the storage is full
+  (`CloudAlignmentState.storageFull`); the book on the device is never touched.
+- **A page of parallel text** is one request: `BookAutoTranslationCoordinator` (`data/translation`) sends the sentences of a page
+  that have no cached translation through `PageTranslationGateway` → `AccountTranslationClient.translatePage`
+  (`POST /v1/page-translations`), split by `PageTranslationLimits`, and stores each translation under its sentence. A sentence over
+  1400 UTF-16 units goes alone through the single-sentence path, which refuses it as too long. `TRIAL_EXHAUSTED`,
+  `MONTHLY_LIMIT_REACHED` and `DAILY_ATTEMPTS_REACHED` stop the queue of the book until it is opened again or a newer stored
+  answer shows requests left (the app asks again when it comes to the foreground, at most once in 10 minutes).
+
+Tests on the JVM: `CloudAlignmentClientTest`, `AccountTranslationClientTest` (the contract), `BookAutoTranslationCoordinatorTest`
+(pages, cache, the stop), `CloudStorageTest`, `PremiumModelTest`, `CatalogBookGateTest` (what is kept), `PremiumTermsTest` (the screens).
 
 ## CI
 

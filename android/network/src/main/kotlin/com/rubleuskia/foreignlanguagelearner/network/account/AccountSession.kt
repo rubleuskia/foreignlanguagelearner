@@ -1,6 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
 import android.util.Log
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.exchange
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange.toOneShotBody
@@ -52,7 +53,6 @@ class AccountSession(
     private var refreshing: Deferred<AccountCredentials>? = null
     private var refreshID: UUID? = null
 
-    val login: CognitoLogin get() = config.login
     val apiUrl: HttpUrl get() = config.apiUrl
 
     @Throws(AccountSessionException::class)
@@ -75,9 +75,9 @@ class AccountSession(
         store.save(null)
     }
 
-    /** Completes a Google sign-in: exchanges the authorization code, keeps the session and returns the Google identity. */
+    /** Completes a sign-in: exchanges the authorization code, keeps the session and returns the provider's identity. */
     @Throws(AccountSessionException::class)
-    suspend fun signIn(code: String, verifier: String): GoogleIdentity {
+    suspend fun signIn(code: String, verifier: String): AccountIdentity {
         val expected = mutex.withLock {
             clear()
             generation
@@ -96,13 +96,13 @@ class AccountSession(
             if (generation != expected) throw AccountSessionException(AccountSessionError.CHANGED)
             store.save(credentials)
         }
-        return GoogleIdentity(credentials.subject, credentials.email, credentials.name)
+        return AccountIdentity(credentials.provider, credentials.subject, credentials.email, credentials.name)
     }
 
     /** Keeps a session issued outside the app: debug builds only, see `LiveTestSession` in the app module. */
     @Throws(AccountSessionException::class)
     suspend fun adopt(
-        identity: GoogleIdentity,
+        identity: AccountIdentity,
         accessToken: String,
         refreshToken: String,
         expiresAt: Long,
@@ -112,6 +112,7 @@ class AccountSession(
             AccountCredentials(
                 clientID = config.clientID,
                 apiURL = config.apiUrl.toString(),
+                provider = identity.provider,
                 subject = identity.subject,
                 email = identity.email,
                 name = identity.name,
@@ -295,11 +296,15 @@ class AccountSession(
     }
 
     private fun credentials(tokens: Tokens, refresh: String, claims: Claims?, previous: AccountCredentials?): AccountCredentials {
-        val subject = previous?.subject ?: claims?.googleSubject ?: throw AccountSessionException(AccountSessionError.UNAVAILABLE)
+        // A refresh keeps whose session it is; a sign-in learns it from the ID token.
+        val identity = previous?.let { Claims.Identity(it.subject, it.provider.cognitoName) } ?: claims?.identity
+        val provider = SignInProvider.entries.firstOrNull { it.cognitoName == identity?.providerName }
+        if (identity == null || provider == null) throw AccountSessionException(AccountSessionError.UNAVAILABLE)
         return AccountCredentials(
             clientID = config.clientID,
             apiURL = config.apiUrl.toString(),
-            subject = subject,
+            provider = provider,
+            subject = identity.userId,
             email = previous?.email ?: claims?.email,
             name = previous?.name ?: claims?.name,
             isOperator = claims?.groups?.contains(AccountConfig.OPERATOR_GROUP) ?: previous?.isOperator ?: false,
@@ -334,9 +339,11 @@ class AccountSession(
         @Serializable
         data class Identity(val userId: String, val providerName: String)
 
-        /** Google's own user ID, stable across sign-ins, so the account's local profile is found again. */
-        val googleSubject: String?
-            get() = identities.firstOrNull { it.providerName == "Google" && it.userId.isNotEmpty() }?.userId
+        /** The provider's own user ID, stable across sign-ins, so the account's local profile is found again. */
+        val identity: Identity?
+            get() = identities.firstOrNull { item ->
+                item.userId.isNotEmpty() && SignInProvider.entries.any { it.cognitoName == item.providerName }
+            }
 
         companion object {
             private const val JWT_SEGMENTS = 3

@@ -10,8 +10,11 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisExcepti
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisLimits
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequestBuilder
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisSubject
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationLimits
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.learning.BookSentenceRanges
 import com.rubleuskia.foreignlanguagelearner.core.learning.BookText
+import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
 import com.rubleuskia.foreignlanguagelearner.core.text.SwiftText
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -29,9 +32,11 @@ import com.rubleuskia.foreignlanguagelearner.data.vocabulary.ReadingVocabularySt
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -59,9 +64,24 @@ class ConnectivityNetworkMeter(context: Context) : NetworkMeter {
 }
 
 /**
+ * How the sentences of a book reach the model: those of a page together, and alone a sentence that cannot go into a
+ * page request.
+ */
+class BookTranslationGateways(val pages: PageTranslationGateway, val sentences: ContextAnalysisGateway)
+
+/**
  * The port of `BookAutoTranslationCoordinator.swift`: one serial worker per open reader translating the visible
- * page's sentences through [ContextAnalysisGateway], caching them in `sentence_translations` and anchoring them to
- * the document in `book_sentence_translations`. The worker runs while the book's parallel text mode
+ * page's sentences, caching them in `sentence_translations` and anchoring them to the document in
+ * `book_sentence_translations`. The sentences of a page that have no translation yet go to the model together
+ * ([PageTranslationGateway], at most [PageTranslationLimits] a request, a longer page in several); the answer is kept
+ * and shown sentence by sentence. A sentence too long for a page request is asked for alone through
+ * [ContextAnalysisGateway], as every sentence was before.
+ *
+ * When the account has no requests left ([ContextAnalysisError.outOfRequests]) the queue of the book stops: nothing
+ * more is asked until the book is opened again or a newer answer of the account backend ([allowance]) shows requests
+ * left, and [State.limit] names the reason while the page on screen has sentences waiting.
+ *
+ * The worker runs while the book's parallel text mode
  * (`reader.parallel-text.<item UUID>`, `docs/PARALLEL_TEXT.md` §1) is not `off`; "Only sentences with new words"
  * decides whether a visible sentence without unknown words is a candidate, "Translate ahead" queues every
  * untranslated sentence of the next pages after the visible ones on an unmetered network (the filter is for the
@@ -74,10 +94,12 @@ class ConnectivityNetworkMeter(context: Context) : NetworkMeter {
 class BookAutoTranslationCoordinator(
     private val database: ProfileDatabase,
     private val vocabulary: ReadingVocabularyStore,
-    private val gateway: ContextAnalysisGateway,
+    private val gateways: BookTranslationGateways,
     private val settings: DeviceSettings,
     private val network: NetworkMeter,
     private val scope: CoroutineScope,
+    /** What the account backend last said about the open account; a profile without an account never emits. */
+    allowance: Flow<PremiumSnapshot?> = emptyFlow(),
 ) {
     private data class Source(val itemID: UUID, val scope: String, val digest: String, val language: String)
 
@@ -92,11 +114,30 @@ class BookAutoTranslationCoordinator(
         val words: Set<String>,
         /** Queued for a page that is not on screen: cached only, no learning, no error strip. */
         val prefetch: Boolean,
+        /** The page the sentence was queued for; the sentences of one page are asked for together. */
+        val page: Utf16Range,
     ) {
         val cacheKey: String get() = SentenceTranslationEntity.key(text, environment.source.language, TARGET)
+
+        /** The sentence as the model gets it: as it is read, not as the subtitles wrap it. */
+        val line: String = BookText.inOneLine(text)
+
+        /** Whether the sentence may be one of a page request. */
+        val pageable: Boolean get() = PageTranslationLimits.accepts(line)
+
+        fun sharesRequestWith(other: PageJob): Boolean =
+            environment.source == other.environment.source && prefetch == other.prefetch && page == other.page
+    }
+
+    /** What the worker took from the queue at once; [cached] holds the translations already known, by job id. */
+    private class Batch(val jobs: List<PageJob>, val cached: Map<String, String>) {
+        val asked: List<PageJob> get() = jobs.filter { it.id !in cached }
     }
 
     private class Failure(val job: PageJob, val message: String)
+
+    /** Why nothing more is asked for this book, and the answer of the backend known at that time. */
+    private class Stop(val error: ContextAnalysisError, val checkedAt: Long?)
 
     private data class Options(val onlyNewWords: Boolean = true, val prefetch: Boolean = false)
 
@@ -107,6 +148,11 @@ class BookAutoTranslationCoordinator(
         val revision: Int = 0,
         val pendingCount: Int = 0,
         val errorMessage: String? = null,
+        /**
+         * Set while the account has no requests left and the page on screen has sentences waiting for a translation: a
+         * used-up trial, month or day. No attempt helps, so the strip shows the reason without "Retry".
+         */
+        val limit: ContextAnalysisError? = null,
         val showBlockedPopup: Boolean = false,
         /** Bumped once the visible page's jobs are all done (or the cache was restored), so the pager repaginates once per page. */
         val layoutRevision: Int = 0,
@@ -125,8 +171,15 @@ class BookAutoTranslationCoordinator(
     private var processedVisit = false
     private var options = Options()
     private val queue = ArrayDeque<PageJob>()
-    private var activeJob: PageJob? = null
+    private var active: List<PageJob> = emptyList()
     private val failures = ArrayList<Failure>()
+    private var stopped: Stop? = null
+
+    /** Sentences of the page on screen wait for a translation that [stopped] keeps from being asked for. */
+    private var waiting = false
+
+    /** `checkedAt` of the last answer of the account backend seen here. */
+    private var allowanceCheckedAt: Long? = null
     private var storageError: String? = null
     private var environment: Environment? = null
     private var sentenceRanges: List<Utf16Range> = emptyList()
@@ -142,10 +195,15 @@ class BookAutoTranslationCoordinator(
     val pendingCount: Int get() = mutable.value.pendingCount
     val blocksManualTurn: Boolean get() = mutable.value.blocksManualTurn
 
+    init {
+        scope.launch { allowance.collect { allowanceChanged(it) } }
+    }
+
     suspend fun open(itemID: UUID) = lock.withLock { openLocked(itemID) }
 
     suspend fun close() = lock.withLock {
         cancelWork()
+        stopped = null
         isOpen = false
         environment = null
         visibleRange = null
@@ -216,6 +274,7 @@ class BookAutoTranslationCoordinator(
         if (changed || range != visibleRange) {
             visibleRange = range
             processedVisit = false
+            waiting = false
             dropStalePrefetch()
             mutable.update {
                 it.copy(
@@ -265,6 +324,9 @@ class BookAutoTranslationCoordinator(
         if (isOpen && this.itemID == itemID) return
         this.itemID = itemID
         isOpen = true
+        // Opening the book is the learner's way to try again after the requests ran out.
+        stopped = null
+        waiting = false
         val mode = settings.parallelTextMode(itemID).first()
         loadOptions()
         mutable.update { it.copy(mode = mode) }
@@ -286,19 +348,36 @@ class BookAutoTranslationCoordinator(
         return job.environment.source == current.source && job.range.intersects(visible)
     }
 
-    private fun containsJob(id: String): Boolean = activeJob?.id == id || queue.any { it.id == id }
+    private fun containsJob(id: String): Boolean = active.any { it.id == id } || queue.any { it.id == id }
+
+    /**
+     * A newer answer of the account backend than the one known when the queue stopped, with requests left, starts it
+     * again: Premium was bought, a new month began, or the answer simply shows that there is something to spend.
+     */
+    private suspend fun allowanceChanged(snapshot: PremiumSnapshot?) = lock.withLock {
+        allowanceCheckedAt = snapshot?.checkedAt
+        val stop = stopped ?: return
+        val remaining = snapshot?.modelRequests?.remaining ?: return
+        if (snapshot.checkedAt == stop.checkedAt || remaining <= 0) return
+        stopped = null
+        waiting = false
+        processedVisit = false
+        processVisiblePage()
+        publish()
+    }
 
     private fun publish() {
         val previous = mutable.value.pendingCount
-        val pending = (queue + listOfNotNull(activeJob)).count { isVisible(it) }
+        val pending = (queue + active).count { isVisible(it) }
         val error = storageError ?: failures.firstOrNull { isVisible(it.job) }?.message
-        val idle = queue.isEmpty() && activeJob == null
+        val idle = queue.isEmpty() && active.isEmpty()
         val settled = layoutDirty && pending == 0 && (previous > 0 || idle)
         if (settled) layoutDirty = false
         mutable.update {
             it.copy(
                 pendingCount = pending,
                 errorMessage = error,
+                limit = stopped?.error?.takeIf { waiting },
                 layoutRevision = if (settled) it.layoutRevision + 1 else it.layoutRevision,
             )
         }
@@ -324,14 +403,21 @@ class BookAutoTranslationCoordinator(
         } else {
             emptyList()
         }
-        enqueue(candidates, ahead)
+        if (stopped != null) {
+            // Nothing is asked for; the strip says why the sentences of this page stay without a translation.
+            waiting = candidates.isNotEmpty()
+        } else {
+            enqueue(candidates, ahead)
+        }
         mutable.update { it.copy(revision = it.revision + 1) }
         startWorker()
     }
 
     /** Visible jobs go before every prefetch job; a prefetch job that became visible is upgraded in place. */
     private fun enqueue(visible: List<PageJob>, ahead: List<PageJob>) {
-        val fresh = visible.filter { failures.none { failure -> failure.job.id == it.id } && activeJob?.id != it.id }
+        val fresh = visible.filter { job ->
+            failures.none { it.job.id == job.id } && active.none { it.id == job.id }
+        }
         val upgraded = fresh.associateBy { it.id }
         val kept = queue.map { upgraded[it.id] ?: it }
         val existing = kept.map { it.id }.toHashSet()
@@ -383,32 +469,32 @@ class BookAutoTranslationCoordinator(
             range.length,
             translationKey,
         )
-        return PageJob(id, current, current.item.resourceRevision, range, text, words, prefetch)
+        return PageJob(id, current, current.item.resourceRevision, range, text, words, prefetch, window)
     }
 
     private fun startWorker() {
-        if (worker != null || queue.isEmpty() || !enabled) return
+        if (worker != null || queue.isEmpty() || !enabled || stopped != null) return
         val token = generation
         worker = scope.launch {
             while (true) {
-                val job = lock.withLock {
-                    if (generation != token || !enabled || queue.isEmpty()) return@withLock null
-                    queue.removeFirst().also {
-                        activeJob = it
+                val batch = lock.withLock {
+                    if (generation != token || !enabled || stopped != null) return@withLock null
+                    takeBatch()?.also {
+                        active = it.jobs
                         publish()
                     }
                 } ?: break
-                perform(job, token)
+                perform(batch, token)
                 lock.withLock {
                     if (generation == token) {
-                        activeJob = null
+                        active = emptyList()
                         publish()
                     }
                 }
             }
             lock.withLock {
                 if (generation == token) {
-                    activeJob = null
+                    active = emptyList()
                     worker = null
                     publish()
                 }
@@ -416,9 +502,63 @@ class BookAutoTranslationCoordinator(
         }
     }
 
-    private suspend fun perform(job: PageJob, token: UUID) {
+    /**
+     * The next sentences of the queue that go to the model in one request: those of the same page from the head of the
+     * queue on, as many as a page request takes. A sentence with a cached translation costs nothing and comes along; a
+     * sentence that cannot go into a page request is taken alone.
+     */
+    private suspend fun takeBatch(): Batch? {
+        val head = queue.firstOrNull() ?: return null
+        val jobs = ArrayList<PageJob>()
+        val cached = HashMap<String, String>()
+        var asked = 0
+        var units = 0
+        var alone = false
+        for (job in queue) {
+            if (alone || !job.sharesRequestWith(head)) break
+            val known = sentences.get(job.cacheKey)?.translation
+            if (known != null) {
+                cached[job.id] = known
+            } else {
+                alone = !job.pageable && asked == 0
+                if (!alone && !fits(job, asked, units)) break
+                asked += 1
+                units += job.line.length
+            }
+            jobs += job
+        }
+        repeat(jobs.size) { queue.removeFirst() }
+        return Batch(jobs, cached)
+    }
+
+    /** Whether one more sentence goes into the page request that has [asked] sentences of [units] UTF-16 units. */
+    private fun fits(job: PageJob, asked: Int, units: Int): Boolean = job.pageable &&
+        asked < PageTranslationLimits.MAXIMUM_SENTENCES &&
+        units + job.line.length <= PageTranslationLimits.MAXIMUM_TEXT_UTF16
+
+    private suspend fun perform(batch: Batch, token: UUID) {
+        for (job in batch.jobs) batch.cached[job.id]?.let { store(job, it, token) }
+        val asked = batch.asked
+        if (asked.isEmpty()) return
+        val alone = asked.singleOrNull()?.takeIf { !it.pageable }
         try {
-            val translation = sentences.get(job.cacheKey)?.translation ?: translate(job)
+            val translations = if (alone != null) listOf(translate(alone)) else translatePage(asked)
+            for ((job, translation) in asked.zip(translations)) store(job, translation, token)
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: ContextAnalysisException) {
+            if (error.error.outOfRequests) {
+                halt(error.error, asked, token)
+            } else {
+                val tooLong = alone != null && error.error == ContextAnalysisError.INPUT_TOO_LARGE
+                for (job in asked) fail(job, token, error.error.userMessage(sentenceTooLong = tooLong))
+            }
+        }
+    }
+
+    /** Keeps the translation of one sentence; what is wrong with it fails that sentence only. */
+    private suspend fun store(job: PageJob, translation: String, token: UUID) {
+        try {
             // Providers may ignore cancellation; check the generation before touching storage.
             lock.withLock {
                 if (generation != token || !enabled) return
@@ -436,14 +576,22 @@ class BookAutoTranslationCoordinator(
         } catch (error: CancellationException) {
             throw error
         } catch (error: ContextAnalysisException) {
-            fail(
-                job,
-                token,
-                error.error.userMessage(sentenceTooLong = error.error == ContextAnalysisError.INPUT_TOO_LARGE),
-            )
+            fail(job, token, error.error.userMessage)
         } catch (error: ReadingVocabularyException) {
             fail(job, token, error.error.message)
         }
+    }
+
+    /**
+     * The account has no requests left: every further request would be refused the same way, so what waits in the
+     * queue is dropped and nothing is asked until [stopped] is cleared. Pages translated ahead stop silently.
+     */
+    private suspend fun halt(error: ContextAnalysisError, refused: List<PageJob>, token: UUID) = lock.withLock {
+        if (generation != token || !enabled) return
+        stopped = Stop(error, allowanceCheckedAt)
+        if ((refused + queue).any { isVisible(it) }) waiting = true
+        queue.clear()
+        publish()
     }
 
     private fun ContextAnalysisError.userMessage(sentenceTooLong: Boolean): String =
@@ -456,8 +604,15 @@ class BookAutoTranslationCoordinator(
         publish()
     }
 
+    private suspend fun translatePage(jobs: List<PageJob>): List<String> {
+        val request = PageTranslationRequest(jobs.map { it.line }, jobs.first().environment.source.language, TARGET)
+        val translations = gateways.pages.translate(request)
+        if (translations.size != jobs.size) throw ContextAnalysisException(ContextAnalysisError.INVALID_OUTPUT)
+        return translations.map(SwiftText::trimWhitespaceAndNewlines)
+    }
+
     private suspend fun translate(job: PageJob): String {
-        val sentence = BookText.inOneLine(job.text)
+        val sentence = job.line
         val request = ContextAnalysisRequestBuilder.build(
             ContextAnalysisRequestBuilder.Input(
                 subject = ContextAnalysisSubject.Preview(UUID.randomUUID()),
@@ -469,7 +624,7 @@ class BookAutoTranslationCoordinator(
                 translationOnly = true,
             ),
         ).copy(translationOnly = true)
-        return SwiftText.trimWhitespaceAndNewlines(gateway.analyze(request).directTranslation)
+        return SwiftText.trimWhitespaceAndNewlines(gateways.sentences.analyze(request).directTranslation)
     }
 
     /** The translation and its anchor; a sentence on screen also learns its new words, a prefetched one does not. */
@@ -544,8 +699,9 @@ class BookAutoTranslationCoordinator(
         worker?.cancel()
         worker = null
         queue.clear()
-        activeJob = null
+        active = emptyList()
         failures.clear()
+        waiting = false
     }
 
     companion object {

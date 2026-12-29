@@ -24,6 +24,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   decision of 2026-12-21 in `knowledgebase/DECISIONS.md`.
 - [x] **Add Sign in with Apple next to Google in the code.** App Store Review Guideline 4.8 requires an equivalent privacy-focused login
   when a third-party login is offered. Done 2026-12-24 for the iOS app, the CDK stack and Cloud Control. See [accounts](ACCOUNTS.md#sign-in).
+- [ ] **Sign in with Apple on a real Android device against the live pool:** sign in with an Apple Account that already has an account
+  from the iPhone (the same books of the cloud and the same Premium must appear), once with "Hide My Email", sign out, sign in again,
+  use "Switch account", and delete a test account (the notice must say how to stop using Apple with the app). Why: the Android button
+  (2026-12-30) uses the same app client and callback as iOS and is tested with stand-ins only; Apple's page in a Chrome Custom Tab and
+  the return through `fll://operator/callback` were not tried.
 - [x] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
   portal, put the key in Secrets Manager, set the four `appleSignIn…` settings and deploy `OperatorStack`:
   [the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Then sign in on a device with a real Apple Account, once with
@@ -238,6 +243,10 @@ See [purchases](PURCHASES.md).
   [the table](PURCHASES.md#limits); a page of parallel text of 4..6 sentences takes 2 from `model_requests`; `GET /v1/book-alignments/usage`
   answers; a book deleted from the cloud is gone from `GET /v1/book-alignments` and from the bucket (`books/user-…/{id}/` has no versions
   left). Why: these rules are tested with DynamoDB Local and stand-ins only.
+- [ ] **Add the links to the Terms of Use and the Privacy Policy to the Premium page of the Android app** once the pages have addresses
+  (see "Publish the privacy policy, terms and support pages" above). Why: the page shows the terms of the plan before the purchase
+  buttons but no links, because the code base had no addresses on 2026-12-30; Google Play asks for the terms next to a subscription offer
+  ([purchases](PURCHASES.md#when-premium-ends)).
 - [ ] **Subscribe to the alarms `TrialUnitsAlarm` and `PremiumUnitsAlarm`** (the SNS topic of the operator stack, like the other alarms)
   and, when one fires, raise `trialDailyLimit` or `premiumDailyLimit` in Cloud Control. Why: at 100% every user of that plan gets
   `429 ADMISSION_UNAVAILABLE` until the next UTC day; 25,000 a day is sized for 150 subscribers.

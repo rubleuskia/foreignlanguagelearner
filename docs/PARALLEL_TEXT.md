@@ -60,6 +60,11 @@ a single sentence outside the automatic translation still uses `POST /v1/context
 - The line is `reader.translation-limit`; its "Get Premium" (`reader.translation-limit.premium`) opens the Premium page only on a tap,
   never by itself, because the learner did not ask for this translation.
 
+On Android (`BookAutoTranslationCoordinator`) the line has no "Retry", and the queue starts again when a newer stored answer of
+`GET /v1/me` shows requests left; the app asks when it comes to the foreground, at most once in 10 minutes, and after a purchase. A page
+request that is refused is not sent again sentence by sentence. A sentence longer than 1400 UTF‑16 units cannot go into a page request
+and is not translated automatically ("This sentence is too long for automatic translation."), as before.
+
 Learning semantics are unchanged: a sentence translated while it is visible marks its new words
 learnt (`ReadingVocabularyStore.learnTranslated`). Sentences without new words (option off) change no
 vocabulary.

@@ -74,7 +74,7 @@ class CloudAlignmentFilesSectionTest {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     FilesSection(state, SourceLanguage.supportedCodes, {}, {}, {}, {})
                     Spacer(Modifier.height(600.dp))
-                    AlignmentError(state, onRefresh = {})
+                    AlignmentError(state, onRefresh = {}, onManageStorage = {})
                 }
             }
         }

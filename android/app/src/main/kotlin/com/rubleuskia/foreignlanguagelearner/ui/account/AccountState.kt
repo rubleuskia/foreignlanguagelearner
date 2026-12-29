@@ -43,9 +43,12 @@ sealed interface AccountStatus {
     data class Error(val message: LocalizableMessage, val profile: AccountProfile) : AccountStatus
 }
 
-/** The name shown for an account: the Google name, else the e-mail, else the provider. */
+/**
+ * The name shown for an account: the name the provider gave, else the e-mail, else the provider. Apple gives a name
+ * only at the first sign-in and may give a relay address.
+ */
 val AccountProfile.displayName: String
-    get() = name?.takeIf { it.isNotBlank() } ?: email?.takeIf { it.isNotBlank() } ?: "Google"
+    get() = name?.takeIf { it.isNotBlank() } ?: email?.takeIf { it.isNotBlank() } ?: signInProvider?.title.orEmpty()
 
 /** Up to two initials for the avatar: the first letters of the first two words of the name, else of the e-mail. */
 val AccountProfile.initials: String
