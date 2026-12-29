@@ -22,13 +22,16 @@ struct CatalogBook: Codable, Identifiable, Sendable, Hashable {
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id && lhs.sourceVersion == rhs.sourceVersion }
     func hash(into hasher: inout Hasher) { hasher.combine(id); hasher.combine(sourceVersion) }
+    /// Covers are loaded from the provider's site only.
+    var trustedCoverURL: URL? { coverURL.flatMap { CatalogCoverLoader.isCover($0) ? $0 : nil } }
     var libraryIdentity: LibraryBook {
         prepared ?? LibraryBook(id: id, title: title, language: language, bytes: 0, sha256: "", author: author)
     }
-    /// A free book. `twin` is the same book in the open catalog, which knows its cover, length and genres.
+    /// A free book. `twin` is the same book in the open catalog, which knows its cover, length and genres; without it the cover
+    /// is the one the library names for the book.
     static func ready(_ book: LibraryBook, twin: CatalogBook? = nil) -> Self {
         .init(id: book.id, title: book.title, language: book.language, author: book.metadata.author ?? "",
-              genres: twin?.genres ?? [], shelves: ["ready"] + (twin?.shelves ?? []), coverURL: twin?.coverURL,
+              genres: twin?.genres ?? [], shelves: ["ready"] + (twin?.shelves ?? []), coverURL: twin?.coverURL ?? book.metadata.coverURL,
               duration: twin?.duration ?? "", chapterCount: book.metadata.chapterCount ?? 0,
               parentID: nil, parentTitle: nil, sourceURL: book.metadata.credits?.url ?? URL(string: "https://wolnelektury.pl/")!,
               sourceVersion: book.sha256, prepared: book)
@@ -323,7 +326,7 @@ enum CatalogImporter {
         do {
             // The free packages carry no cover of their own.
             var cover: Data?
-            if preview.coverFilename == nil, let url = book.coverURL {
+            if preview.coverFilename == nil, let url = book.trustedCoverURL {
                 cover = await CatalogCoverLoader.shared.data(url).flatMap { try? BookCoverService.jpeg($0) }
             }
             let prepared = try await importer.prepare(preview, title: book.title, sourceLanguage: book.language,

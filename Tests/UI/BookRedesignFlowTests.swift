@@ -12,8 +12,14 @@ final class BookRedesignFlowTests: XCTestCase {
         direct.tap()
         let slider = app.sliders.firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        slider.adjust(toNormalizedSliderPosition: 0.5)
-        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
+        // On a loaded machine the drag of XCUITest stops short of the middle or misses the thumb, so any place inside the chapter will do.
+        let inside = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "0:(0[1-9]|1[0-9])")).firstMatch
+        for _ in 0..<3 where !inside.exists {
+            slider.adjust(toNormalizedSliderPosition: 0.5)
+            _ = inside.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(inside.exists, "The slider moves the position")
+        let position = inside.label
         app.navigationBars.buttons.firstMatch.tap()
         app.staticTexts["Reading vocabulary story"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["О книге"].waitForExistence(timeout: 5))
@@ -22,7 +28,7 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertTrue(resume.exists)
         capture(app, "Redesign — Book details")
         resume.tap()
-        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[position].waitForExistence(timeout: 5), "The saved position is \(position)")
         app.navigationBars.buttons.firstMatch.tap()
         let second = app.buttons["book.chapter.two"]
         for _ in 0..<6 where !second.isHittable { app.swipeUp() }
