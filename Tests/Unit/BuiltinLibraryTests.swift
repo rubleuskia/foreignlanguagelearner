@@ -131,6 +131,28 @@ final class BuiltinLibraryTests: XCTestCase {
         }
         let book = CatalogBook.ready(LibraryBook(id: "lalka", title: "Lalka", language: "pl", bytes: 1, sha256: "a"))
         XCTAssertEqual(book.sourceURL.absoluteString, "https://wolnelektury.pl/katalog/lektura/lalka/")
+        XCTAssertNil(book.trustedCoverURL, "without an address the bundled cover is shown")
         XCTAssertNotEqual(CloudAlignmentService.message(for: "INPUT_TOO_LARGE"), CloudAlignmentService.message(for: "INPUT_TOO_LARGE", catalog: true))
+    }
+
+    func testFreeBooksShowTheCoverOfTheProviderAndNoOtherHost() throws {
+        for id in ["katarynka", "robinson-crusoe"] {
+            let book = CatalogBook.ready(LibraryBook(id: id, title: id, language: "pl", bytes: 1, sha256: "a"))
+            XCTAssertEqual(book.trustedCoverURL?.absoluteString, "https://wolnelektury.pl/media/book/cover/\(id).jpg")
+        }
+        let listed = try JSONDecoder().decode(LibraryBook.self, from: Data(#"{"id":"katarynka","title":"K","language":"pl","bytes":1,"sha256":"a","coverURL":"https://example.com/a.jpg"}"#.utf8))
+        XCTAssertEqual(listed.metadata.coverURL?.host, "example.com", "the listing overrides the bundled value")
+        XCTAssertNil(CatalogBook.ready(listed).trustedCoverURL)
+    }
+
+    @MainActor func testACoverThatFailedToLoadIsAskedForAgain() async throws {
+        let url = try XCTUnwrap(URL(string: "https://wolnelektury.pl/media/book/cover/\(UUID()).jpg"))
+        let picture = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }
+        var requests = 0
+        let load: (URL) async -> Data? = { _ in requests += 1; return requests < 3 ? nil : picture }
+        let loaded = await CatalogCoverLoader.image(url, pauses: [.zero, .zero, .zero], load: load)
+        XCTAssertNotNil(loaded); XCTAssertEqual(requests, 3)
+        _ = await CatalogCoverLoader.image(url, pauses: [], load: load)
+        XCTAssertEqual(requests, 3, "the second card takes it from memory")
     }
 }

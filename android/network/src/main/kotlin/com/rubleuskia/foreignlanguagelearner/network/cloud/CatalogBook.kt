@@ -40,7 +40,7 @@ data class CatalogBook(
             author = book.metadata.author ?: "",
             genres = emptyList(),
             shelves = listOf(READY_SHELF),
-            coverURL = null,
+            coverURL = book.metadata.coverURL,
             duration = "",
             chapterCount = book.metadata.chapterCount ?: 0,
             parentID = null,

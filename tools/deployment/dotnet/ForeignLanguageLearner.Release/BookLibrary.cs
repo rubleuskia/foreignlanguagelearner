@@ -54,7 +54,7 @@ internal static partial class BookLibrary
             {
                 Id = id, Title = Field(manifest.Title, "title"), Language = Field(manifest.SourceLanguage, "sourceLanguage"),
                 Bytes = raw.Length, Sha256 = digest, Key = key, ChapterCount = manifest.Tracks.Count, ContentFingerprint = fingerprint,
-                Author = known?.Author, AuthorInfo = known?.AuthorInfo, AuthorUrl = known?.AuthorUrl, CoverName = known?.CoverName,
+                Author = known?.Author, AuthorInfo = known?.AuthorInfo, AuthorUrl = known?.AuthorUrl, CoverName = known?.CoverName, CoverUrl = known?.CoverUrl,
             });
             uploads.Add(new CatalogUpload(Path.GetFullPath(file), key));
             total += raw.Length;
@@ -98,6 +98,7 @@ internal sealed record BookMetadata
     [JsonPropertyName("authorInfo")] public IReadOnlyDictionary<string, string>? AuthorInfo { get; init; }
     [JsonPropertyName("authorURL")] public string? AuthorUrl { get; init; }
     [JsonPropertyName("coverName")] public string? CoverName { get; init; }
+    [JsonPropertyName("coverURL")] public string? CoverUrl { get; init; }
 }
 
 /// <summary><c>catalog.json</c> uploaded with the book library. Property order is the file format.</summary>
@@ -119,6 +120,7 @@ internal sealed record CatalogBook
     [JsonPropertyName("authorInfo"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public IReadOnlyDictionary<string, string>? AuthorInfo { get; init; }
     [JsonPropertyName("authorURL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? AuthorUrl { get; init; }
     [JsonPropertyName("coverName"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CoverName { get; init; }
+    [JsonPropertyName("coverURL"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CoverUrl { get; init; }
 }
 
 /// <summary>An entry of <c>uploads.json</c>: a validated archive and the S3 key it is uploaded to.</summary>

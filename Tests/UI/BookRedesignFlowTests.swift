@@ -161,11 +161,12 @@ final class BookRedesignFlowTests: XCTestCase {
         capture(app, "Limits — Own books used up")
         app.buttons["premium.done"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForNonExistence(timeout: 5))
-        // With the page closed the wizard still does not let files be chosen for a book that has no place.
-        let text = app.buttons["import.source.text"]
-        XCTAssertTrue(text.waitForExistence(timeout: 5)); text.tap()
-        let choose = app.buttons["Choose TXT"]
-        XCTAssertTrue(choose.waitForExistence(timeout: 5)); choose.tap()
+        // The page opened instead of the import screen, so the library is under it.
+        XCTAssertFalse(app.buttons["import.source.text"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.buttons["library.upload"].isHittable)
+        app.buttons["library.add-menu"].tap()
+        let add = app.buttons["Add book"]
+        XCTAssertTrue(add.waitForExistence(timeout: 5)); add.tap()
         XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 5))
     }
 
@@ -187,7 +188,7 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["premium.limit"].firstMatch.exists)
         capture(app, "Premium — Active")
         app.buttons["premium.done"].tap()
-        app.buttons["library.upload"].tap()
+        // What the learner came for goes on by itself.
         XCTAssertTrue(app.buttons["import.source.aligned"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.navigationBars["Premium"].exists)
     }

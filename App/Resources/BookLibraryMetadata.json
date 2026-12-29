@@ -157,6 +157,7 @@
     },
     "authorURL": "https://culture.pl/en/artist/boleslaw-prus-aleksander-glowacki",
     "coverName": "cover-white",
+    "coverURL": "https://wolnelektury.pl/media/book/cover/katarynka.jpg",
     "chapterCount": 1,
     "contentFingerprint": "8e072e12ece058419004f34f03916cf26076399d917e9e0b7d9d1d1e7b7cc6a8",
     "credits": {
@@ -203,6 +204,7 @@
     },
     "authorURL": "https://www.penguin.co.uk/authors/7030/daniel-defoe",
     "coverName": "cover-white",
+    "coverURL": "https://wolnelektury.pl/media/book/cover/robinson-crusoe.jpg",
     "chapterCount": 14,
     "contentFingerprint": "e010615444a3523bb41e2520be73729f626e4b70d4ae45ab3afa445fafd87213",
     "credits": {

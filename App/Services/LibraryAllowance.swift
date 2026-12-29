@@ -115,6 +115,15 @@ struct PersonalBookGate: Sendable {
         return .personalBooks
     }
 
+    /// The same for a button that waits for the answer: a slow backend counts as one that cannot be reached, and the import
+    /// screen asks again by itself.
+    @MainActor func obstacle(within time: Duration) async -> LibraryLimit? {
+        let answer = Task { await obstacle() }
+        let timeout = Task { try await Task.sleep(for: time); answer.cancel() }
+        defer { timeout.cancel() }
+        return await answer.value
+    }
+
     /// The reason to stop before the learner picks files to synchronize, which only Premium gives. An own-book place is not
     /// needed for it. `nil` for operators, and when the backend cannot be reached, because it decides anyway.
     @MainActor func alignmentObstacle() async -> LibraryLimit? {
