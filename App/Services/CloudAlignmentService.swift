@@ -12,6 +12,8 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     /// Own files that failed with `CATALOG_BOOK`: the prepared catalog book they are.
     var catalog_book_id: String? = nil
     var created_at: Int? = nil
+    /// Own files only: the bytes the book holds of the person's cloud storage, its upload and its result together.
+    var stored_bytes: Int64? = nil
     /// Waiting jobs: the place among the jobs waiting for an alignment server, 1 being the next to start.
     var queue_position: Int? = nil
     /// Waiting jobs: every alignment server is processing another book.
@@ -70,6 +72,46 @@ struct CloudAlignmentJob: Codable, Identifiable, Sendable {
     }
 }
 
+/// `GET /v1/book-alignments/usage`: what the person has used of the limits on synchronizing own files. Without Premium the
+/// limits are those Premium gives, and the storage is what the cloud still holds.
+struct AlignmentUsage: Decodable, Sendable, Equatable {
+    /// `used` may pass `limit`: the result of the last book is stored on top.
+    struct Used: Decodable, Sendable, Equatable { let limit: Int64; let used: Int64 }
+    /// Audio seconds synchronized this UTC month.
+    let audioSeconds: Used
+    /// Books sent this UTC day.
+    let jobsToday: Used
+    /// Bytes of uploads and results in the cloud.
+    let storageBytes: Used
+    /// Unix seconds of the start of the next UTC month, when the hours start again.
+    let hoursResetAt: Int
+    enum CodingKeys: String, CodingKey {
+        case audioSeconds = "audio_seconds", jobsToday = "jobs_today", storageBytes = "storage_bytes", hoursResetAt = "hours_reset_at"
+    }
+
+    /// "3.5": the hours used, to one decimal place, in the interface language.
+    var hoursUsedText: String {
+        (Double(audioSeconds.used) / 3600).formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: AppLanguage.current)))
+    }
+    var hoursLimit: Int { Int(audioSeconds.limit / 3600) }
+    /// A size as the backend counts it, in units of 1000, in the interface language.
+    static func size(_ bytes: Int64) -> String {
+        bytes.formatted(.byteCount(style: .decimal).locale(Locale(identifier: AppLanguage.current)))
+    }
+}
+
+/// What the backend says about the person's storage in the cloud; the screens answer it with the list of the books kept there.
+enum CloudStorageProblem: Error, LocalizedError, Equatable {
+    /// `403 STORAGE_LIMIT_REACHED`: a new upload does not fit.
+    case full
+    /// `409 ALIGNMENT_IN_PROGRESS` to a deletion: the book waits for a worker or is being synchronized.
+    case inProgress
+    var errorDescription: String? {
+        AppLanguage.text(self == .full ? "Your cloud storage is full. Delete a book from the cloud to upload a new one."
+                         : "A book that is being synchronized cannot be deleted yet.")
+    }
+}
+
 actor CloudAlignmentService {
     private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
@@ -99,8 +141,11 @@ actor CloudAlignmentService {
     struct Jobs: Decodable { let jobs: [CloudAlignmentJob]; let cursor: String? }
     private struct Failure: Decodable { struct Detail: Decodable { let code: String }; let error: Detail }
     private struct Upload: Decodable { let url: URL; let headers: [String: String] }
+    private struct Deleted: Decodable { let deleted: Bool }
+    /// `refusal` gives a code of the backend a meaning of its own for this request.
     func request<T: Decodable>(_ path: String, method: String = "GET", body: Data? = nil,
-                                        key: String? = nil, cursor: String? = nil) async throws -> T {
+                               key: String? = nil, cursor: String? = nil,
+                               refusal: (@Sendable (String) -> (any Error)?)? = nil) async throws -> T {
         var lease = try await authentication.lease()
         func send(_ token: String) async throws -> (Data, HTTPURLResponse) {
             var components = URLComponents(url: baseURL.appending(path: path), resolvingAgainstBaseURL: false)!
@@ -122,8 +167,10 @@ actor CloudAlignmentService {
         if response.statusCode == 401 { throw AccountSessionError.signInRequired }
         guard response.statusCode == 200 else {
             let code = (try? JSONDecoder().decode(Failure.self, from: data))?.error.code ?? "HTTP_\(response.statusCode)"
+            if let error = refusal?(code) { throw error }
             if let limit = LibraryLimit(code: code) { throw limit }
             if let problem = PurchaseProblem(code: code) { throw problem }
+            if code == "STORAGE_LIMIT_REACHED" { throw CloudStorageProblem.full }
             if response.statusCode == 403 { throw AccountSessionError.denied }
             throw CloudAlignmentFiles.invalid(Self.message(for: code, unknown: Self.unavailable(path)))
         }
@@ -152,6 +199,15 @@ actor CloudAlignmentService {
             jobs += page.jobs; cursor = page.cursor
         } while cursor != nil
         return jobs.sorted { ($0.created_at ?? 0, $0.id) > ($1.created_at ?? 0, $1.id) }
+    }
+    /// What the person has used of the hours, the books of the day and the storage.
+    func usage() async throws -> AlignmentUsage { try await request("v1/book-alignments/usage") }
+    /// Removes the book and every version of its files from the cloud and frees its storage. The book on the device is not
+    /// touched. Repeating it after a failure is harmless.
+    func delete(_ id: String) async throws {
+        let _: Deleted = try await request("v1/book-alignments/\(id)", method: "DELETE") { code in
+            code == "ALIGNMENT_IN_PROGRESS" ? CloudStorageProblem.inProgress : nil
+        }
     }
     /// Shown before own files leave the device. The artifacts bucket (`BookStorage`) has no expiry: the files stay until the
     /// account is deleted, which erases every version of them.

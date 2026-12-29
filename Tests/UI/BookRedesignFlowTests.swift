@@ -178,14 +178,13 @@ final class BookRedesignFlowTests: XCTestCase {
         app.launch()
         app.buttons["library.upload"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 10))
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["premium.buy.monthly"].exists)
+        XCTAssertTrue(app.premiumPlan("premium.buy.monthly").exists)
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         XCTAssertTrue(yearly.label.contains("39.99") && yearly.label.contains("3.33"), yearly.label)
         capture(app, "Premium — Plans")
-        if !yearly.isHittable { app.swipeUp() }
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         XCTAssertFalse(app.descendants(matching: .any)["premium.limit"].firstMatch.exists)
         capture(app, "Premium — Active")
         app.buttons["premium.done"].tap()
@@ -238,11 +237,10 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Next page"].exists)
 
         open.tap()
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 10))
-        if !yearly.isHittable { app.swipeUp() }
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         app.buttons["premium.done"].tap()
         XCTAssertTrue(app.buttons["Next page"].waitForExistence(timeout: 10), "The book opens after the purchase")
         XCTAssertTrue(app.navigationBars["Text example"].exists)
@@ -293,7 +291,9 @@ final class BookRedesignFlowTests: XCTestCase {
         let loading = app.descendants(matching: .any)["premium.loading"].firstMatch
         XCTAssertTrue(loading.waitForExistence(timeout: 3))
         capture(app, "Premium — Loading")
-        XCTAssertTrue(app.staticTexts["Contextual translations"].waitForExistence(timeout: 10))
+        let requests = app.staticTexts["premium.requests"]
+        XCTAssertTrue(requests.waitForExistence(timeout: 10))
+        XCTAssertEqual(requests.label, "Free requests: 40 of 100")
         XCTAssertFalse(loading.exists)
     }
 

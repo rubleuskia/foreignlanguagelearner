@@ -26,13 +26,100 @@ final class LibraryAllowanceTests: XCTestCase {
     }
     private func allowance(premium: Bool) -> LibraryAllowance { .init(premium: premium, premiumExpiresAt: nil) }
 
+    private static let limitsJSON = #"{"trial_requests":100,"premium_requests":5000,"questions_per_day":30,"page_sentences_per_request":3,"alignment_hours":20,"alignments_per_day":10,"storage_gigabytes":10,"download_gigabytes_per_day":5}"#
+    private static let limits = PlanLimits(trialRequests: 100, premiumRequests: 5000, questionsPerDay: 30, pageSentencesPerRequest: 3,
+                                           alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5)
+
     func testProfileReportsTheFreeBooksAndOperatorsHaveNoLimits() async throws {
-        let user = Client(200, #"{"role":"user","library":{"premium":false,"free_catalog_books":["antek","lalka"],"model_requests":{"limit":1000,"used":1,"remaining":999,"resets_at":2000000000}}}"#)
+        let user = Client(200, #"{"role":"user","library":{"premium":false,"premium_expires_at":null,"free_catalog_books":["antek","lalka"],"model_requests":{"limit":100,"used":1,"remaining":99,"resets_at":null},"limits":\#(Self.limitsJSON)}}"#)
         let value = try await service(user).libraryAllowance()
         XCTAssertEqual(value?.freeCatalogBooks, ["antek", "lalka"], "The catalog books that stay without Premium")
-        XCTAssertEqual(value?.modelRequests, .init(limit: 1000, used: 1, remaining: 999))
+        XCTAssertEqual(value?.modelRequests, .init(limit: 100, used: 1, remaining: 99))
+        XCTAssertEqual(value?.limits, Self.limits, "The numbers of the plans come from the backend")
+        XCTAssertNil(value?.purchases, "Premium is not on sale")
         let unlimited = try await service(Client(200, #"{"role":"operator"}"#)).libraryAllowance()
         XCTAssertNil(unlimited)
+    }
+
+    /// The numbers of the plans stay with the last answer, so the texts about limits have them without a connection.
+    func testTheStoredAnswerKeepsTheNumbersOfThePlans() throws {
+        let answer = LibraryAllowance(premium: true, premiumExpiresAt: 2_000_000_000, freeCatalogBooks: ["antek"], limits: Self.limits)
+        let snapshot = PremiumSnapshot(answer, at: 1_999_000_000)
+        XCTAssertEqual(snapshot.limits, Self.limits)
+        let store = PremiumSnapshotStore.memory()
+        store.save(snapshot, "profile")
+        XCTAssertEqual(store.load("profile")?.limits, Self.limits)
+        let read = try JSONDecoder().decode(PremiumSnapshot.self, from: JSONEncoder().encode(snapshot))
+        XCTAssertEqual(read, snapshot)
+        XCTAssertNil(PremiumSnapshot(LibraryAllowance(premium: false, premiumExpiresAt: nil), at: 0).limits)
+    }
+
+    func testWhatIsUsedOfTheHoursAndTheStorageIsRead() async throws {
+        useInterfaceLanguage("en")
+        let client = Client(200, #"{"audio_seconds":{"limit":72000,"used":12600},"jobs_today":{"limit":10,"used":2},"storage_bytes":{"limit":10000000000,"used":1750000000},"hours_reset_at":2000000000}"#)
+        let usage = try await service(client).usage()
+        XCTAssertEqual(usage, AlignmentUsage(audioSeconds: .init(limit: 72_000, used: 12_600), jobsToday: .init(limit: 10, used: 2),
+                                             storageBytes: .init(limit: 10_000_000_000, used: 1_750_000_000), hoursResetAt: 2_000_000_000))
+        let request = await client.requests[0]
+        XCTAssertEqual(request.httpMethod, "GET")
+        XCTAssertEqual(request.url?.path, "/v1/book-alignments/usage")
+        XCTAssertEqual(usage.hoursUsedText, "3.5")
+        XCTAssertEqual(usage.hoursLimit, 20)
+        XCTAssertEqual(AlignmentUsage.size(usage.storageBytes.used), "1.75 GB", "Gigabytes of 1000, as the backend counts them")
+        XCTAssertEqual(AlignmentUsage.size(usage.storageBytes.limit), "10 GB")
+    }
+
+    func testABookIsDeletedFromTheCloudAndOneBeingSynchronizedIsNot() async throws {
+        useInterfaceLanguage("en")
+        let client = Client(200, #"{"deleted":true}"#)
+        try await service(client).delete("job-1")
+        let request = await client.requests[0]
+        XCTAssertEqual(request.httpMethod, "DELETE")
+        XCTAssertEqual(request.url?.path, "/v1/book-alignments/job-1")
+        do {
+            try await service(Client(409, #"{"error":{"code":"ALIGNMENT_IN_PROGRESS"}}"#)).delete("job-1")
+            XCTFail("expected a refusal")
+        } catch {
+            XCTAssertEqual(error as? CloudStorageProblem, .inProgress)
+            XCTAssertEqual(error.interfaceText, "A book that is being synchronized cannot be deleted yet.")
+        }
+        // The same code at the start of a book keeps its own meaning.
+        do { _ = try await service(Client(409, #"{"error":{"code":"ALIGNMENT_IN_PROGRESS"}}"#)).start("job-2"); XCTFail("expected a refusal") }
+        catch { XCTAssertEqual(error.interfaceText, "Another book is being synchronized. Start this one when it is finished.") }
+    }
+
+    func testTheListOfOwnBooksCarriesWhatEachHoldsInTheCloud() async throws {
+        let client = Client(200, #"{"jobs":[{"job_id":"a","title":"A","language":"pl","status":"succeeded","progress":100,"error_code":null,"stored_bytes":1500000000},{"job_id":"b","title":"B","language":"pl","status":"failed","progress":0,"error_code":"X"}]}"#)
+        let jobs = try await service(client).jobs()
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: jobs.map { ($0.id, $0.stored_bytes) }), ["a": 1_500_000_000, "b": nil])
+    }
+
+    /// A full storage is not an error of the form: the screen offers the list of the books in the cloud, and the same files are
+    /// sent once a book has been deleted there.
+    @MainActor func testAFullStorageOffersTheBooksInTheCloudAndTheUploadCanBeRepeated() async throws {
+        useInterfaceLanguage("en")
+        let root = FileManager.default.temporaryDirectory.appending(path: "LibraryAllowanceTests-\(UUID().uuidString)")
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let audio = root.appending(path: "1.mp3"), text = root.appending(path: "Book.txt")
+        try Data("audio".utf8).write(to: audio); try Data("A long book".utf8).write(to: text)
+        let client = Client(403, #"{"error":{"code":"STORAGE_LIMIT_REACHED"}}"#)
+        let model = CloudAlignmentModel(service: service(client), directory: root.appending(path: "draft"))
+        await model.selectAudio([audio]); await model.selectText(text)
+        await model.submit()
+        XCTAssertTrue(model.storageFull)
+        XCTAssertNil(model.error); XCTAssertNil(model.limit); XCTAssertNil(model.draft.job)
+        XCTAssertEqual(CloudStorageProblem.full.interfaceText, "Your cloud storage is full. Delete a book from the cloud to upload a new one.")
+        let key = model.draft.key
+
+        model.leftCloud("another-book")
+        XCTAssertFalse(model.storageFull, "There is room again")
+        XCTAssertTrue(model.canSubmit, "The chosen files are still there")
+        XCTAssertEqual(model.draft.key, key, "The same request is sent again")
+        let sent = await client.requests.filter { $0.url?.path == "/v1/book-alignments" }.count
+        await model.submit()
+        let again = await client.requests.filter { $0.url?.path == "/v1/book-alignments" }.count
+        XCTAssertEqual(again, sent + 1)
     }
 
     func testServerRefusalsBecomeLimitsAndOtherDenialsStayDenied() async throws {

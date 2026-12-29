@@ -122,7 +122,7 @@ struct DictionaryEntryPage: View {
         )) {
             if contextual.needsSetup {
                 Button("How to get translations") { contextual.clearError(); showingTranslationHelp = true }
-            } else if contextual.needsPremium {
+            } else if contextual.needsPremium, PremiumModel.shared.onSale {
                 Button("Get Premium") { contextual.clearError(); premiumLimit = .modelRequests }
             }
             Button("OK", role: .cancel) { contextual.clearError() }

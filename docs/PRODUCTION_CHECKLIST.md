@@ -266,7 +266,9 @@ See [purchases](PURCHASES.md).
 - [ ] **Buy, renew, cancel, refund, restore and use Ask to Buy with a Sandbox account on a real device.** Why: all tests so far replace Apple.
   Check also buying from a second Google account with the same Apple Account.
 - [ ] **Link the privacy policy and terms of use on the Premium screen** and in the App Store description. Why: App Review requires both next
-  to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet.
+  to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet. The iOS page (2026-12-29) has the other disclosures
+  before the plans (what closes when Premium ends, the daily limits, the cost of a page of parallel text) and no links: the app holds no
+  address of either page, so the two links are added to `PremiumView` together with the addresses ([purchases](PURCHASES.md)).
 - [ ] **Keep notifications apart from the API limits.** The public notification routes of both stores share 2 requests per second and 2 Lambda executions with
   the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
 - [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying, since 2026-12-25

@@ -120,7 +120,7 @@ private struct ReaderSelectionDockModifier: ViewModifier {
             .sheet(item: $model.question) { SentenceQuestionView(request: $0, model: model) }
             .sheet(isPresented: $model.offersSignIn) {
                 SignInSheet(title: "Sign in to ask about sentences",
-                            message: "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.")
+                            message: "Questions about grammar, words and meaning are answered for signed-in learners.", namesFreeRequests: true)
             }
             .sheet(isPresented: $model.showsTranslationSettings) {
                 NavigationStack {

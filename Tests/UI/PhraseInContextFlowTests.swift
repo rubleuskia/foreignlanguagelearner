@@ -249,6 +249,18 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 5))
     }
 
+    /// Premium is offered only while the backend sells it: otherwise the message stands alone, without a page or a button
+    /// that would lead to nothing to buy.
+    @MainActor func testAUsedUpTrialOffersNothingWhilePremiumIsNotOnSale() {
+        let app = selectAWord("--trial-exhausted-fixture", "--book-limit-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        XCTAssertTrue(app.staticTexts["You have used all free contextual translation requests."].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["premium.limit"].waitForExistence(timeout: 3), "The Premium page does not open by itself")
+        XCTAssertFalse(app.buttons["preview.premium"].exists)
+        XCTAssertFalse(app.buttons["Retry"].exists, "another attempt cannot help")
+        attach(app, "A used-up trial while Premium is not on sale")
+    }
+
     @MainActor func testAUsedUpTrialOffersPremiumForAQuestion() {
         let app = selectAWord("--trial-exhausted-fixture", "--premium-fixture")
         app.buttons["reader.selection.ask"].tap()
@@ -285,11 +297,10 @@ final class PhraseInContextFlowTests: XCTestCase {
         let alert = app.alerts["Context translation failed"]
         XCTAssertTrue(alert.waitForExistence(timeout: 10))
         alert.buttons["Get Premium"].tap()
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 10))
-        if !yearly.isHittable { app.swipeUp() }
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         app.buttons["premium.done"].tap()
         XCTAssertTrue(alert.waitForExistence(timeout: 10), "The request is sent again")
     }

@@ -37,12 +37,19 @@ struct TranslationHelpView: View {
         .guestTransferQuestion()
     }
 
+    /// The number of free requests is named when the backend has given it to this device.
+    private var signInNote: String {
+        let note = AppLanguage.text("Contextual translation with notes on grammar and word use.")
+        guard let free = PremiumModel.shared.limits?.trialRequests else { return note }
+        return note + " " + AppLanguage.format("The first %d requests are free.", free)
+    }
+
     private var mainStep: some View {
         VStack(alignment: .leading, spacing: 14) {
             switch step {
             case .signIn:
                 heading("Sign in to get translations with context", systemImage: "person.crop.circle")
-                Text(AppLanguage.text("Contextual translation with notes on grammar and word use. The first 100 requests are free."))
+                Text(signInNote)
                 SignInButtons { provider in
                     Task { await account.signIn(with: provider); cloudSession = await account.hasCloudSession() }
                 }

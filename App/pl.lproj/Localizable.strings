@@ -1057,7 +1057,6 @@
 "How to get translations" = "Jak uzyskać tłumaczenia";
 "Learn how" = "Jak uzyskać";
 "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Do ćwiczeń fraza potrzebuje tłumaczenia na rosyjski. Można je uzyskać na trzy sposoby, wystarczy dowolny.";
-"Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach. Pierwsze 100 zapytań jest darmowych.";
 "1. Your account" = "1. Twoje konto";
 "Selected text and bounded context are sent through our backend to OpenAI." = "Zaznaczony tekst i ograniczony kontekst są przesyłane przez nasz serwer do OpenAI.";
 "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Zwykłe tłumaczenie słów na rosyjski wykonuje Apple Translate bez internetu. Przy pierwszej potrzebie iOS zaproponuje pobranie języka; można go też dodać ręcznie: Ustawienia iOS → Aplikacje → Tłumacz → Pobrane języki.";
@@ -1130,15 +1129,11 @@
 "Your reading progress and words are kept." = "Postęp czytania i słowa zostają zachowane.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "Ta książka jest dłuższa niż godziny synchronizacji, które zostały w tym miesiącu. Nowe będą dostępne 1. dnia miesiąca.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "Wykorzystano tłumaczenia kontekstowe na ten miesiąc. Nowe pojawią się 1. dnia miesiąca.";
-"5000 contextual translations, explanations and questions a month." = "5000 tłumaczeń kontekstowych, wyjaśnień i pytań miesięcznie.";
-"100 contextual translations, explanations and questions, for all time." = "Łącznie 100 tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.";
-"Of these, up to 30 questions about sentences a day." = "W tym do 30 pytań o zdania dziennie.";
 "Get Premium" = "Włącz Premium";
 "Contextual translations" = "Tłumaczenia kontekstowe";
 "Contextual translations this month" = "Tłumaczenia kontekstowe w tym miesiącu";
 "Loading…" = "Wczytywanie…";
 "Free limits used" = "Wykorzystane za darmo";
-"The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "Cały katalog, dowolna liczba własnych książek i 20 godzin synchronizacji nagrań miesięcznie.";
 "Another book is being synchronized. Start this one when it is finished." = "Trwa synchronizacja innej książki. Uruchom tę, gdy tamta będzie gotowa.";
 "Too many synchronization requests today. Try again tomorrow." = "Zbyt wiele próśb o synchronizację dzisiaj. Spróbuj jutro.";
 "You have reached today's download limit. Try again tomorrow." = "Osiągnięto dzisiejszy limit pobierania. Spróbuj jutro.";
@@ -1153,7 +1148,6 @@
 "Uploading files…" = "Przesyłanie plików…";
 "%d audio files" = "Pliki audio: %d";
 "Choose text" = "Wybierz tekst";
-"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month." = "Nagranie: MP3, M4A lub WAV, jeden lub kilka plików w kolejności nazw. Tekst: TXT lub EPUB. Nagranie musi odpowiadać tekstowi. Premium synchronizuje do 20 godzin nagrań miesięcznie.";
 "Create synchronized book" = "Utwórz zsynchronizowaną książkę";
 "Try again" = "Spróbuj ponownie";
 "Your synchronized books" = "Twoje zsynchronizowane książki";
@@ -1171,7 +1165,6 @@
 "Audio and text, with synchronization when the package includes it." = "Audio i tekst z synchronizacją, jeśli pakiet ją zawiera.";
 "Cloud alignment" = "Synchronizacja w chmurze";
 "Upload matching book audio and text to create synchronized subtitles and word timings." = "Prześlij audiobook i odpowiadający mu tekst, aby uzyskać zsynchronizowane napisy i czasy słów.";
-"TXT or EPUB · MP3, M4A, WAV or audio ZIP · Premium synchronizes up to 20 hours of audio a month" = "TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio · Premium synchronizuje do 20 godzin nagrań miesięcznie";
 "1. Choose files" = "1. Wybór plików";
 "2. Upload artifacts" = "2. Przesyłanie plików";
 "3. Generate alignment" = "3. Synchronizacja";
@@ -1316,7 +1309,6 @@
 "Everything is ready" = "Wszystko gotowe";
 "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Tłumaczenie z kontekstem jest włączone. Podczas czytania zaznacz słowo lub zwrot i dotknij „Objaśnij” lub „Zapytaj”.";
 "Sign in to ask about sentences" = "Zaloguj się, aby pytać o zdania";
-"Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free." = "Odpowiedzi na pytania o gramatykę, słowa i znaczenie są dostępne po zalogowaniu. Pierwsze 100 zapytań jest bezpłatnych.";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "Kopia zawiera karty słownika, poznane słowa, pozycje czytania i ustawienia. Nie zawiera tekstu książek ani nagrań.";
 "Every book here comes with audio and synchronized text, and needs no account." = "Każda książka ma tu nagranie i zsynchronizowany tekst, a konto nie jest potrzebne.";
 "The whole catalog" = "Cały katalog";
@@ -1351,3 +1343,9 @@
 "Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Miejsce w chmurze jest pełne. Usuń książkę z chmury, aby przesłać nową.";
 "A book that is being synchronized cannot be deleted yet." = "Nie można usunąć książki, dopóki jest synchronizowana.";
 "Too many requests today. Try again tomorrow." = "Dziś jest zbyt wiele zapytań. Spróbuj jutro.";
+"%d contextual translations, explanations and questions, for all time." = "Łącznie %d tłumaczeń kontekstowych, wyjaśnień i pytań. Limit się nie odnawia.";
+"The first %d requests are free." = "Pierwsze %d zapytań jest bezpłatnych.";
+"Contextual translation with notes on grammar and word use." = "Tłumaczenie z uwzględnieniem kontekstu oraz uwagami o gramatyce i słowach.";
+"Questions about grammar, words and meaning are answered for signed-in learners." = "Odpowiedzi na pytania o gramatykę, słowa i znaczenie są dostępne po zalogowaniu.";
+"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Nagranie: MP3, M4A lub WAV, jeden lub kilka plików w kolejności nazw. Tekst: TXT lub EPUB. Nagranie musi odpowiadać tekstowi.";
+"You have no books in the cloud." = "Nie masz książek w chmurze.";

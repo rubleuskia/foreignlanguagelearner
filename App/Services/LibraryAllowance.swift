@@ -1,15 +1,45 @@
 import Foundation
 
+/// The numbers of the free plan and of Premium, the same for every account (`library.limits` of `GET /v1/me`). They are settings
+/// of the backend, so every number of a plan the app shows comes from here and none is written in a text.
+struct PlanLimits: Codable, Sendable, Equatable {
+    /// Model requests of an account without Premium, for life.
+    let trialRequests: Int
+    /// Model requests a UTC month with Premium.
+    let premiumRequests: Int
+    /// Questions about a sentence a UTC day, with and without Premium.
+    let questionsPerDay: Int
+    /// Sentences of a page translation that cost one request.
+    let pageSentencesPerRequest: Int
+    /// Audio hours of own books synchronized a UTC month with Premium.
+    let alignmentHours: Int
+    /// Own books sent for synchronization a UTC day.
+    let alignmentsPerDay: Int
+    /// Gigabytes of own books one person keeps in the cloud.
+    let storageGigabytes: Int
+    /// Gigabytes of books a person may download a UTC day.
+    let downloadGigabytesPerDay: Int
+
+    enum CodingKeys: String, CodingKey {
+        case trialRequests = "trial_requests", premiumRequests = "premium_requests", questionsPerDay = "questions_per_day"
+        case pageSentencesPerRequest = "page_sentences_per_request", alignmentHours = "alignment_hours"
+        case alignmentsPerDay = "alignments_per_day", storageGigabytes = "storage_gigabytes"
+        case downloadGigabytesPerDay = "download_gigabytes_per_day"
+    }
+}
+
 /// What the signed-in account may use, as `GET /v1/me` reports it. The catalog, except for a few chosen books, and own books
-/// come with Premium. Contextual translations are counted for the person's whole life, with Premium for a calendar month.
+/// come with Premium. Model requests are counted for the person's whole life, with Premium for a calendar month.
 struct LibraryAllowance: Decodable, Sendable, Equatable {
     struct Shelf: Decodable, Sendable, Equatable { let limit: Int; let used: Int; let remaining: Int }
     let premium: Bool
     let premiumExpiresAt: Int?
     /// The catalog books free for everyone. Always in the answer; the default only spares the stubs.
     var freeCatalogBooks: [String] = []
-    /// Contextual translations, word explanations and questions together.
+    /// Contextual translations, word explanations, questions and pages of parallel text together, in the units the backend counts.
     var modelRequests: Shelf? = nil
+    /// Always in the answer; the default only spares the stubs.
+    var limits: PlanLimits? = nil
     /// Absent while Premium is not on sale.
     var purchases: Offer? = nil
 
@@ -20,7 +50,8 @@ struct LibraryAllowance: Decodable, Sendable, Equatable {
         enum CodingKeys: String, CodingKey { case appAccountToken = "app_account_token", products }
     }
     enum CodingKeys: String, CodingKey {
-        case premium, premiumExpiresAt = "premium_expires_at", freeCatalogBooks = "free_catalog_books", modelRequests = "model_requests", purchases
+        case premium, premiumExpiresAt = "premium_expires_at", freeCatalogBooks = "free_catalog_books", modelRequests = "model_requests"
+        case limits, purchases
     }
 }
 

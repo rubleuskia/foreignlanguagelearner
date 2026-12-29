@@ -44,6 +44,8 @@ import Observation
     var statusError: String?
     /// Set when the account has no Premium or no hours left; the view shows the limits screen.
     var limit: LibraryLimit?
+    /// The upload does not fit the person's cloud storage; the view offers the list of the books kept there.
+    private(set) var storageFull = false
     /// A book was sent and its status may still be asked for.
     var hasRequests: Bool { draft.job != nil || !jobs.isEmpty }
     var jobs: [CloudAlignmentJob] = []
@@ -127,12 +129,22 @@ import Observation
     /// Packs, uploads and starts the book. Every step is saved, so pressing the button again continues where it stopped.
     func submit() async {
         guard !working, canSubmit, let text = draft.text else { return }
-        working = true; activity = "Preparing files…"; error = nil
+        working = true; activity = "Preparing files…"; error = nil; storageFull = false
         defer { working = false }
         do {
             try await service.forOneAccount { try await self.send(text: text) }
         } catch let limit as LibraryLimit { self.limit = limit }
+        catch CloudStorageProblem.full { storageFull = true }
         catch { self.error = error.interfaceText }
+    }
+    /// A book was deleted from the cloud ("Books in the cloud"): there is room again, so the files that did not fit can be sent.
+    /// When it was the request of this draft, the chosen files stay on the device and can be sent again as a new request.
+    func leftCloud(_ id: String) {
+        storageFull = false
+        jobs.removeAll { $0.id == id }
+        guard draft.job?.id == id, !working else { return }
+        draft.job = nil; draft.key = UUID().uuidString.lowercased()
+        saveFields()
     }
     private func send(text: String) async throws {
         let package: CloudAlignmentFiles.Package

@@ -10,6 +10,24 @@ extension XCUIApplication {
         XCTAssertTrue(buttons["library.add-menu"].waitForExistence(timeout: timeout), "Library startup did not finish")
     }
 
+    /// A plan of the Premium page, brought into view. The plans stand under what Premium gives and what a buyer has to know, so
+    /// a short screen shows them after a scroll, and a row outside the screen is not in the hierarchy at all.
+    @MainActor func premiumPlan(_ identifier: String = "premium.buy.yearly") -> XCUIElement {
+        let plan = buttons[identifier]
+        _ = plan.waitForExistence(timeout: 5)
+        for _ in 0..<5 where !(plan.exists && plan.isHittable) { swipeUp(velocity: .slow) }
+        for _ in 0..<5 where !(plan.exists && plan.isHittable) { swipeDown(velocity: .slow) }
+        return plan
+    }
+
+    /// Whether the Premium page says that Premium is active. That row is the first of the page, above a screen scrolled to the plans.
+    @MainActor func showsActivePremium(timeout: TimeInterval = 5) -> Bool {
+        let active = descendants(matching: .any)["premium.active"].firstMatch
+        if active.waitForExistence(timeout: timeout) { return true }
+        for _ in 0..<4 where !active.exists { swipeDown(velocity: .slow) }
+        return active.exists
+    }
+
     /// Opens the Settings tab, whatever the interface language is.
     @MainActor func openSettings(file: StaticString = #filePath, line: UInt = #line) {
         let title = NSPredicate(format: "label IN %@", ["Settings", "Настройки", "Ustawienia"])
