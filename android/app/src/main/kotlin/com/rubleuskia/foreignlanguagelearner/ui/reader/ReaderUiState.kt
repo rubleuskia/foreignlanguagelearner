@@ -18,6 +18,7 @@ import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
@@ -30,7 +31,7 @@ enum class ReadingMode { TRACK, FULL }
 /** What the dock shows for the current selection besides the text itself. */
 data class DockState(
     val inDictionary: Boolean = false,
-    val quickTranslation: String? = null,
+    val quickTranslation: QuickTranslation = QuickTranslation(),
     val canAdd: Boolean = true,
     val audio: DockAudioState? = null,
 )

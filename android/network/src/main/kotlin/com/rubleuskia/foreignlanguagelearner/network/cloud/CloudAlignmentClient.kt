@@ -28,7 +28,6 @@ import okhttp3.Request
 import okhttp3.RequestBody.Companion.asRequestBody
 import java.io.File
 import java.io.IOException
-import java.util.UUID
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.coroutineContext
 
@@ -42,10 +41,10 @@ class CloudAlignmentException(
 }
 
 /**
- * The account's routes of cloud alignment (`/v1/book-alignments…`), of the catalog (`/v1/catalog/books…`) and of the
- * free places and Premium (`/v1/me`, `/v1/library…`, `/v1/purchases…`), the `CloudAlignmentService` and
- * `CatalogService` of iOS. Every call carries the account's bearer token and is retried once
- * after a rejected token.
+ * The account's routes of cloud alignment (`/v1/book-alignments…`), of the catalog (`/v1/catalog/books…`) and of
+ * Premium (`/v1/me`, `/v1/purchases…`), the `CloudAlignmentService` and `CatalogService` of iOS. Every call carries the
+ * account's bearer token and is retried once after a rejected token; only a guest's view of the catalog
+ * (`/v1/catalog/public-books…`) needs no account.
  */
 class CloudAlignmentClient(
     private val authentication: AccountSession,
@@ -84,9 +83,6 @@ class CloudAlignmentClient(
 
     @Serializable
     private data class Profile(val library: LibraryAllowance? = null)
-
-    @Serializable
-    private data class PersonalBook(val id: String)
 
     @Serializable
     private data class GooglePurchase(@SerialName("purchase_token") val purchaseToken: String)
@@ -131,6 +127,14 @@ class CloudAlignmentClient(
             authentication.validate(lease)
         }
         if (reply.code == HTTP_UNAUTHORIZED) throw AccountSessionException(AccountSessionError.SIGN_IN_REQUIRED)
+        return decode(reply, deserializer)
+    }
+
+    /** A call without an account: the catalog as a guest sees it. */
+    private suspend fun <T> anonymous(call: ApiCall, deserializer: DeserializationStrategy<T>): T =
+        decode(send(call, token = null), deserializer)
+
+    private fun <T> decode(reply: HttpReply, deserializer: DeserializationStrategy<T>): T {
         if (reply.code != HTTP_OK) throw failure(reply)
         return try {
             json.decodeFromString(deserializer, reply.text)
@@ -148,13 +152,13 @@ class CloudAlignmentClient(
         return CloudAlignmentException(code)
     }
 
-    private suspend fun send(call: ApiCall, token: String): HttpReply {
+    private suspend fun send(call: ApiCall, token: String?): HttpReply {
         val url = baseUrl.newBuilder().addPathSegments(call.path)
             .apply { if (call.cursor != null) addQueryParameter("cursor", call.cursor) }
             .build()
         val body = call.body ?: if (call.method == "GET") null else ByteArray(0)
         val builder = Request.Builder().url(url)
-            .header("Authorization", "Bearer $token")
+            .apply { if (token != null) header("Authorization", "Bearer $token") }
             .header("Content-Type", "application/json")
             .method(call.method, body?.toOneShotBody(JSON_TYPE))
         if (call.key != null) builder.header("Idempotency-Key", call.key)
@@ -170,16 +174,10 @@ class CloudAlignmentClient(
         throw CloudAlignmentException(failure.name, failure.userMessage).apply { initCause(error) }
     }
 
-    // Free places and Premium
+    // Premium
 
     /** Null for operators, who have no limits. */
     suspend fun libraryAllowance(): LibraryAllowance? = request(ApiCall("v1/me"), Profile.serializer()).library
-
-    /** Takes a free place for an own book. Repeating the same [id] after a failed import costs nothing. */
-    suspend fun claimPersonalBook(id: UUID) {
-        val body = json.encodeToString(PersonalBook.serializer(), PersonalBook(id.toString())).toByteArray()
-        request(ApiCall("v1/library/personal-books", "POST", body), PersonalBook.serializer())
-    }
 
     /** Reports a purchase from Google Play, which the backend checks with Google. Repeating it is harmless. */
     suspend fun activatePurchase(token: String): LibraryAllowance {
@@ -258,6 +256,17 @@ class CloudAlignmentClient(
 
     suspend fun catalogDetail(id: String): CatalogBook = request(
         ApiCall("v1/catalog/books/$id"),
+        CatalogBook.serializer(),
+    )
+
+    /** The catalog as a guest sees it, with the paging of [catalogPage]. */
+    suspend fun publicCatalogPage(cursor: String?): CatalogPage = anonymous(
+        ApiCall("v1/catalog/public-books", cursor = cursor),
+        CatalogPage.serializer(),
+    )
+
+    suspend fun publicCatalogDetail(id: String): CatalogBook = anonymous(
+        ApiCall("v1/catalog/public-books/$id"),
         CatalogBook.serializer(),
     )
 

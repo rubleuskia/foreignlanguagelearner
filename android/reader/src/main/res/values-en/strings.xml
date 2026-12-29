@@ -15,6 +15,7 @@
     <string name="reader_current_chapter">Current chapter</string>
     <string name="reader_default_text_size">Default text size</string>
     <string name="reader_done">Done</string>
+    <string name="reader_download_languages">Download languages</string>
     <string name="reader_explain">Explain</string>
     <string name="reader_extend_hint">Tap a neighbouring word or drag a handle to extend.</string>
     <string name="reader_follow_audio">Follow audio</string>
@@ -24,6 +25,7 @@
     <string name="reader_listen">Listen</string>
     <string name="reader_new_words">New words</string>
     <string name="reader_next_page">Next page</string>
+    <string name="reader_no_quick_translation">There is no quick translation for this. Explain translates it with its context.</string>
     <string name="reader_not_read_yet">Not read yet</string>
     <string name="reader_only_new_words">Only sentences with new words</string>
     <string name="reader_parallel_columns">Two columns</string>
@@ -44,6 +46,7 @@
     <string name="reader_translate_ahead">Translate ahead</string>
     <string name="reader_translate_ahead_hint">Next 3 pages, Wi‑Fi only</string>
     <string name="reader_translate_in_context">Translate in Context</string>
+    <string name="reader_translation_languages_missing">To see a quick translation here, download the languages to this device.</string>
     <string name="reader_translation_not_set_up">Contextual translation is not set up.</string>
     <string name="reader_undo">Undo</string>
     <string name="reader_vertical_scrolling">Vertical scrolling</string>

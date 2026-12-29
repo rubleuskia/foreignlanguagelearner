@@ -321,22 +321,23 @@ enum CatalogImporter {
         let preview = try await importer.previewArchive(archive)
         var staged: BookImportService.Prepared?
         do {
-            let names = CatalogChapterNames.short(preview.tracks.map(\.title), title: book.title, author: book.author)
-            let tracks = zip(preview.tracks, names).map { track, name in var track = track; track.title = name; return track }
             // The free packages carry no cover of their own.
             var cover: Data?
             if preview.coverFilename == nil, let url = book.coverURL {
                 cover = await CatalogCoverLoader.shared.data(url).flatMap { try? BookCoverService.jpeg($0) }
             }
             let prepared = try await importer.prepare(preview, title: book.title, sourceLanguage: book.language,
-                orderedTracks: tracks, transcriptPath: preview.selectedTranscript, externalTranscript: nil, coverData: cover)
+                orderedTracks: preview.tracks, transcriptPath: preview.selectedTranscript, externalTranscript: nil, coverData: cover)
             _ = try await importer.vocabularyPreview(prepared)
             try Task.checkCancellation()
             try await importer.movePreparedToLibrary(prepared); staged = prepared
             try Task.checkCancellation()
+            // The package keeps the titles of its manifest; only the book in the library has the short ones.
+            let names = CatalogChapterNames.short(prepared.tracks.map(\.title), title: book.title, author: book.author)
+            let tracks = zip(prepared.tracks, names).map { track, name in var track = track; track.title = name; return track }
             let item = LearningItem(id: prepared.itemID, title: prepared.title, mediaKind: "audio", mediaFilename: "",
                 transcriptFilename: prepared.transcriptFilename, duration: prepared.duration, segments: [],
-                sourceLanguageCode: prepared.sourceLanguage, tracks: prepared.tracks, lastTrackID: prepared.tracks.first?.id)
+                sourceLanguageCode: prepared.sourceLanguage, tracks: tracks, lastTrackID: tracks.first?.id)
             item.coverFilename = prepared.coverFilename ?? ""
             item.bundledCoverName = book.prepared?.metadata.coverName ?? "cover-books"
             item.readingVocabularyMigrationVersion = 1

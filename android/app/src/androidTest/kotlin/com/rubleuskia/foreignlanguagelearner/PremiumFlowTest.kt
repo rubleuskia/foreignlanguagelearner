@@ -48,11 +48,11 @@ class PremiumFlowTest {
     }
 
     @Test
-    fun usedUpBooksAreExplainedWhilePremiumIsNotOnSale() {
+    fun ownBooksAreExplainedWhilePremiumIsNotOnSale() {
         scenario = UiTestLaunch.launch(UiTestFixtures.BOOK_LIMIT)
         compose.awaitTag("library.upload").performClick()
         compose.awaitTag("premium.limit").assertExists()
-        compose.awaitText("3 of 3")
+        compose.awaitText("12 of 100")
         compose.assertNoTag("premium.buy.yearly")
     }
 }

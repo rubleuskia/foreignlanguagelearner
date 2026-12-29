@@ -41,7 +41,7 @@ class CompactDockTest {
                 Box(Modifier.size(WIDTH, HEIGHT).testTag("room")) {
                     ReaderSelectionDock(
                         selection = selection,
-                        quickTranslation = "взрослые люди, взрослое население, совершеннолетние",
+                        quickTranslation = QuickTranslation("взрослые люди, взрослое население, совершеннолетние"),
                         inDictionary = false,
                         canAdd = true,
                         audio = DockAudioState(isPlaying = false),
@@ -50,6 +50,7 @@ class CompactDockTest {
                         onListen = { pressed += "listen" },
                         onSentence = { pressed += "sentence" },
                         onCopy = { pressed += "copy" },
+                        onDownloadLanguages = {},
                         onClose = { pressed += "close" },
                         onAsk = { pressed += "ask" },
                         compact = true,

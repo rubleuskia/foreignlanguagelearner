@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.data.importing
 import com.rubleuskia.foreignlanguagelearner.core.book.BookImportException
 import com.rubleuskia.foreignlanguagelearner.core.book.BookImportLimits
 import com.rubleuskia.foreignlanguagelearner.core.book.BookManifestValidator
+import com.rubleuskia.foreignlanguagelearner.core.book.CatalogChapterNames
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningPartPlanner
 import com.rubleuskia.foreignlanguagelearner.core.transcript.TranscriptParser
 import com.rubleuskia.foreignlanguagelearner.core.vocabulary.ReadingVocabularyError
@@ -38,6 +39,22 @@ data class ImportDecision(
     /** The reviewed word preview the user saw; the import is refused when the text changed since. */
     val reviewedFingerprint: String?,
     val libraryBookID: String? = null,
+    /** The bundled cover under a custom or the archive's own one. */
+    val bundledCoverName: String = coverSelection.takeIf { it in BookCoverService.bundled } ?: "cover-books",
+    /** Chapter names for the library, in the order of [orderedTracks]; the package itself keeps the titles of its manifest. */
+    val chapterNames: List<String>? = null,
+)
+
+/** A prepared package of the catalog or of the built-in library: what its list says about the book. */
+class PackagedBook(
+    val id: String,
+    val title: String,
+    val author: String,
+    val language: String,
+    /** The bundled cover of the built-in library. */
+    val coverName: String?,
+    /** Downloads the cover of the catalog; asked only when the package has none of its own. */
+    val cover: suspend () -> ByteArray? = { null },
 )
 
 /**
@@ -108,10 +125,12 @@ class LibraryBookImporter(
                 duration = prepared.duration,
                 segments = segments,
                 sourceLanguageCode = prepared.sourceLanguage,
-                tracks = prepared.tracks,
+                tracks = decision.chapterNames
+                    ?.let { names -> prepared.tracks.zip(names) { track, name -> track.copy(title = name) } }
+                    ?: prepared.tracks,
                 lastTrackID = prepared.tracks.firstOrNull()?.id,
                 coverFilename = prepared.coverFilename.orEmpty(),
-                bundledCoverName = decision.coverSelection.takeIf { it in BookCoverService.bundled } ?: "cover-books",
+                bundledCoverName = decision.bundledCoverName,
                 readingVocabularyMigrationVersion = 1,
             )
             val saved = BuiltinLibraryIdentity.commit(database, added, decision.libraryBookID, bookDirectory)
@@ -131,40 +150,38 @@ class LibraryBookImporter(
     /**
      * A prepared package from the built-in library goes straight into the library, without the wizard
      * (`CatalogImporter.commit` on iOS): title and language from the catalog, the package's own track order,
-     * transcript and cover. [coverName] is the catalog's bundled cover for chapters without the package cover.
+     * transcript and cover, and chapter names without the author and the title of the book.
      */
     @Throws(BookImportException::class, ReadingVocabularyException::class)
-    suspend fun importPackage(
-        archive: File,
-        bookID: String,
-        title: String,
-        language: String,
-        coverName: String?,
-    ): ImportOutcome = scope.keepingProfileOpen { addPackage(archive, bookID, title, language, coverName) }
+    suspend fun importPackage(archive: File, book: PackagedBook): ImportOutcome =
+        scope.keepingProfileOpen { addPackage(archive, book) }
 
-    private suspend fun addPackage(
-        archive: File,
-        bookID: String,
-        title: String,
-        language: String,
-        coverName: String?,
-    ): ImportOutcome {
-        BuiltinLibraryIdentity.existing(bookID, database.learningItems().all())?.let {
+    private suspend fun addPackage(archive: File, book: PackagedBook): ImportOutcome {
+        BuiltinLibraryIdentity.existing(book.id, database.learningItems().all())?.let {
             return ImportOutcome(it, alreadyImported = true)
         }
         val preview = service.previewArchive(ImportSource.of(archive))
         try {
             val words = service.vocabularyPreview(preview, preview.selectedTranscript, null)
+            val bundled = book.coverName?.takeIf { it in BookCoverService.bundled } ?: "cover-books"
+            val cover = if (preview.coverFilename == null) catalogCover(book) else null
+            val names = CatalogChapterNames.short(preview.tracks.map { it.title }, book.title, book.author)
             val decision = ImportDecision(
                 preview = preview,
-                title = title,
-                language = language,
+                title = book.title,
+                language = book.language,
                 orderedTracks = preview.tracks,
                 transcriptPath = preview.selectedTranscript,
-                coverSelection = if (preview.coverFilename != null) "archive" else coverName ?: "cover-books",
-                coverData = null,
+                coverSelection = when {
+                    preview.coverFilename != null -> "archive"
+                    cover != null -> "custom"
+                    else -> bundled
+                },
+                coverData = cover,
                 reviewedFingerprint = words.fingerprint,
-                libraryBookID = bookID,
+                libraryBookID = book.id,
+                bundledCoverName = bundled,
+                chapterNames = names,
             )
             return addBook(decision, hasText = preview.selectedTranscript != null)
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
@@ -172,6 +189,13 @@ class LibraryBookImporter(
             service.cancel(preview)
             throw error
         }
+    }
+
+    /** The cover of the catalog as the library keeps it; a book without one is still a book. */
+    private suspend fun catalogCover(book: PackagedBook): ByteArray? = try {
+        book.cover()?.let(BookCoverService::jpeg)
+    } catch (@Suppress("SwallowedException") error: BookImportException) {
+        null
     }
 
     /**

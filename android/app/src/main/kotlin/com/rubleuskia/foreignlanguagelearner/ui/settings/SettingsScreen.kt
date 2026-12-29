@@ -24,6 +24,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,6 +39,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.settings.InterfaceLanguage
+import com.rubleuskia.foreignlanguagelearner.premium.PremiumState
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountSection
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
@@ -46,6 +48,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.SwitchRow
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
 import com.rubleuskia.foreignlanguagelearner.ui.practice.PracticeSettingsSection
+import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 
 /** Language names are endonyms and stay untranslated, as in the iOS Settings screen. */
 private val languageNames = mapOf("ru" to "Русский", "en" to "English", "pl" to "Polski")
@@ -53,7 +56,11 @@ private val languageNames = mapOf("ru" to "Русский", "en" to "English", "
 /** `ContextualTranslationSettingsView`: account, interface language, contextual translation, practice cooldowns. */
 /** `ContextualTranslationSettingsView`: account, interface language, help and tutorial, contextual translation. */
 @Composable
-fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = hiltViewModel()) {
+fun SettingsScreen(
+    navController: NavController,
+    viewModel: SettingsViewModel = hiltViewModel(),
+    premiumViewModel: PremiumViewModel = hiltViewModel(),
+) {
     val selected by viewModel.interfaceLanguage.collectAsStateWithLifecycle()
     val cloudAnalysis by viewModel.cloudAnalysisEnabled.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
@@ -61,6 +68,8 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
     val tipsReset by viewModel.tipsReset.collectAsStateWithLifecycle()
     val reader by viewModel.reader.collectAsStateWithLifecycle()
     val actions = rememberAccountActions(viewModel.account)
+    val premium by premiumViewModel.state.collectAsStateWithLifecycle()
+    LaunchedEffect(account.profile.id) { premiumViewModel.refresh() }
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -74,12 +83,7 @@ fun SettingsScreen(navController: NavController, viewModel: SettingsViewModel = 
             onOpenAccount = { navController.openPage(Route.Account) },
         )
         SectionDivider()
-        LinkRow(
-            label = stringResource(R.string.premium_and_free_books),
-            icon = Icons.Filled.Star,
-            tag = "settings.premium",
-            onOpen = { navController.openPage(Route.Premium) },
-        )
+        PremiumRow(premium, onOpen = { navController.openPage(Route.Premium) })
         SectionDivider()
         InterfaceLanguageSection(selected, onSelect = viewModel::selectInterfaceLanguage)
         SectionDivider()
@@ -142,19 +146,41 @@ fun DiagnosticsSection(onExport: () -> Unit, modifier: Modifier = Modifier) {
     }
 }
 
+/** What Premium gives, or that it is active, before its page is opened. */
+@Composable
+internal fun PremiumRow(state: PremiumState, onOpen: () -> Unit) {
+    LinkRow(
+        label = stringResource(
+            if (state.onSale && !state.premium) R.string.get_premium else R.string.premium_and_free_books,
+        ),
+        icon = Icons.Filled.Star,
+        tag = "settings.premium",
+        caption = stringResource(
+            if (state.premium) R.string.premium_is_active else R.string.the_whole_catalog_and_your_own_books,
+        ),
+        onOpen = onOpen,
+    )
+}
+
 /** A row that opens a page of its own: "Premium and free books", "Send feedback". */
 @Composable
-private fun LinkRow(label: String, icon: ImageVector, tag: String, onOpen: () -> Unit) {
+private fun LinkRow(label: String, icon: ImageVector, tag: String, caption: String? = null, onOpen: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().clickable(onClick = onOpen).padding(vertical = 12.dp).testTag(tag),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-        Text(
-            label,
-            Modifier.padding(start = 12.dp),
-            style = MaterialTheme.typography.bodyLarge,
-        )
+        Column(Modifier.padding(start = 12.dp)) {
+            Text(label, style = MaterialTheme.typography.bodyLarge)
+            if (caption != null) {
+                Text(
+                    caption,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.testTag("$tag-status"),
+                )
+            }
+        }
     }
 }
 

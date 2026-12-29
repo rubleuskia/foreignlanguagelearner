@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPreview
 import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -21,7 +22,10 @@ class NoDictionary(private val failure: Throwable? = null) : ReaderDictionaryAct
 
     override suspend fun undoLastAdd(): Boolean = false
 
-    override fun quickTranslation(preview: SelectionTranslationPreview): Flow<String?> = flowOf(null)
+    override fun quickTranslation(preview: SelectionTranslationPreview): Flow<QuickTranslation> =
+        flowOf(QuickTranslation())
+
+    override fun downloadLanguages(preview: SelectionTranslationPreview) = Unit
 
     override suspend fun saveAnswer(preview: SelectionTranslationPreview, question: String, answer: String) {
         failure?.let { throw it }

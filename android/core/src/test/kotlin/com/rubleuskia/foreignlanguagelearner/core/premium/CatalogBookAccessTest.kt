@@ -33,7 +33,7 @@ class CatalogBookAccessTest {
     }
 
     @Test
-    fun `a book that holds a free place stays open without Premium`() {
+    fun `a free book stays open without Premium`() {
         val ended = snapshot(premium = false, premiumExpiresAt = null)
         assertEquals(State.OPEN, state(ended, checked, id = "free-book"))
         assertEquals(State.OPEN, state(snapshot(), expires + 365 * DAY, id = "free-book"))
@@ -81,6 +81,15 @@ class CatalogBookAccessTest {
         val open = snapshot(premiumExpiresAt = null)
         assertEquals(State.OPEN, state(open, checked + GRACE_SECONDS))
         assertEquals(State.NEEDS_CHECK, state(open, checked + GRACE_SECONDS + 1))
+    }
+
+    @Test
+    fun `Premium is known from the last answer until its grace ends`() {
+        assertEquals(null, CatalogBookAccess.knownPremium(null, checked))
+        assertEquals(false, CatalogBookAccess.knownPremium(snapshot(premium = false), checked))
+        assertEquals(true, CatalogBookAccess.knownPremium(snapshot(), expires + GRACE_SECONDS))
+        // It may have been renewed since: nothing is known.
+        assertEquals(null, CatalogBookAccess.knownPremium(snapshot(), expires + GRACE_SECONDS + 1))
     }
 
     @Test

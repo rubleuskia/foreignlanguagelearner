@@ -27,14 +27,14 @@ sealed interface PremiumMessage {
 data class PremiumState(
     val signedIn: Boolean = false,
     val allowance: LibraryAllowance? = null,
-    /** The backend has not answered about the places yet: the first request after a pause takes seconds. */
+    /** The backend has not answered about the account yet: the first request after a pause takes seconds. */
     val loading: Boolean = false,
     val plans: List<PremiumPlan> = emptyList(),
     val busy: Boolean = false,
     /** Paid, but the backend has not confirmed it yet. */
     val unconfirmed: Boolean = false,
     val message: PremiumMessage? = null,
-    /** The places or the prices did not load; the learner can ask for them again. */
+    /** The limits or the prices did not load; the learner can ask for them again. */
     val loadFailed: Boolean = false,
     /** The subscription Google Play manages for this Google account; Premium bought on an iPhone has none here. */
     val managedProduct: String? = null,
@@ -43,9 +43,6 @@ data class PremiumState(
 
     /** Purchases are configured on the backend. */
     val onSale: Boolean get() = allowance?.purchases != null
-
-    /** Without Premium a catalog book can still take a free place. */
-    val hasFreeCatalogPlace: Boolean get() = !premium && (allowance?.catalogBooks?.remaining ?: 0) > 0
 }
 
 /**
@@ -64,7 +61,7 @@ class PremiumModel(
     /** Purchases that need no report from this account, so that returning to the app does not repeat the question. */
     private val settled = HashSet<Pair<String, String>>()
 
-    /** Loads the account's places and, when Premium is on sale, the prices. */
+    /** Loads the account's limits and, when Premium is on sale, the prices. */
     suspend fun load() {
         if (_state.value.busy) return
         val signedIn = backend.account() != null
@@ -73,6 +70,19 @@ class PremiumModel(
         var loaded = false
         attempt { loaded = loadOffer() }
         _state.update { it.copy(loading = false, loadFailed = !loaded) }
+    }
+
+    /** Only what the account may do, for the row in Settings; without an answer the last one stays. */
+    suspend fun refresh() {
+        val signedIn = backend.account() != null
+        val allowance = try {
+            if (signedIn) backend.allowance() else null
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") error: Exception) {
+            return
+        }
+        _state.update { it.copy(signedIn = signedIn, allowance = allowance) }
     }
 
     /** False when Premium is on sale but the store returned no prices. */
@@ -140,17 +150,6 @@ class PremiumModel(
 
     suspend fun retryNow() = action { offer -> confirm(store.owned(), offer) }
 
-    /** "Keep this book for free": a catalog book that Premium added takes one of the free places. */
-    fun keepCatalogBook(id: String) {
-        scope.launch { keepCatalogBookNow(id) }
-    }
-
-    suspend fun keepCatalogBookNow(id: String) = busy {
-        backend.claimCatalogBook(id)
-        val allowance = backend.allowance()
-        _state.update { it.copy(allowance = allowance) }
-    }
-
     private suspend fun confirm(purchases: List<StorePurchase>, offer: LibraryAllowance.Offer) {
         _state.update { it.copy(unconfirmed = false) }
         for (purchase in purchases) {
@@ -215,18 +214,15 @@ class PremiumModel(
 
     private fun show(@StringRes id: Int) = _state.update { it.copy(message = PremiumMessage.Text(id)) }
 
-    /** An action about a purchase: only while Premium is on sale. */
+    /**
+     * An action about a purchase, only while Premium is on sale. One at a time; its failure is the message of the page.
+     */
     private suspend fun action(block: suspend (LibraryAllowance.Offer) -> Unit) {
         val offer = _state.value.allowance?.purchases ?: return
-        busy { block(offer) }
-    }
-
-    /** One action of the learner at a time; its failure is the message of the page. */
-    private suspend fun busy(block: suspend () -> Unit) {
         if (_state.value.busy) return
         _state.update { it.copy(busy = true, message = null) }
         try {
-            attempt(block)
+            attempt { block(offer) }
         } finally {
             _state.update { it.copy(busy = false) }
         }

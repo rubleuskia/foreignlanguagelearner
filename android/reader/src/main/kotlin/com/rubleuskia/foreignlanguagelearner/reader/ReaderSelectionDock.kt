@@ -21,6 +21,7 @@ import androidx.compose.material.icons.filled.AddCircle
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Search
@@ -39,28 +40,46 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
+/** Why the dock shows no quick translation. */
+enum class MissingTranslation {
+    /** The language packs are not on this device. */
+    LANGUAGES,
+    DOWNLOADING,
+    DOWNLOAD_FAILED,
+
+    /** The pair is not offered, or the engine gave nothing for this text. */
+    UNAVAILABLE,
+}
+
+/** What the dock shows under the selected text; both are null while the answer is not known. */
+data class QuickTranslation(val text: String? = null, val missing: MissingTranslation? = null)
+
 /**
  * The actions for a selection (`ReaderSelectionDock` on iOS): the selected text, a quick
- * translation when the host has one, the sentence's saved translation as a third line, "Add to
+ * translation or why there is none, the sentence's saved translation as a third line, "Add to
  * Dictionary" (or "In Dictionary"), Explain, Listen or Pause, Sentence (when a saved sentence
  * translation exists), Ask (when the sentence is known and short enough for a question), Copy and
  * close. The dock holds no services: every button is a callback, and `canAdd` reflects
  * whether the host has a preview to act on. Explain needs nothing else: its sheet says how to get translations when
  * they are not set up. The [compact] form, for a phone on its side, drops the gaps between
- * the rows and scrolls when it is still taller than the room it gets; its height must be bounded.
+ * the rows and scrolls when it is still taller than the room it gets; its height must be bounded. A tablet is read
+ * from farther away: larger text in the middle of the card.
  */
 @Composable
 fun ReaderSelectionDock(
     selection: ReaderTextSelection,
-    quickTranslation: String?,
+    quickTranslation: QuickTranslation,
     inDictionary: Boolean,
     canAdd: Boolean,
     audio: DockAudioState?,
@@ -70,12 +89,15 @@ fun ReaderSelectionDock(
     onSentence: () -> Unit,
     onCopy: () -> Unit,
     onClose: () -> Unit,
+    onDownloadLanguages: () -> Unit,
     modifier: Modifier = Modifier,
     onAsk: (() -> Unit)? = null,
     compact: Boolean = false,
 ) {
     val sentence = selection.sentence
-    val rowSpacing = if (compact) 0.dp else 8.dp
+    val tablet = !compact && LocalConfiguration.current.smallestScreenWidthDp >= TABLET_WIDTH
+    val rowSpacing = if (compact) 0.dp else if (tablet) 16.dp else 8.dp
+    val sidePadding = if (tablet) 24.dp else 14.dp
     val actionPadding = if (compact) PaddingValues(horizontal = 12.dp) else ButtonDefaults.ContentPadding
     Surface(
         modifier = modifier
@@ -90,51 +112,21 @@ fun ReaderSelectionDock(
         Column(
             Modifier
                 .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                .padding(start = 14.dp, end = 14.dp, top = 8.dp, bottom = if (compact) 4.dp else 12.dp),
+                .padding(
+                    start = sidePadding,
+                    end = sidePadding,
+                    top = if (tablet) 16.dp else 8.dp,
+                    bottom = if (compact) 4.dp else if (tablet) 20.dp else 12.dp,
+                ),
             verticalArrangement = Arrangement.spacedBy(rowSpacing),
         ) {
             Row(verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text(
-                        selection.text,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.testTag("reader.selection.text"),
-                    )
-                    if (quickTranslation != null) {
-                        Text(
-                            quickTranslation,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("reader.selection.translation"),
-                        )
-                    } else {
-                        Text(
-                            stringResource(R.string.reader_extend_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    if (sentence?.translation != null) {
-                        Text(
-                            sentence.translation,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.testTag("reader.selection.sentence-translation"),
-                        )
-                    }
-                }
+                // As wide as the close button, so that the text stands in the middle of the card.
+                if (tablet) Spacer(Modifier.width(CLOSE_SIZE))
+                SelectionTexts(selection, quickTranslation, tablet, onDownloadLanguages, Modifier.weight(1f))
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(
-                        44.dp,
-                    ).testTag("reader.selection.close").readerAnchor("reader.selection.close"),
+                    modifier = Modifier.size(CLOSE_SIZE).testTag("reader.selection.close").readerAnchor("reader.selection.close"),
                 ) {
                     Icon(
                         Icons.Filled.Close,
@@ -233,6 +225,88 @@ fun ReaderSelectionDock(
     }
 }
 
+/** The selected text, its quick translation or why there is none, and the saved translation of the sentence. */
+@Composable
+private fun SelectionTexts(
+    selection: ReaderTextSelection,
+    quickTranslation: QuickTranslation,
+    tablet: Boolean,
+    onDownloadLanguages: () -> Unit,
+    modifier: Modifier,
+) {
+    val typography = MaterialTheme.typography
+    val align = if (tablet) TextAlign.Center else TextAlign.Start
+    Column(
+        modifier,
+        horizontalAlignment = if (tablet) Alignment.CenterHorizontally else Alignment.Start,
+        verticalArrangement = Arrangement.spacedBy(if (tablet) 10.dp else 2.dp),
+    ) {
+        Text(
+            selection.text,
+            style = if (tablet) typography.headlineMedium.copy(fontFamily = FontFamily.Serif) else typography.titleMedium,
+            color = MaterialTheme.colorScheme.onSurface,
+            textAlign = align,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.testTag("reader.selection.text"),
+        )
+        if (quickTranslation.text != null) {
+            Text(
+                quickTranslation.text,
+                style = if (tablet) typography.titleLarge else typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = align,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("reader.selection.translation"),
+            )
+        } else {
+            NoQuickTranslation(quickTranslation.missing, tablet, onDownloadLanguages)
+        }
+        selection.sentence?.translation?.let { translation ->
+            Text(
+                translation,
+                style = if (tablet) typography.titleMedium else typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = align,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.testTag("reader.selection.sentence-translation"),
+            )
+        }
+    }
+}
+
+/** Says what is [missing] and what to do about it; until that is known, how to extend the selection. */
+@Composable
+private fun NoQuickTranslation(missing: MissingTranslation?, tablet: Boolean, onDownloadLanguages: () -> Unit) {
+    val message = when (missing) {
+        null -> R.string.reader_extend_hint
+        MissingTranslation.LANGUAGES -> R.string.reader_translation_languages_missing
+        MissingTranslation.DOWNLOADING -> R.string.reader_downloading_languages
+        MissingTranslation.DOWNLOAD_FAILED -> R.string.reader_languages_not_downloaded
+        MissingTranslation.UNAVAILABLE -> R.string.reader_no_quick_translation
+    }
+    Text(
+        stringResource(message),
+        style = if (tablet) MaterialTheme.typography.bodyLarge else MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        textAlign = if (tablet) TextAlign.Center else TextAlign.Start,
+        modifier = if (missing == null) Modifier else Modifier.testTag("reader.selection.no-translation"),
+    )
+    if (missing == MissingTranslation.LANGUAGES || missing == MissingTranslation.DOWNLOAD_FAILED) {
+        TextButton(
+            onClick = onDownloadLanguages,
+            contentPadding = PaddingValues(horizontal = 4.dp),
+            modifier = Modifier.heightIn(min = 44.dp).testTag("reader.selection.download-languages"),
+        ) {
+            Icon(Icons.Filled.Download, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text(stringResource(R.string.reader_download_languages))
+        }
+    }
+}
+
 /**
  * "Added to Dictionary · Undo" or an error above the player (`ReaderDictionaryToast`). Disappears
  * after 4 s, 8 s when it offers "Learn how"; `onDismiss` tells the host to drop it.
@@ -303,6 +377,8 @@ fun ReaderDictionaryToast(
 }
 
 private val DOCK_CORNER = 16.dp
+private val CLOSE_SIZE = 44.dp
+private const val TABLET_WIDTH = 600
 
 /** `docs/PARALLEL_TEXT.md` §2: a question needs the sentence to fit the request (1400 UTF-16 units). */
 private const val ASK_SENTENCE_LIMIT = 1_400

@@ -65,6 +65,15 @@ class TabNavigationTest {
         assertShows<Route.Catalog>()
     }
 
+    /** A guest who signs in on the Premium page of a book returns to the book; a book under another page is left. */
+    @Test
+    fun theBookOfTheCatalogOnScreenIsOpenedAgainForTheNextAccount() {
+        open(Route.Catalog, Route.CatalogBook("lalka"))
+        compose.runOnIdle { assertEquals(Route.CatalogBook("lalka"), navigation.openPlaces().last()) }
+        open(Route.Settings)
+        compose.runOnIdle { assertTrue(navigation.openPlaces().none { it is Route.CatalogBook }) }
+    }
+
     @Test
     fun anotherTabOpensWhereItWasLeft() {
         tap(MainTab.CATALOG)

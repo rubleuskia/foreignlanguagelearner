@@ -5,6 +5,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRow
 import com.rubleuskia.foreignlanguagelearner.data.activity.ActivityTracking
 import com.rubleuskia.foreignlanguagelearner.data.translation.WordExplanationGateway
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
 import java.util.UUID
@@ -35,9 +36,12 @@ interface ReaderDictionaryActions {
 
     /**
      * The translation shown under the selected text: the saved one, else the on-device one, replaced by the
-     * contextual result once it arrives; `null` while unknown.
+     * contextual result once it arrives; or why there is none.
      */
-    fun quickTranslation(preview: SelectionTranslationPreview): Flow<String?>
+    fun quickTranslation(preview: SelectionTranslationPreview): Flow<QuickTranslation>
+
+    /** Downloads the language packs the quick translation needs; [quickTranslation] follows the download. */
+    fun downloadLanguages(preview: SelectionTranslationPreview)
 
     /** The contextual translation of the selection for the "Explain" and "Sentence" sheets. */
     suspend fun explanation(preview: SelectionTranslationPreview): SelectionExplanation

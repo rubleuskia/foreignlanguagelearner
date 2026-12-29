@@ -44,6 +44,7 @@
     <string name="added_to_dictionary">Added to Dictionary</string>
     <string name="adding_book_to_queue">Adding book to queue…</string>
     <string name="adding_to_library">Adding to library…</string>
+    <string name="adding_your_own_books_is_part_of_premium">Adding your own books is part of Premium.</string>
     <string name="adults">Adults</string>
     <string name="adventure">Adventure</string>
     <string name="aligning_book">Aligning book</string>
@@ -62,7 +63,6 @@
     <string name="already_in_library">Already in library</string>
     <string name="already_in_the_book">Already in the book</string>
     <string name="already_studied">Already studied</string>
-    <string name="an_account_may_add_any_3_books_of_the_catalog_for_free">An account may add any 3 books of the catalog for free.</string>
     <string name="an_imported_unfinished_round_could_not_be_resumed_because">An imported unfinished round could not be resumed because its phrases are missing or use different source languages. Restored learning levels are preserved.</string>
     <string name="an_older_unfinished_round_could_not_be_resumed_because_its">An older unfinished round could not be resumed because its phrases are missing or use different source languages. Your saved learning levels are unchanged.</string>
     <string name="another_book_is_being_synchronized_start_this_one_when_it">Another book is being synchronized. Start this one when it is finished.</string>
@@ -158,7 +158,6 @@
     <string name="captured_moment">Captured moment</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Cards need a ready Russian translation and an expired waiting period. Check each card in Dictionary for its remaining time.</string>
     <string name="catalog">Catalog</string>
-    <string name="catalog_books">Catalog books</string>
     <string name="change_round_size">Change round size</string>
     <string name="changes">Changes</string>
     <string name="chapter_d_0944240e">Chapter %1$d</string>
@@ -375,6 +374,7 @@
     <string name="done">Done</string>
     <string name="download">Download</string>
     <string name="download_and_import_book">Download and import book</string>
+    <string name="download_languages">Download languages</string>
     <string name="download_the_language_in_settings_translate_or_enter_your">Download the language in Settings → Translate, or enter your own translation.</string>
     <string name="downloading_and_verifying">Downloading and verifying…</string>
     <string name="downloading_book">Downloading book…</string>
@@ -427,7 +427,6 @@
     <string name="forward_10_seconds">Forward 10 seconds</string>
     <string name="free">Free</string>
     <string name="free_books">Free books</string>
-    <string name="free_catalog_books_left_d_of_d">Free catalog books left: %1$d of %2$d</string>
     <string name="free_limits_used">Free limits used</string>
     <string name="full_text">Full text</string>
     <string name="future_day">Future day</string>
@@ -506,7 +505,6 @@
     <string name="invalid_word_timing_in_track">Invalid word timing in track %1$s.</string>
     <string name="its_learning_progress_is_deleted_too">Its learning progress is deleted too.</string>
     <string name="keep_learning">Keep learning</string>
-    <string name="keep_this_book_for_free">Keep this book for free</string>
     <string name="keep_with_guest">Keep with guest</string>
     <string name="language_01844f8d">Language: %1$s</string>
     <string name="language_89b86ab0">Language</string>
@@ -599,7 +597,6 @@
     <string name="n_1_your_account">1. Your account</string>
     <string name="n_2_apple_language_pack">2. Apple language pack</string>
     <string name="n_2_upload_artifacts">2. Upload artifacts</string>
-    <string name="n_3_catalog_books_and_3_own_books_for_all_time_books_you">3 catalog books and 3 own books, for all time. Books you delete still count.</string>
     <string name="n_3_generate_alignment">3. Generate alignment</string>
     <string name="n_3_your_own_translation">3. Your own translation</string>
     <string name="n_5000_contextual_translations_explanations_and_questions_a">5000 contextual translations, explanations and questions a month.</string>
@@ -692,7 +689,6 @@
     <string name="other_meanings">Other meanings</string>
     <string name="other_works">Other works</string>
     <string name="overall_translation">Overall translation</string>
-    <string name="own_books">Own books</string>
     <string name="package_resource_exceeds_its_byte_limit_or_is_not_a_file">Package resource %1$s exceeds its %2$s-byte limit or is not a file.</string>
     <string name="paid_until">Paid until</string>
     <string name="parallel_text">Parallel text</string>
@@ -786,7 +782,6 @@
     <string name="read_and_listen_in_a_foreign_language">Read and listen in a foreign language</string>
     <string name="read_and_listen_independently_add_synchronization_from_the">Read and listen independently. Add synchronization from the ⋮ menu to follow the recording.</string>
     <string name="read_by">Read by: %1$s</string>
-    <string name="read_without_limits_with_premium">Read without limits with Premium</string>
     <string name="read_words_d">Read words: %1$d</string>
     <string name="reading_actions">Reading actions</string>
     <string name="reading_and_audio">Reading and audio</string>
@@ -800,7 +795,6 @@
     <string name="reading_vocabulary_requires_backup_v3">Reading vocabulary requires backup v3</string>
     <string name="reading_words">Reading words</string>
     <string name="reading_words_and_phrase_learning_are_counted_separately">Reading words and phrase learning are counted separately. Phrase and time history starts with this update. Backups preserve recorded history.</string>
-    <string name="ready_to_download">Ready to download</string>
     <string name="ready_to_read">Ready to read</string>
     <string name="ready_to_repeat_b5f69bc6">Ready to repeat</string>
     <string name="ready_to_repeat_e6e54bc0">ready to repeat</string>
@@ -906,18 +900,14 @@
     <string name="showing_the_10_most_recent_phrases">Showing the 10 most recent phrases</string>
     <string name="sign_in">Sign in</string>
     <string name="sign_in_again">Sign in again</string>
-    <string name="sign_in_and_read_for_free">Sign in and read for free</string>
     <string name="sign_in_failed">Sign-in failed</string>
     <string name="sign_in_is_temporarily_unavailable_please_try_again">Sign-in is temporarily unavailable. Please try again.</string>
     <string name="sign_in_returned_an_unexpected_response_try_again">Sign-in returned an unexpected response. Try again.</string>
-    <string name="sign_in_to_add_any_3_of_these_books_for_free">Sign in to add any 3 of these books for free.</string>
-    <string name="sign_in_to_add_books_free_books_are_counted_per_account">Sign in to add books. Free books are counted per account.</string>
     <string name="sign_in_to_ask_about_sentences">Sign in to ask about sentences</string>
     <string name="sign_in_to_get_translations_with_context">Sign in to get translations with context</string>
     <string name="sign_in_to_open_the_whole_catalog_and_translations_with">Sign in to open the whole catalog and translations with context.</string>
     <string name="sign_in_to_send_feedback_the_answer_comes_to_your_account">Sign in to send feedback: the answer comes to your account.</string>
     <string name="sign_in_to_your_account_in_settings">Sign in to your account in Settings.</string>
-    <string name="sign_in_to_your_account_in_settings_to_open_the_whole">Sign in to your account in Settings to open the whole catalog: 3 books are free.</string>
     <string name="sign_in_to_your_account_in_settings_to_use_contextual">Sign in to your account in Settings to use contextual translation.</string>
     <string name="sign_in_to_your_account_to_use_contextual_translation">Sign in to your account to use contextual translation.</string>
     <string name="sign_in_to_your_cloud_library_in_settings_then_refresh_the">Sign in to your cloud library in Settings, then refresh the exam catalog.</string>
@@ -1017,6 +1007,7 @@
     <string name="the_app_version_device_model_system_version_and_language">The app version, device model, system version and language are sent with the message. The answer will appear here.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">The automatic translation did not work. Try again or enter your own.</string>
     <string name="the_book_is_no_longer_in_the_library">The book is no longer in the library.</string>
+    <string name="the_books_of_the_catalog_marked_free">The books of the catalog marked “Free”.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">The ⋮ button at the top: add or replace the book\'s text, audio or synchronization, and update phrase audio.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
     <string name="the_catalog_changed_refresh_the_book_list">The catalog changed. Refresh the book list.</string>
@@ -1040,6 +1031,7 @@
     <string name="the_message_was_not_sent_d_please_try_again">The message was not sent (%1$d). Please try again.</string>
     <string name="the_new_text_replaces_the_current_text_and_resets_its">The new text replaces the current text and resets its reading position, completion and synchronization. Saved phrases, translations and studied words stay. Audio links on saved phrases will be cleared.</string>
     <string name="the_original_is_hidden_until_you_check">The original is hidden until you check.</string>
+    <string name="the_other_books_of_the_catalog_open_with_premium">The other books of the catalog open with Premium.</string>
     <string name="the_package_text_differs_from_this_book_replace_the_text">The package text differs from this book. Replace the text separately before adding synchronization.</string>
     <string name="the_phrase_comes_back_at_the_start_of_your_next_repeat">The phrase comes back at the start of your next repeat.</string>
     <string name="the_phrase_is_saved_it_joins_practice_once_it_has_a">The phrase is saved. It joins practice once it has a translation.</string>
@@ -1076,7 +1068,9 @@
     <string name="the_uploaded_files_are_damaged_choose_them_again">The uploaded files are damaged. Choose them again.</string>
     <string name="the_video_needs_an_internet_connection_the_subtitles_can_be">The video needs an internet connection. The subtitles can be read without it.</string>
     <string name="the_whole_catalog">The whole catalog</string>
+    <string name="the_whole_catalog_and_your_own_books">The whole catalog and your own books</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
+    <string name="there_is_no_quick_translation_for_this_explain_translates">There is no quick translation for this. Explain translates it with its context.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
     <string name="this_account_does_not_have_access_to_contextual_translation">This account does not have access to contextual translation.</string>
@@ -1090,6 +1084,7 @@
     <string name="this_book_is_already_in_the_catalog_with_its_audio_and_text">This book is already in the catalog, with its audio and text synchronized.</string>
     <string name="this_book_is_longer_than_the_synchronization_hours_left">This book is longer than the synchronization hours left this month. New hours start on the 1st.</string>
     <string name="this_book_is_not_ready_yet_refresh_the_catalog_and_choose">This book is not ready yet. Refresh the catalog and choose another one.</string>
+    <string name="this_book_is_part_of_premium_the_books_marked_free_are_open">This book is part of Premium. The books marked “Free” are open to everyone.</string>
     <string name="this_book_is_too_large_to_import">This book is too large to import.</string>
     <string name="this_book_or_chapter_is_no_longer_available">This book or chapter is no longer available.</string>
     <string name="this_catalog_book_was_added_with_premium_renew_premium_to">This catalog book was added with Premium. Renew Premium to keep reading.</string>
@@ -1115,6 +1110,7 @@
     <string name="title">Title</string>
     <string name="to_repeat">to repeat</string>
     <string name="to_repeat_d">To repeat %1$d</string>
+    <string name="to_see_a_quick_translation_here_download_the_languages_to">To see a quick translation here, download the languages to this device.</string>
     <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.</string>
     <string name="today">Today</string>
     <string name="token_saved_in_keychain">Token saved in Keychain</string>
@@ -1243,14 +1239,12 @@
     <string name="wrong_attempts">Wrong attempts</string>
     <string name="wrong_attempts_d">Wrong attempts: %1$d</string>
     <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
-    <string name="you_have_added_all_your_free_catalog_books_deleting_a_book">You have added all your free catalog books. Deleting a book does not free a place.</string>
-    <string name="you_have_added_all_your_free_own_books_deleting_a_book_does">You have added all your free own books. Deleting a book does not free a place.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">You have reached today\'s download limit. Try again tomorrow.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">You have used all contextual translations for this month. New ones start on the 1st.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
     <string name="you_have_used_all_synchronization_hours_for_this_month_new">You have used all synchronization hours for this month. New hours start on the 1st.</string>
     <string name="you_have_used_today_s_questions_more_tomorrow">You have used today\'s questions. More tomorrow.</string>
-    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free books and requests do not renew.</string>
+    <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew.</string>
     <string name="your_answer">your answer</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Your answers and word levels are saved. You can continue this round later.</string>
     <string name="your_audio_and_text_are_sent_to_our_server_to_be">Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.</string>

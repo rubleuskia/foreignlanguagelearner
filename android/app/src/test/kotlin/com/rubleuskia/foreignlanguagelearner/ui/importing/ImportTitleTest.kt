@@ -15,8 +15,7 @@ import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
-import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
-import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.premium.premiumGate
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -48,7 +47,7 @@ class ImportTitleTest {
     val compose = createAndroidComposeRule<ComponentActivity>()
 
     private lateinit var profiles: ProfileScopeManager
-    private val gate = PersonalBookGate(FakePremiumBackend().apply { premium = true })
+    private val gate = premiumGate()
 
     @Before
     fun setUp() {

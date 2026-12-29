@@ -74,7 +74,7 @@ class CloudAlignmentPremiumGateTest {
     private fun screen() = CloudAlignmentViewModel(
         services,
         ApplicationProvider.getApplicationContext<Application>(),
-        PersonalBookGate(backend),
+        PersonalBookGate(backend, backend),
     )
 
     private val limit: LibraryLimit? get() = model.state.value.limit
@@ -129,10 +129,10 @@ class CloudAlignmentPremiumGateTest {
     }
 
     @Test
-    fun aGuestIsAskedToSignIn() {
+    fun aGuestIsLedToPremium() {
         backend.signedIn = false
         val screen = screen()
-        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, limit)
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, limit)
         screen.dismissLimit()
         assertFalse(screen.mayChooseFiles())
     }
@@ -147,5 +147,6 @@ class CloudAlignmentPremiumGateTest {
         screen()
         assertNull(limit)
         assertEquals("succeeded", model.state.value.draft.job?.status)
+        assertTrue(model.state.value.hasRequests)
     }
 }

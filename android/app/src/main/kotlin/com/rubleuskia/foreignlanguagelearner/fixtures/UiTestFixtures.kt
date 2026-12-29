@@ -36,7 +36,7 @@ object UiTestFixtures {
     const val BUILTIN_LIBRARY = "builtin-library"
     const val LEARNING_UX = "learning-ux"
 
-    /** `--book-limit-fixture`: every free own book is used and Premium is not on sale (Debug source set). */
+    /** `--book-limit-fixture`: an account without Premium, which is not on sale (Debug source set). */
     const val BOOK_LIMIT = "book-limit"
 
     /** `--premium-fixture`: the same account with a stand-in Google Play that sells Premium. */
@@ -44,8 +44,8 @@ object UiTestFixtures {
 
     /**
      * `--premium-ended-fixture`: with [BOOK_LIMIT] or [PREMIUM] and [PROGRESSIVE_BOOKS], Premium has ended and a book
-     * of the library is the catalog book [PREMIUM_ENDED_BOOK] that came with it: it holds no free place, so it stays
-     * closed until Premium is bought or the book takes a free place.
+     * of the library is the catalog book [PREMIUM_ENDED_BOOK] that came with it: it stays closed until Premium is
+     * bought.
      */
     const val PREMIUM_ENDED = "premium-ended"
     const val PREMIUM_ENDED_BOOK = "lalka"

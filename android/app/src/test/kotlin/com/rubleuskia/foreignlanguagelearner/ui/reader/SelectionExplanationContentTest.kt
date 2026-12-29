@@ -49,6 +49,7 @@ class SelectionExplanationContentTest {
         onListen = { events.add("listen") },
         onRate = { events.add("rate ${it.title}") },
         onOpenTranslationHelp = { events.add("help") },
+        onSignIn = { events.add("sign-in") },
         onToggleWord = { events.add("word ${it.sourceWord}") },
     )
     private val ready = ExplanationState(
@@ -153,8 +154,19 @@ class SelectionExplanationContentTest {
             ),
         )
         compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.sign-in").assertDoesNotExist()
         compose.onNodeWithTag("preview.translation-settings").performClick()
         assertEquals(listOf("help"), events)
+    }
+
+    /** A guest can sign in right there; without the setting alone an account would not help. */
+    @Test
+    fun aGuestIsOfferedToSignIn() {
+        show(failed(ContextAnalysisError.UNAUTHORIZED))
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.translation-settings").assertExists()
+        compose.onNodeWithTag("preview.sign-in").performClick()
+        assertEquals(listOf("sign-in"), events)
     }
 
     /** Another attempt cannot help: only Premium gives more requests. */

@@ -20,8 +20,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.navigation.compose.rememberNavController
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.di.ProfileServices
-import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
-import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.premium.premiumGate
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
@@ -62,7 +61,7 @@ class LegacyImportScreenTest {
         profiles = MemoryProfile(folder.root).open()
         viewModel = LegacyImportViewModel(
             ProfileServices(profiles),
-            PersonalBookGate(FakePremiumBackend().apply { premium = true }),
+            premiumGate(),
         )
         compose.setContent {
             ForeignLanguageLearnerTheme(darkTheme = false) {

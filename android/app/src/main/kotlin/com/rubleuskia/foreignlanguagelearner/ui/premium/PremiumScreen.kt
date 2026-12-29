@@ -47,13 +47,11 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 
 /**
  * Used free limits of the signed-in account, what Premium adds and, when the backend sells it, the subscription
- * (`PremiumView` on iOS). [limit] is set when a limit stopped the learner; [catalogBook] is the catalog id of the book
- * that did not open because Premium has ended.
+ * (`PremiumView` on iOS). [limit] is set when a limit stopped the learner.
  */
 @Composable
 fun PremiumScreen(
     limit: LibraryLimit? = null,
-    catalogBook: String? = null,
     viewModel: PremiumViewModel = hiltViewModel(),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -71,7 +69,6 @@ fun PremiumScreen(
             restore = viewModel::restore,
             retry = viewModel::retry,
             manage = { uriHandler.openUri(manageSubscriptionUrl(it, packageName)) },
-            keepBook = catalogBook?.let { id -> { viewModel.keepCatalogBook(id) } },
         ),
         signIn = {
             if (account.profile.isGuest) {
@@ -109,39 +106,29 @@ fun PremiumContent(
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.testTag("premium.limit"),
             )
-            if (limit.closesBook) ClosedBookSection(state, limit, actions)
+            if (limit.closesBook) {
+                Text(
+                    stringResource(R.string.your_reading_progress_and_words_are_kept),
+                    modifier = Modifier.testTag("premium.kept"),
+                )
+            }
         }
         if (!state.signedIn) signIn()
         val allowance = state.allowance
         if (state.premium && allowance != null) {
             ActiveSection(allowance, state, actions)
         } else if (allowance != null) {
-            UsedSection(allowance)
+            allowance.modelRequests?.let { UsedSection(it) }
         } else if (state.loading) {
             // Without a title: whether these are the free limits or Premium is what the page is waiting for.
             InlineProgress(stringResource(R.string.loading), Modifier.testTag("premium.loading"))
         }
         OfferSection(state, actions)
         PremiumSection(stringResource(R.string.free)) {
-            Text(stringResource(R.string.n_3_catalog_books_and_3_own_books_for_all_time_books_you))
+            Text(stringResource(R.string.the_books_of_the_catalog_marked_free))
             Text(stringResource(R.string.n_100_contextual_translations_explanations_and_questions_for))
             Text(stringResource(R.string.of_these_up_to_30_questions_about_sentences_a_day))
             Text(stringResource(R.string.the_reader_dictionary_practice_and_on_device_translation))
-        }
-    }
-}
-
-/** Under the reason a catalog book did not open: nothing is lost, and a free place keeps the book without Premium. */
-@Composable
-private fun ClosedBookSection(state: PremiumState, limit: LibraryLimit, actions: PremiumActions) {
-    Text(
-        stringResource(R.string.your_reading_progress_and_words_are_kept),
-        modifier = Modifier.testTag("premium.kept"),
-    )
-    val keep = actions.keepBook
-    if (keep != null && limit == LibraryLimit.PREMIUM_ENDED && state.hasFreeCatalogPlace) {
-        OutlinedButton(onClick = keep, enabled = !state.busy, modifier = Modifier.testTag("premium.keep")) {
-            Text(stringResource(R.string.keep_this_book_for_free))
         }
     }
 }
@@ -168,11 +155,9 @@ private fun ActiveSection(allowance: LibraryAllowance, state: PremiumState, acti
 }
 
 @Composable
-private fun UsedSection(allowance: LibraryAllowance) {
+private fun UsedSection(modelRequests: LibraryAllowance.Shelf) {
     PremiumSection(stringResource(R.string.free_limits_used)) {
-        ShelfRow(R.string.catalog_books, allowance.catalogBooks)
-        ShelfRow(R.string.own_books, allowance.personalBooks)
-        allowance.modelRequests?.let { ShelfRow(R.string.contextual_translations, it) }
+        ShelfRow(R.string.contextual_translations, modelRequests)
     }
 }
 

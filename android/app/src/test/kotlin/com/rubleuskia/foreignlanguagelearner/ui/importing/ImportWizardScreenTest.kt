@@ -104,7 +104,7 @@ class ImportWizardScreenTest {
                     wizard = viewModel(
                         factory = viewModelFactory {
                             initializer {
-                                ImportWizardViewModel(createSavedStateHandle(), ProfileServices(profiles), PersonalBookGate(backend))
+                                ImportWizardViewModel(createSavedStateHandle(), ProfileServices(profiles), PersonalBookGate(backend, backend))
                             }
                         },
                     )

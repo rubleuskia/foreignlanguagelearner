@@ -108,6 +108,9 @@ data class CloudAlignmentState(
     /** The files are frozen once the package was built or the request created. */
     val locked: Boolean get() = draft.packageSHA256 != null || draft.job != null
 
+    /** A book was already sent: its status and result are open without Premium. */
+    val hasRequests: Boolean get() = draft.job != null || jobs.isNotEmpty()
+
     val canUpload: Boolean
         get() = draft.audio != null && draft.text != null && draft.catalogBook == null &&
             draft.title.trim().length in 1..MAXIMUM_TITLE_LENGTH
