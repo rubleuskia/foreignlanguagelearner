@@ -9,21 +9,23 @@ struct PremiumSnapshot: Codable, Equatable, Sendable {
     var premiumExpiresAt: Int?
     /// The catalog books the person keeps without Premium.
     var freeCatalogBooks: [String]
+    /// The numbers of the plans as the backend last gave them: the texts about limits use them also without a connection.
+    var limits: PlanLimits?
     /// Unix seconds of the answer, by the clock of this device.
     var checkedAt: Int
     /// The latest time this device has shown since the answer: a clock set back does not reopen books.
     var clock: Int
 
-    init(premium: Bool, premiumExpiresAt: Int?, freeCatalogBooks: [String], checkedAt: Int, clock: Int) {
+    init(premium: Bool, premiumExpiresAt: Int?, freeCatalogBooks: [String], limits: PlanLimits? = nil, checkedAt: Int, clock: Int) {
         self.premium = premium; self.premiumExpiresAt = premiumExpiresAt; self.freeCatalogBooks = freeCatalogBooks
-        self.checkedAt = checkedAt; self.clock = clock
+        self.limits = limits; self.checkedAt = checkedAt; self.clock = clock
     }
 
     /// The answer of the backend at `time`. It is the newest truth, so the clock starts from it again: a device whose date
     /// was once far ahead by mistake is not held to that date for good.
     init(_ allowance: LibraryAllowance, at time: Int) {
         self.init(premium: allowance.premium, premiumExpiresAt: allowance.premiumExpiresAt,
-                  freeCatalogBooks: allowance.freeCatalogBooks, checkedAt: time, clock: time)
+                  freeCatalogBooks: allowance.freeCatalogBooks, limits: allowance.limits, checkedAt: time, clock: time)
     }
 }
 

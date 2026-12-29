@@ -68,7 +68,7 @@ struct TranslationSetupButton: View {
                 .accessibilityIdentifier("\(identifier).sign-in")
                 .sheet(isPresented: $signsIn, onDismiss: retry) {
                     SignInSheet(title: "Sign in to get translations with context",
-                                message: "Contextual translation with notes on grammar and word use. The first 100 requests are free.")
+                                message: "Contextual translation with notes on grammar and word use.", namesFreeRequests: true)
                 }
             help
         } else { help }

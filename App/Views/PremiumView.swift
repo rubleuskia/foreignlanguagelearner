@@ -1,13 +1,15 @@
 import StoreKit
 import SwiftUI
 
-/// Used free requests of the signed-in account, what Premium adds and, when the backend sells it, the subscription.
+/// What the signed-in account has used, what Premium adds and, when the backend sells it, the subscription. Every number of a
+/// plan comes from the backend (`PlanLimits`); until it has answered once, the page names none.
 struct PremiumView: View {
     /// Set when the learner was stopped by a limit.
     var limit: LibraryLimit? = nil
     @State private var account = AccountModel.shared
     @State private var model = PremiumModel.shared
     @State private var managesSubscription = false
+    @State private var managesStorage = false
 
     var body: some View {
         ScrollViewReader { scroll in form
@@ -21,7 +23,9 @@ struct PremiumView: View {
         .disabled(model.busy)
         .overlay { if model.busy { ProgressView() } }
         .manageSubscriptionsSheet(isPresented: $managesSubscription)
-        .task(id: account.profile.id) { await model.load() }
+        // A book deleted there has freed storage.
+        .sheet(isPresented: $managesStorage, onDismiss: { Task { await model.loadUsage() } }) { CloudStorageView() }
+        .task(id: account.profile.id) { await model.load(); await model.loadUsage() }
     }
 
     private static let messageID = "premium.message"
@@ -40,8 +44,10 @@ struct PremiumView: View {
             if account.profile.isGuest, !model.signedIn { AccountSection() }
             if model.premium { activeSection } else if let requests = model.allowance?.modelRequests {
                 Section {
-                    row("Contextual translations", requests)
-                } header: { Text(AppLanguage.text("Free limits used")) }
+                    Text(AppLanguage.format("Free requests: %d of %d", requests.used, requests.limit)).accessibilityIdentifier("premium.requests")
+                    // Own books synchronized with Premium stay in the cloud after it ends, and can be deleted there.
+                    if let usage = model.usage, usage.storageBytes.used > 0 { storage(usage) }
+                }
             } else if model.loading, model.signedIn || !account.profile.isGuest {
                 // No header: whether these are the free limits or Premium is what the page is waiting for.
                 Section {
@@ -52,9 +58,23 @@ struct PremiumView: View {
                 }
             }
             Section {
-                Text(AppLanguage.text("The whole catalog, any number of own books and 20 hours of audio synchronization a month."))
-                Text(AppLanguage.text("5000 contextual translations, explanations and questions a month."))
-                Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
+                if let limits = model.limits {
+                    Text(AppLanguage.format("The whole catalog, any number of own books and %d hours of audio synchronization a month.", limits.alignmentHours))
+                        .accessibilityIdentifier("premium.gives")
+                    Text(AppLanguage.format("%d contextual translations, explanations and questions a month.", limits.premiumRequests))
+                    Text(AppLanguage.format("Up to %d GB of your own books in the cloud.", limits.storageGigabytes))
+                } else {
+                    Text(AppLanguage.text("The whole catalog and your own books")).accessibilityIdentifier("premium.gives")
+                }
+                // What a buyer has to know stands before the buttons of the purchase, in one row so the plans stay near.
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(AppLanguage.text("Catalog books open while Premium is active. Your own books stay open after it ends."))
+                    if let limits = model.limits {
+                        Text(AppLanguage.format("Up to %d questions a day and %d GB of downloads a day.", limits.questionsPerDay, limits.downloadGigabytesPerDay))
+                        Text(AppLanguage.format("A page of parallel text uses one request for every %d sentences.", limits.pageSentencesPerRequest))
+                    }
+                }
+                .font(.footnote).foregroundStyle(Theme.textSecondary)
                 if let message = model.message {
                     Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier(Self.messageID).id(Self.messageID)
                 }
@@ -69,8 +89,9 @@ struct PremiumView: View {
             } header: { Text("Premium") } footer: { footer }
             Section {
                 Text(AppLanguage.text("The books of the catalog marked “Free”."))
-                Text(AppLanguage.text("100 contextual translations, explanations and questions, for all time."))
-                Text(AppLanguage.text("Of these, up to 30 questions about sentences a day."))
+                if let limits = model.limits {
+                    Text(AppLanguage.format("%d contextual translations, explanations and questions, for all time.", limits.trialRequests))
+                }
                 Text(AppLanguage.text("The reader, dictionary, practice and on-device translation have no limits."))
             } header: { Text(AppLanguage.text("Free")) }
         }.themeRows() }
@@ -83,11 +104,25 @@ struct PremiumView: View {
                 LabeledContent(AppLanguage.text("Paid until"), value: Date(timeIntervalSince1970: TimeInterval(expires))
                     .formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: AppLanguage.current))))
             }
-            if let requests = model.allowance?.modelRequests { row("Contextual translations this month", requests) }
+            if let requests = model.allowance?.modelRequests {
+                Text(AppLanguage.format("Requests this month: %d of %d", requests.used, requests.limit)).accessibilityIdentifier("premium.requests")
+            }
+            if let usage = model.usage {
+                Text(AppLanguage.format("Synchronization hours this month: %@ of %d", usage.hoursUsedText, usage.hoursLimit))
+                    .accessibilityIdentifier("premium.hours")
+                storage(usage)
+            }
             if model.onSale {
                 Button(AppLanguage.text("Manage subscription")) { managesSubscription = true }
             }
         }
+    }
+
+    /// What the person's own books hold of the cloud storage, and the way to the list where one can be deleted.
+    @ViewBuilder private func storage(_ usage: AlignmentUsage) -> some View {
+        Text(AppLanguage.format("Your books in the cloud: %@ of %@", AlignmentUsage.size(usage.storageBytes.used), AlignmentUsage.size(usage.storageBytes.limit)))
+            .accessibilityIdentifier("premium.storage")
+        Button(AppLanguage.text("Manage cloud storage")) { managesStorage = true }.accessibilityIdentifier("premium.manage-storage")
     }
 
     @ViewBuilder private var offer: some View {
@@ -119,39 +154,44 @@ struct PremiumView: View {
     private func title(_ plan: PremiumPlan) -> String {
         AppLanguage.format(plan.period == .year ? "%@ a year" : "%@ a month", plan.price)
     }
-
-    private func row(_ title: String, _ shelf: LibraryAllowance.Shelf) -> some View {
-        LabeledContent(AppLanguage.text(title), value: AppLanguage.format("%d of %d", shelf.used, shelf.limit))
-    }
 }
 
 /// Beside a failure that only Premium fixes (`ContextAnalysisError.needsPremium`), instead of "Retry". `retry` runs when the page
-/// closes with Premium active.
+/// closes with Premium active. Premium is offered only while the backend sells it (`library.purchases`): otherwise the message
+/// of the failure stands alone, with no button that leads nowhere.
 struct PremiumOfferButton: View {
     let identifier: String
     let retry: () -> Void
     @State private var limit: LibraryLimit?
+    @State private var model = PremiumModel.shared
 
     var body: some View {
-        Button("Get Premium", systemImage: "checkmark.seal") { limit = .modelRequests }
-            .accessibilityIdentifier(identifier)
-            .premiumOfferSheet($limit, retry: retry)
-            .modifier(FirstPremiumOffer(needed: true, retry: retry))
+        Group {
+            if model.onSale {
+                Button("Get Premium", systemImage: "checkmark.seal") { limit = .modelRequests }
+                    .accessibilityIdentifier(identifier)
+                    .premiumOfferSheet($limit, retry: retry)
+            }
+        }
+        .modifier(FirstPremiumOffer(needed: true, retry: retry))
     }
 }
 
-/// The first failure for want of Premium after the app starts opens the page by itself; later ones leave it to the button.
+/// The first failure for want of Premium after the app starts opens the page by itself; later ones leave it to the button. The
+/// failure may come before the app has asked what the account may buy, so that is asked for here.
 private struct FirstPremiumOffer: ViewModifier {
     let needed: Bool
     let retry: () -> Void
     @State private var limit: LibraryLimit?
+    @State private var model = PremiumModel.shared
     @MainActor private static var shown = false
 
     func body(content: Content) -> some View {
         content
             .premiumOfferSheet($limit, retry: retry)
-            .onChange(of: needed, initial: true) { _, needed in
-                guard needed, !Self.shown else { return }
+            .task(id: needed) { if needed, model.allowance == nil { await model.refresh() } }
+            .onChange(of: needed && model.onSale, initial: true) { _, offered in
+                guard offered, !Self.shown else { return }
                 Self.shown = true
                 limit = .modelRequests
             }

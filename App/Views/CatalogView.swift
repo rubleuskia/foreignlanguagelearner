@@ -153,7 +153,7 @@ struct CatalogCard: View {
     @State private var model = CatalogModel.shared
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
-            CatalogCover(url: book.coverURL, bundledName: book.prepared?.metadata.coverName)
+            CatalogCover(url: book.trustedCoverURL, bundledName: book.prepared?.metadata.coverName)
                 .overlay(alignment: .bottomLeading) { // the title stands at the top of every cover
                     if model.marksAccess { CatalogAccessBadge(free: !model.needsPremium(book)).padding(6) }
                 }

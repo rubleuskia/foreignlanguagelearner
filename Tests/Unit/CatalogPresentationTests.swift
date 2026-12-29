@@ -64,7 +64,7 @@ final class CatalogCoverLoaderTests: XCTestCase {
             try await Task.sleep(for: .milliseconds(50))
             return try await site.answer()
         }
-        let first = Task { await loader.image(url) }
+        let first = Task { [url] in await loader.image(url) }
         first.cancel()
         let cancelled = await first.value, second = await loader.image(url)
         XCTAssertNil(cancelled)

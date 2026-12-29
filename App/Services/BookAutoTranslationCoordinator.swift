@@ -5,6 +5,10 @@ import SwiftData
 /// One serial worker per open reader. Page changes snapshot eligibility before any result
 /// changes vocabulary; jobs retain their own source identity when audio advances pages.
 /// The parallel-text mode is remembered per book (`ParallelTextSettings`); the options are device-wide.
+///
+/// The sentences of a page that need a translation go to the service in one request (`PageTranslationRequest`), a longer page
+/// in several; the translations are cached and shown per sentence. When the requests of the account run out, the worker sends
+/// nothing more for this book until it is opened again or the account has requests left (`limitReached`).
 @MainActor @Observable final class BookAutoTranslationCoordinator {
     private struct Source: Equatable {
         let itemID: UUID
@@ -36,6 +40,8 @@ import SwiftData
     private struct Failure {
         let job: Job
         let message: String
+        /// Not sent because the requests have run out: asked for again by itself when there are requests, never by "Retry".
+        var limited = false
     }
 
     private(set) var mode: ParallelTextMode = .off
@@ -55,8 +61,11 @@ import SwiftData
     private var lookaheadRanges: [NSRange] = []
     private var processedVisit = false
     private var queue: [Job] = []
-    private var activeJob: Job?
+    /// The sentences of the request that is on its way.
+    private var activeJobs: [Job] = []
     private var failures: [Failure] = []
+    /// The answer that stopped the requests of this book: the free requests, the month or the attempts of the day are used up.
+    private var limit: ContextAnalysisError?
     private var storageError: String?
     private var layoutDirty = false
     @ObservationIgnored private let defaults: UserDefaults
@@ -65,17 +74,39 @@ import SwiftData
     @ObservationIgnored private var sentenceRanges: [NSRange] = []
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var generation = UUID()
+    /// Asks the backend what the account may still use (`GET /v1/me`); `nil` without an answer.
+    @ObservationIgnored private let account: @MainActor () async -> LibraryAllowance?
+    /// The requests left by the answer that last let the worker go on. The same number again proves nothing new: the page was
+    /// refused with it.
+    @ObservationIgnored private var resumeFloor = 0
+    /// The sentences the requests left pay for, by that answer: the next page request is no longer than this.
+    @ObservationIgnored private var affordableSentences: Int?
+    /// The sentences one request pays for, as the backend last gave the number; `nil` when it never did.
+    @ObservationIgnored private let sentencesPerUnit: @MainActor () -> Int?
 
-    init(defaults: UserDefaults = .standard, networkIsUnmetered: @escaping () -> Bool = { NetworkMeter.shared.isUnmetered }) {
+    init(defaults: UserDefaults = .standard, networkIsUnmetered: @escaping () -> Bool = { NetworkMeter.shared.isUnmetered },
+         account: @escaping @MainActor () async -> LibraryAllowance? = {
+             await PremiumModel.shared.refresh()
+             return PremiumModel.shared.allowance
+         },
+         sentencesPerUnit: @escaping @MainActor () -> Int? = { PremiumModel.shared.limits?.pageSentencesPerRequest }) {
         self.defaults = defaults
         self.networkIsUnmetered = networkIsUnmetered
+        self.account = account
+        self.sentencesPerUnit = sentencesPerUnit
     }
 
     var pendingCount: Int {
-        (queue + (activeJob.map { [$0] } ?? [])).filter { isVisible($0) }.count
+        (queue + activeJobs).filter { isVisible($0) }.count
     }
     var blocksManualTurn: Bool { enabled && pendingCount > 0 }
-    var errorMessage: String? { storageError ?? failures.first(where: { isVisible($0.job) })?.message }
+    /// A failure that "Retry" may fix. A used-up limit is not one: see `limitReached`.
+    var errorMessage: String? { storageError ?? failures.first(where: { !$0.limited && isVisible($0.job) })?.message }
+    /// The requests have run out and the visible page lacks translations because of it: the page shows one line in their place.
+    var limitReached: ContextAnalysisError? {
+        guard let limit, failures.contains(where: { $0.limited && isVisible($0.job) }) else { return nil }
+        return limit
+    }
 
     func open(itemID: UUID) {
         guard !isOpen || self.itemID != itemID else { return }
@@ -89,6 +120,23 @@ import SwiftData
         cancelWork()
         isOpen = false; enabled = false; environment = nil; visibleRange = nil; lookaheadRanges = []
         retainedNewForms = []; processedVisit = false
+        // The book opened again asks again.
+        limit = nil; resumeFloor = 0; affordableSentences = nil
+    }
+
+    /// A fresh answer of `GET /v1/me`. After the requests ran out, it lets the worker go on when it shows requests left: a new
+    /// month, a purchase, or the few that a whole page did not fit into. The attempts of a day are not in that answer.
+    func accountAnswered(_ allowance: LibraryAllowance?) {
+        guard let limit, limit != .dailyAttemptsReached, let requests = allowance?.modelRequests,
+              requests.remaining > resumeFloor else { return }
+        resumeFloor = requests.remaining
+        affordableSentences = requests.remaining * max(1, allowance?.limits?.pageSentencesPerRequest ?? 1)
+        self.limit = nil
+        failures.removeAll(where: \.limited)
+        revision += 1
+        guard enabled else { return }
+        processedVisit = false
+        processVisiblePage()
     }
 
     /// The mode is saved for this book; translation starts at once when a page is visible.
@@ -169,8 +217,8 @@ import SwiftData
     func retry() {
         if storageError != nil { storageError = nil; restoreTranslations() }
         guard enabled else { return }
-        let retry = failures.filter { isVisible($0.job) }
-        failures.removeAll { isVisible($0.job) }
+        let retry = failures.filter { !$0.limited && isVisible($0.job) }
+        failures.removeAll { !$0.limited && isVisible($0.job) }
         for failure in retry where !containsJob(failure.job.id) { queue.append(failure.job) }
         startWorker()
     }
@@ -186,7 +234,7 @@ import SwiftData
         return job.environment.source == environment.source && NSIntersectionRange(job.range, visibleRange).length > 0
     }
 
-    private func containsJob(_ id: String) -> Bool { activeJob?.id == id || queue.contains { $0.id == id } }
+    private func containsJob(_ id: String) -> Bool { activeJobs.contains { $0.id == id } || queue.contains { $0.id == id } }
 
     private func processVisiblePage() {
         guard enabled, !processedVisit, let environment, let visibleRange,
@@ -215,11 +263,11 @@ import SwiftData
                     if !queue[index].learns { queue[index] = job }
                     continue
                 }
-                if let active = activeJob, active.id == job.id, active.learns { continue }
+                if activeJobs.contains(where: { $0.id == job.id && $0.learns }) { continue }
                 queue.append(job)
             }
             prioritizeVisible(environment: environment)
-            if options.prefetch, networkIsUnmetered() { queuePrefetch(environment: environment, source: source) }
+            if options.prefetch, limit == nil, networkIsUnmetered() { queuePrefetch(environment: environment, source: source) }
             revision += 1
             startWorker()
         } catch { storageError = ContextAnalysisError.persistence.userMessage }
@@ -264,44 +312,148 @@ import SwiftData
         worker = Task { [weak self] in
             guard let self else { return }
             while self.generation == token, self.enabled, !self.queue.isEmpty {
-                let job = self.queue.removeFirst()
-                self.activeJob = job
-                do {
-                    let cached = try self.cached(job.cacheKey, context: job.environment.context)
-                    let translation: String
-                    if let cached { translation = cached.translation }
-                    else {
-                        let sentence = BookText.inOneLine(job.text)
-                        var request = try ContextAnalysisRequestBuilder.build(.init(
-                            subject: .preview(UUID()), revision: 1, expectedSelectedText: sentence,
-                            context: .init(text: sentence, selection: NSRange(location: 0, length: sentence.utf16.count)),
-                            sourceLanguage: job.environment.source.language, targetLanguage: "ru", translationOnly: true))
-                        request.translationOnly = true
-                        let result = try await job.environment.service.analyze(request)
-                        translation = result.directTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
-                    }
-                    // Providers may ignore cancellation; check the generation before touching storage.
-                    guard self.generation == token, self.enabled, !Task.isCancelled else { break }
-                    guard job.environment.item.modelContext != nil,
-                          job.environment.item.resourceRevision == job.itemRevision,
-                          SourceLanguage.canonical(job.environment.item.sourceLanguageCode) == job.environment.source.language
-                    else { throw ContextAnalysisError.invalidContext }
-                    guard !translation.isEmpty, translation.utf16.count <= ContextAnalysisLimits.maximumSentenceTranslationUTF16
-                    else { throw ContextAnalysisError.invalidOutput }
-                    try self.persist(job, translation: translation)
-                } catch {
-                    guard self.generation == token, self.enabled, !Task.isCancelled else { break }
-                    let message = (error as? ContextAnalysisError) == .inputTooLarge
-                        ? "This sentence is too long for automatic translation."
-                        : (error as? ContextAnalysisError)?.userMessage ?? ContextAnalysisError.persistence.userMessage
-                    // A sentence that failed ahead of time is simply asked for again when its page is visible.
-                    if job.learns { self.failures.append(Failure(job: job, message: message)) }
+                let head = self.queue[0]
+                if self.limit != nil {
+                    // Nothing is sent any more; what is on the device is still shown.
+                    self.queue.removeFirst()
+                    self.finishWithoutRequest(head)
+                } else if PageTranslationRequest.fits(BookText.inOneLine(head.text)) {
+                    guard await self.translatePage(token: token) else { break }
+                } else {
+                    self.queue.removeFirst()
+                    guard await self.translateAlone(head, token: token) else { break }
                 }
-                self.activeJob = nil
+                self.activeJobs = []
                 self.settleLayout()
             }
-            if self.generation == token { self.activeJob = nil; self.worker = nil; self.settleLayout() }
+            if self.generation == token { self.activeJobs = []; self.worker = nil; self.settleLayout() }
         }
+    }
+
+    /// With the requests used up: a visible sentence is shown from the cache or waits for requests, one translated ahead is dropped.
+    private func finishWithoutRequest(_ job: Job) {
+        guard job.learns, let limit else { return }
+        do {
+            guard let cached = try cached(job.cacheKey, context: job.environment.context) else {
+                failures.append(Failure(job: job, message: limit.userMessage, limited: true))
+                revision += 1
+                return
+            }
+            try persist(job, translation: cached.translation)
+        } catch { fail([job], error) }
+    }
+
+    /// The sentences at the head of the queue that belong to one page and fit one request. Those already translated on this
+    /// device are shown at once and not sent. False when the work was cancelled meanwhile.
+    private func translatePage(token: UUID) async -> Bool {
+        let head = queue[0]
+        let page = pageIndex(head)
+        // The same sentence twice on a page is sent once.
+        var slots: [(sentence: String, jobs: [Job])] = []
+        var candidates: [Job] = []
+        var index = 0
+        while index < queue.count {
+            let job = queue[index]
+            guard job.environment.source == head.environment.source, job.learns == head.learns, pageIndex(job) == page,
+                  PageTranslationRequest.fits(BookText.inOneLine(job.text)) else { index += 1; continue }
+            queue.remove(at: index)
+            do {
+                if let cached = try cached(job.cacheKey, context: job.environment.context) {
+                    try persist(job, translation: cached.translation)
+                } else { candidates.append(job) }
+            } catch { fail([job], error) }
+        }
+        candidates.sort { $0.range.location < $1.range.location }
+        for job in candidates {
+            if let slot = slots.firstIndex(where: { $0.jobs[0].cacheKey == job.cacheKey }) { slots[slot].jobs.append(job) }
+            else { slots.append((BookText.inOneLine(job.text), [job])) }
+        }
+        let count = PageTranslationRequest.count(lengths: slots.map { $0.sentence.utf16.count },
+            sentencesPerUnit: sentencesPerUnit(), most: affordableSentences ?? PageTranslationRequest.maximumSentences)
+        // What does not fit this request waits for the next one, before everything else in the queue.
+        queue.insert(contentsOf: slots.dropFirst(count).flatMap(\.jobs), at: 0)
+        slots = Array(slots.prefix(count))
+        guard !slots.isEmpty else { return true }
+        let jobs = slots.flatMap(\.jobs)
+        activeJobs = jobs
+        do {
+            let translations = try await head.environment.service.translatePage(.init(
+                sentences: slots.map(\.sentence), sourceLanguage: head.environment.source.language))
+            // Providers may ignore cancellation; check the generation before touching storage.
+            guard generation == token, enabled, !Task.isCancelled else { return false }
+            guard translations.count == slots.count else { throw ContextAnalysisError.invalidOutput }
+            // The requests left were enough: the next refusal is news again.
+            resumeFloor = 0; affordableSentences = nil
+            for (slot, translation) in zip(slots, translations) {
+                for job in slot.jobs {
+                    do { try store(job, translation: translation.trimmingCharacters(in: .whitespacesAndNewlines)) }
+                    catch { fail([job], error) }
+                }
+            }
+        } catch {
+            guard generation == token, enabled, !Task.isCancelled else { return false }
+            fail(jobs, error)
+        }
+        return true
+    }
+
+    /// A sentence too long for a page request is refused as it was before pages. False when the work was cancelled meanwhile.
+    private func translateAlone(_ job: Job, token: UUID) async -> Bool {
+        activeJobs = [job]
+        do {
+            let translation: String
+            if let cached = try cached(job.cacheKey, context: job.environment.context) { translation = cached.translation }
+            else {
+                let sentence = BookText.inOneLine(job.text)
+                var request = try ContextAnalysisRequestBuilder.build(.init(
+                    subject: .preview(UUID()), revision: 1, expectedSelectedText: sentence,
+                    context: .init(text: sentence, selection: NSRange(location: 0, length: sentence.utf16.count)),
+                    sourceLanguage: job.environment.source.language, targetLanguage: "ru", translationOnly: true))
+                request.translationOnly = true
+                let result = try await job.environment.service.analyze(request)
+                translation = result.directTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            guard generation == token, enabled, !Task.isCancelled else { return false }
+            try store(job, translation: translation)
+        } catch {
+            guard generation == token, enabled, !Task.isCancelled else { return false }
+            fail([job], error)
+        }
+        return true
+    }
+
+    /// Checks that the book is still the one the sentence was read from, and keeps the translation.
+    private func store(_ job: Job, translation: String) throws {
+        guard job.environment.item.modelContext != nil,
+              job.environment.item.resourceRevision == job.itemRevision,
+              SourceLanguage.canonical(job.environment.item.sourceLanguageCode) == job.environment.source.language
+        else { throw ContextAnalysisError.invalidContext }
+        guard !translation.isEmpty, translation.utf16.count <= ContextAnalysisLimits.maximumSentenceTranslationUTF16
+        else { throw ContextAnalysisError.invalidOutput }
+        try persist(job, translation: translation)
+    }
+
+    /// A used-up limit stops the requests of the book and asks the backend once what is left. Any other failure is shown for
+    /// the visible sentences; one translated ahead is simply asked for again when its page is visible.
+    private func fail(_ jobs: [Job], _ error: any Error) {
+        let code = error as? ContextAnalysisError
+        let stops = code?.stopsAutomaticTranslation == true
+        let message = code == .inputTooLarge ? "This sentence is too long for automatic translation."
+            : code?.userMessage ?? ContextAnalysisError.persistence.userMessage
+        for job in jobs where job.learns { failures.append(Failure(job: job, message: message, limited: stops)) }
+        revision += 1
+        guard stops, let code, limit == nil else { return }
+        limit = code
+        guard code != .dailyAttemptsReached else { return }
+        Task { [weak self] in
+            guard let self else { return }
+            self.accountAnswered(await self.account())
+        }
+    }
+
+    /// The page a sentence is translated for: the visible one, or the one ahead it starts on.
+    private func pageIndex(_ job: Job) -> Int {
+        job.learns ? -1 : lookaheadRanges.firstIndex { NSIntersectionRange($0, job.range).length > 0 } ?? lookaheadRanges.count
     }
 
     /// The pager lays the pages out again only once the visible page has nothing pending.
@@ -374,6 +526,6 @@ import SwiftData
 
     private func cancelWork() {
         generation = UUID()
-        worker?.cancel(); worker = nil; queue = []; activeJob = nil; failures = []
+        worker?.cancel(); worker = nil; queue = []; activeJobs = []; failures = []
     }
 }

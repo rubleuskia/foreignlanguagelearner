@@ -285,6 +285,57 @@ import XCTest
         await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))
         XCTAssertEqual(store.boughtFor, [])
     }
+
+    /// Every number of a plan the screens show is the backend's: of this launch, else of the last answer kept on the device.
+    /// A guest who was never online has none, and the screens then name none.
+    func testTheNumbersOfThePlansComeFromTheBackendOrItsLastAnswer() async {
+        let answered = PlanLimits(trialRequests: 150, premiumRequests: 6000, questionsPerDay: 40, pageSentencesPerRequest: 4,
+                                  alignmentHours: 25, alignmentsPerDay: 12, storageGigabytes: 15, downloadGigabytesPerDay: 6)
+        let kept = PlanLimits(trialRequests: 100, premiumRequests: 5000, questionsPerDay: 30, pageSentencesPerRequest: 3,
+                              alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5)
+        var stored: PlanLimits?
+        let backend = PremiumBackend(signedIn: { true }, allowance: {
+            LibraryAllowance(premium: false, premiumExpiresAt: nil, limits: answered)
+        }, activate: { _ in throw URLError(.badServerResponse) })
+        let model = PremiumModel(store: Store(), backend: backend, storedLimits: { stored })
+        XCTAssertNil(model.limits, "Never online: no numbers")
+        stored = kept
+        XCTAssertEqual(model.limits, kept, "Without a connection the last answer stands")
+        await model.load()
+        XCTAssertEqual(model.limits, answered)
+        model.forgetAccount()
+        XCTAssertEqual(model.limits, kept)
+    }
+
+    func testWhatIsUsedOfTheHoursAndTheStorageIsAskedForASignedInAccount() async {
+        let usage = AlignmentUsage(audioSeconds: .init(limit: 72_000, used: 3_600), jobsToday: .init(limit: 10, used: 1),
+                                   storageBytes: .init(limit: 10_000_000_000, used: 500_000_000), hoursResetAt: 2_000_000_000)
+        let world = Backend(account)
+        final class Answers: @unchecked Sendable { var value: AlignmentUsage?; var asked = 0 }
+        let answers = Answers()
+        var backend = world.client
+        backend.usage = { answers.asked += 1; guard let value = answers.value else { throw URLError(.timedOut) }; return value }
+        let model = PremiumModel(store: Store(), backend: backend, storedLimits: { nil })
+        await model.loadUsage()
+        XCTAssertEqual(answers.asked, 0, "Nothing is asked before the account has answered")
+        await model.load()
+        await model.loadUsage()
+        XCTAssertNil(model.usage, "Without an answer the page shows no rows")
+        answers.value = usage
+        await model.loadUsage()
+        XCTAssertEqual(model.usage, usage)
+        answers.value = nil
+        await model.loadUsage()
+        XCTAssertEqual(model.usage, usage, "A failed answer keeps what was shown")
+        model.forgetAccount()
+        XCTAssertNil(model.usage, "It belonged to the account that was open before")
+
+        world.signedIn = false
+        await model.load()
+        let asked = answers.asked
+        await model.loadUsage()
+        XCTAssertEqual(answers.asked, asked, "A guest has nothing in the cloud")
+    }
 }
 
 /// The real StoreKit client against Apple's local StoreKit testing: no App Store, no account and no money.

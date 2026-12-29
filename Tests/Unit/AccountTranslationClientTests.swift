@@ -106,17 +106,97 @@ final class AccountTranslationClientTests: XCTestCase {
     func testOnlyAnAccountOrTheSettingFixesTheseFailures() {
         let others: [ContextAnalysisError] = [.invalidContext, .invalidLanguage, .inputTooLarge, .forbidden, .rateLimited, .networkUnavailable,
             .timeout, .serverError, .cancelled, .busy, .decodingFailure, .invalidOutput, .persistence, .unknown, .cloudOutcomeUnknown,
-            .cloudResultExpired, .trialExhausted, .questionLimitReached, .monthlyLimitReached]
+            .cloudResultExpired, .trialExhausted, .questionLimitReached, .monthlyLimitReached, .dailyAttemptsReached]
         XCTAssertTrue(ContextAnalysisError.missingConfiguration.needsSetup)
         XCTAssertTrue(ContextAnalysisError.unauthorized.needsSetup)
         XCTAssertEqual(others.filter(\.needsSetup), [])
         XCTAssertEqual(others.filter(\.needsPremium), [.trialExhausted])
-        XCTAssertEqual(others.filter { !$0.allowsRetry }, [.trialExhausted, .questionLimitReached, .monthlyLimitReached])
+        XCTAssertEqual(others.filter { !$0.allowsRetry }, [.trialExhausted, .questionLimitReached, .monthlyLimitReached, .dailyAttemptsReached])
+        XCTAssertEqual(others.filter(\.stopsAutomaticTranslation), [.trialExhausted, .monthlyLimitReached, .dailyAttemptsReached],
+                       "A day's questions do not stop the pages")
+    }
+
+    /// The attempts of a day are a limit like the month's: the same text everywhere, and no "Retry".
+    func testTheAttemptsOfADayAreALimitInEveryFeature() async throws {
+        useInterfaceLanguage("en")
+        let refusal = AccountTestHTTP.Step.reply(429, error("DAILY_ATTEMPTS_REACHED"))
+        await assertError(.dailyAttemptsReached) { _ = try await self.client(AccountTestHTTP([refusal])).analyze(try self.request()) }
+        await assertError(.dailyAttemptsReached) { _ = try await self.client(AccountTestHTTP([refusal])).explain(self.word()) }
+        await assertError(.dailyAttemptsReached) {
+            _ = try await self.client(AccountTestHTTP([refusal])).askSentence(.init(sentence: "Kot śpi.", selectedText: "śpi",
+                questionKind: .whyThisForm, question: nil, sourceLanguage: "pl"))
+        }
+        await assertError(.dailyAttemptsReached) {
+            _ = try await self.client(AccountTestHTTP([refusal])).translatePage(.init(sentences: ["Kot śpi."], sourceLanguage: "pl"))
+        }
+        XCTAssertEqual(ContextAnalysisError.dailyAttemptsReached.interfaceText, "Too many requests today. Try again tomorrow.")
+        XCTAssertFalse(ContextAnalysisError.dailyAttemptsReached.needsPremium)
+    }
+
+    // MARK: Page translation
+
+    func testAPageIsOneRequestWithTheExactBody() async throws {
+        let http = AccountTestHTTP([.reply(200, succeeded(["translations": [" Кот спит. ", "Пёс лает."]]))])
+        let translations = try await client(http).translatePage(.init(sentences: ["Kot śpi.", "Pies szczeka."], sourceLanguage: "pl"))
+        XCTAssertEqual(translations, ["Кот спит.", "Пёс лает."], "One for each sentence, in order")
+        let requests = await http.requests
+        XCTAssertEqual(requests.count, 1)
+        XCTAssertEqual(requests[0].httpMethod, "POST")
+        XCTAssertEqual(requests[0].url, api.appending(path: "v1/page-translations"))
+        let key = try XCTUnwrap(requests[0].value(forHTTPHeaderField: "Idempotency-Key"))
+        XCTAssertEqual(UUID(uuidString: key)?.uuidString.lowercased(), key)
+        let body = try json(requests[0])
+        XCTAssertEqual(Set(body.keys), ["schema_version", "sentences", "source_language", "target_language"])
+        XCTAssertEqual(body["schema_version"] as? Int, 1)
+        XCTAssertEqual(body["sentences"] as? [String], ["Kot śpi.", "Pies szczeka."])
+        XCTAssertEqual(body["source_language"] as? String, "pl")
+        XCTAssertEqual(body["target_language"] as? String, "ru")
+    }
+
+    func testAPageAnsweredWithAnotherNumberOfTranslationsIsNotAResult() async throws {
+        let http = AccountTestHTTP([.reply(200, succeeded(["translations": ["Кот спит."]]))])
+        await assertError(.invalidOutput) {
+            _ = try await self.client(http).translatePage(.init(sentences: ["Kot śpi.", "Pies szczeka."], sourceLanguage: "pl"))
+        }
+    }
+
+    func testAPageOverTheLimitsOfTheRouteIsNotSent() async throws {
+        let http = AccountTestHTTP([])
+        let long = String(repeating: "a", count: 1_401)
+        let pages: [([String], ContextAnalysisError)] = [
+            ([], .invalidContext), (["Kot.", "  "], .invalidContext), ([long], .inputTooLarge),
+            (Array(repeating: "Kot.", count: 25), .inputTooLarge),
+            ([String(repeating: "a", count: 1_400), String(repeating: "b", count: 601)], .inputTooLarge)]
+        for (sentences, expected) in pages {
+            await assertError(expected, "\(sentences.count)") {
+                _ = try await self.client(http).translatePage(.init(sentences: sentences, sourceLanguage: "pl"))
+            }
+        }
+        await assertError(.invalidLanguage) { _ = try await self.client(http).translatePage(.init(sentences: ["Kot."], sourceLanguage: "xx")) }
+        let count = await http.requests.count
+        XCTAssertEqual(count, 0)
+        XCTAssertTrue(PageTranslationRequest.fits(Array(repeating: "Kot.", count: 24)))
+        XCTAssertTrue(PageTranslationRequest.fits([String(repeating: "a", count: 1_400), String(repeating: "b", count: 600)]))
+    }
+
+    /// A longer page is cut where the cut costs nothing: at a whole number of units.
+    func testALongPageIsCutAtAWholeNumberOfUnits() {
+        let short = Array(repeating: 10, count: 30)
+        XCTAssertEqual(PageTranslationRequest.count(lengths: short, sentencesPerUnit: 3), 24, "The sentences of one request")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: Array(short.prefix(7)), sentencesPerUnit: 3), 7, "The whole page fits")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: Array(repeating: 300, count: 9), sentencesPerUnit: 3), 6, "2000 units hold six")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: Array(repeating: 280, count: 9), sentencesPerUnit: 3), 6, "Seven fit; six cost the same")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: Array(repeating: 280, count: 9), sentencesPerUnit: nil), 7, "The number is not known")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: [1_400, 1_400, 10], sentencesPerUnit: 3), 1)
+        XCTAssertEqual(PageTranslationRequest.count(lengths: [900, 900, 900], sentencesPerUnit: 3), 2, "Under a unit nothing is cut")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: short, sentencesPerUnit: 3, most: 6), 6, "What the requests left pay for")
+        XCTAssertEqual(PageTranslationRequest.count(lengths: short, sentencesPerUnit: 3, most: 0), 1)
+        XCTAssertEqual(PageTranslationRequest.count(lengths: [], sentencesPerUnit: 3), 0)
     }
 
     func testForbiddenAndLimitResponsesMapToTheirErrors() async throws {
         let cases: [(Int, String, ContextAnalysisError)] = [
-            (403, "OPERATOR_REQUIRED", .forbidden), (403, "TRIAL_EXHAUSTED", .trialExhausted), (429, "ADMISSION_UNAVAILABLE", .rateLimited), (429, "MONTHLY_LIMIT_REACHED", .monthlyLimitReached), (429, "", .rateLimited),
+            (403, "OPERATOR_REQUIRED", .forbidden), (403, "TRIAL_EXHAUSTED", .trialExhausted), (429, "ADMISSION_UNAVAILABLE", .rateLimited), (429, "MONTHLY_LIMIT_REACHED", .monthlyLimitReached), (429, "DAILY_ATTEMPTS_REACHED", .dailyAttemptsReached), (429, "", .rateLimited),
             (409, "IDEMPOTENCY_CONFLICT", .invalidOutput), (400, "INVALID_LANGUAGE", .invalidLanguage),
             (400, "INVALID_SELECTION", .invalidContext), (400, "INVALID_REQUEST", .invalidContext), (413, "BODY_TOO_LARGE", .inputTooLarge),
             (500, "INFRASTRUCTURE_FAILURE", .serverError), (503, "", .serverError)]

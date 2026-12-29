@@ -280,7 +280,6 @@
 "How to get translations" = "How to get translations";
 "Learn how" = "Learn how";
 "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough.";
-"Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Contextual translation with notes on grammar and word use. The first 100 requests are free.";
 "1. Your account" = "1. Your account";
 "Selected text and bounded context are sent through our backend to OpenAI." = "Selected text and bounded context are sent through our backend to OpenAI.";
 "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages.";
@@ -358,15 +357,11 @@
 "Your reading progress and words are kept." = "Your reading progress and words are kept.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "This book is longer than the synchronization hours left this month. New hours start on the 1st.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "You have used all contextual translations for this month. New ones start on the 1st.";
-"5000 contextual translations, explanations and questions a month." = "5000 contextual translations, explanations and questions a month.";
-"100 contextual translations, explanations and questions, for all time." = "100 contextual translations, explanations and questions, for all time.";
-"Of these, up to 30 questions about sentences a day." = "Of these, up to 30 questions about sentences a day.";
 "Get Premium" = "Get Premium";
 "Contextual translations" = "Contextual translations";
 "Contextual translations this month" = "Contextual translations this month";
 "Loading…" = "Loading…";
 "Free limits used" = "Free limits used";
-"The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "The whole catalog, any number of own books and 20 hours of audio synchronization a month.";
 "Another book is being synchronized. Start this one when it is finished." = "Another book is being synchronized. Start this one when it is finished.";
 "Too many synchronization requests today. Try again tomorrow." = "Too many synchronization requests today. Try again tomorrow.";
 "You have reached today's download limit. Try again tomorrow." = "You have reached today's download limit. Try again tomorrow.";
@@ -382,7 +377,6 @@
 "%d audio files" = "%d audio files";
 "Choose text" = "Choose text";
 "Choose audio" = "Choose audio";
-"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month." = "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month.";
 "Create synchronized book" = "Create synchronized book";
 "Try again" = "Try again";
 "A subtitle segment has invalid timestamps." = "A subtitle segment has invalid timestamps.";
@@ -595,7 +589,6 @@
 "Everything is ready" = "Everything is ready";
 "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask.";
 "Sign in to ask about sentences" = "Sign in to ask about sentences";
-"Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free." = "Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free.";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings.";
 "Every book here comes with audio and synchronized text, and needs no account." = "Every book here comes with audio and synchronized text, and needs no account.";
 "The whole catalog" = "The whole catalog";
@@ -629,3 +622,9 @@
 "Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Your cloud storage is full. Delete a book from the cloud to upload a new one.";
 "A book that is being synchronized cannot be deleted yet." = "A book that is being synchronized cannot be deleted yet.";
 "Too many requests today. Try again tomorrow." = "Too many requests today. Try again tomorrow.";
+"%d contextual translations, explanations and questions, for all time." = "%d contextual translations, explanations and questions, for all time.";
+"The first %d requests are free." = "The first %d requests are free.";
+"Contextual translation with notes on grammar and word use." = "Contextual translation with notes on grammar and word use.";
+"Questions about grammar, words and meaning are answered for signed-in learners." = "Questions about grammar, words and meaning are answered for signed-in learners.";
+"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text.";
+"You have no books in the cloud." = "You have no books in the cloud.";

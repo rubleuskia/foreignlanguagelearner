@@ -1033,7 +1033,6 @@
 "How to get translations" = "Как получить переводы";
 "Learn how" = "Как получить";
 "Phrases need a Russian translation before practice. There are three ways to get one; any of them is enough." = "Для тренировки фразе нужен перевод на русский. Получить его можно тремя способами, достаточно любого.";
-"Contextual translation with notes on grammar and word use. The first 100 requests are free." = "Перевод с учётом контекста и пояснениями по грамматике и словам. Первые 100 запросов бесплатны.";
 "1. Your account" = "1. Ваш аккаунт";
 "Selected text and bounded context are sent through our backend to OpenAI." = "Выбранный текст и ограниченный контекст передаются через наш сервер в OpenAI.";
 "Ordinary word translation into Russian works offline with Apple Translate. iOS offers to download the language the first time it is needed; it can also be added in iOS Settings → Apps → Translate → Downloaded languages." = "Обычный перевод слов на русский делает Apple Translate без интернета. При первой необходимости iOS предложит скачать язык; его можно добавить и вручную: Настройки iOS → Приложения → Переводчик → Загруженные языки.";
@@ -1106,15 +1105,11 @@
 "Your reading progress and words are kept." = "Прогресс чтения и слова сохранены.";
 "This book is longer than the synchronization hours left this month. New hours start on the 1st." = "Эта книга длиннее, чем осталось часов синхронизации в этом месяце. Новые появятся 1-го числа.";
 "You have used all contextual translations for this month. New ones start on the 1st." = "Переводы с контекстом на этот месяц закончились. Новые появятся 1-го числа.";
-"5000 contextual translations, explanations and questions a month." = "5000 переводов с контекстом, объяснений и вопросов в месяц.";
-"100 contextual translations, explanations and questions, for all time." = "100 переводов с контекстом, объяснений и вопросов за всё время.";
-"Of these, up to 30 questions about sentences a day." = "Из них до 30 вопросов о предложениях в день.";
 "Get Premium" = "Подключить Premium";
 "Contextual translations" = "Переводы с контекстом";
 "Contextual translations this month" = "Переводы с контекстом в этом месяце";
 "Loading…" = "Загрузка…";
 "Free limits used" = "Использовано бесплатно";
-"The whole catalog, any number of own books and 20 hours of audio synchronization a month." = "Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.";
 "Another book is being synchronized. Start this one when it is finished." = "Сейчас синхронизируется другая книга. Запустите эту, когда она будет готова.";
 "Too many synchronization requests today. Try again tomorrow." = "Сегодня слишком много запросов на синхронизацию. Попробуйте завтра.";
 "You have reached today's download limit. Try again tomorrow." = "Вы достигли дневного лимита скачивания. Попробуйте завтра.";
@@ -1129,7 +1124,6 @@
 "Uploading files…" = "Загрузка файлов…";
 "%d audio files" = "Аудиофайлов: %d";
 "Choose text" = "Выбрать текст";
-"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month." = "Аудио: MP3, M4A или WAV, один или несколько файлов по порядку имён. Текст: TXT или EPUB. Запись должна совпадать с текстом. С Premium синхронизируется до 20 часов аудио в месяц.";
 "Create synchronized book" = "Создать синхронную книгу";
 "Try again" = "Попробовать снова";
 "Your synchronized books" = "Ваши синхронные книги";
@@ -1147,7 +1141,6 @@
 "Audio and text, with synchronization when the package includes it." = "Аудио и текст с синхронизацией, если она есть в пакете.";
 "Cloud alignment" = "Облачная синхронизация";
 "Upload matching book audio and text to create synchronized subtitles and word timings." = "Загрузите аудиокнигу и соответствующий текст, чтобы получить синхронные субтитры и тайминги слов.";
-"TXT or EPUB · MP3, M4A, WAV or audio ZIP · Premium synchronizes up to 20 hours of audio a month" = "TXT или EPUB · MP3, M4A, WAV или ZIP с аудио · с Premium синхронизируется до 20 часов аудио в месяц";
 "1. Choose files" = "1. Выбор файлов";
 "2. Upload artifacts" = "2. Загрузка файлов";
 "3. Generate alignment" = "3. Синхронизация";
@@ -1292,7 +1285,6 @@
 "Everything is ready" = "Всё готово";
 "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Перевод с учётом контекста включён. Выделите слово или фразу в книге и нажмите «Разбор» или «Спросить».";
 "Sign in to ask about sentences" = "Войдите, чтобы задавать вопросы о предложениях";
-"Questions about grammar, words and meaning are answered for signed-in learners. The first 100 requests are free." = "Ответы на вопросы о грамматике, словах и смысле доступны после входа. Первые 100 запросов бесплатны.";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "Копия хранит карточки словаря, изученные слова, позиции чтения и настройки. Текста книг и записей в ней нет.";
 "Every book here comes with audio and synchronized text, and needs no account." = "Здесь у каждой книги есть аудио и синхронизированный текст, а аккаунт не нужен.";
 "The whole catalog" = "Весь каталог";
@@ -1327,3 +1319,9 @@
 "Your cloud storage is full. Delete a book from the cloud to upload a new one." = "Облачное хранилище заполнено. Удалите книгу из облака, чтобы загрузить новую.";
 "A book that is being synchronized cannot be deleted yet." = "Книгу нельзя удалить, пока она синхронизируется.";
 "Too many requests today. Try again tomorrow." = "Сегодня слишком много запросов. Попробуйте завтра.";
+"%d contextual translations, explanations and questions, for all time." = "%d переводов с контекстом, объяснений и вопросов за всё время.";
+"The first %d requests are free." = "Первые %d запросов бесплатны.";
+"Contextual translation with notes on grammar and word use." = "Перевод с учётом контекста и пояснениями по грамматике и словам.";
+"Questions about grammar, words and meaning are answered for signed-in learners." = "Ответы на вопросы о грамматике, словах и смысле доступны после входа.";
+"Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Аудио: MP3, M4A или WAV, один или несколько файлов по порядку имён. Текст: TXT или EPUB. Запись должна совпадать с текстом.";
+"You have no books in the cloud." = "В облаке нет ваших книг.";

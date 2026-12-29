@@ -13,11 +13,10 @@ final class CloudAlignmentFlowTests: XCTestCase {
         let limit = app.descendants(matching: .any)["premium.limit"].firstMatch
         XCTAssertTrue(limit.waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["premium.limit"].label, "Synchronizing your own audio and text is part of Premium.")
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 5))
-        if !yearly.isHittable { app.swipeUp() }
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         app.buttons["premium.done"].tap()
         let text = app.buttons["alignment.text"]
         XCTAssertTrue(text.waitForExistence(timeout: 10), "The window that was asked for opens after the purchase")

@@ -44,7 +44,7 @@ final class CatalogNavigationFlowTests: XCTestCase {
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         capture(app, "Book after the sign-in")
         add.tap()
-        XCTAssertTrue(app.buttons["premium.buy.yearly"].waitForExistence(timeout: 10), "An account without Premium")
+        XCTAssertTrue(app.premiumPlan().exists, "An account without Premium")
         app.buttons["premium.done"].tap()
         XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 5))
         app.openSettings()

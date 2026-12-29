@@ -7,6 +7,8 @@ struct PremiumBackend: Sendable {
     var allowance: @Sendable () async throws -> LibraryAllowance?
     /// Sends a signed purchase and returns the allowance it gives.
     var activate: @Sendable (String) async throws -> LibraryAllowance
+    /// The synchronization hours and the cloud storage the account has used (`GET /v1/book-alignments/usage`).
+    var usage: @Sendable () async throws -> AlignmentUsage? = { nil }
 
     static let live: PremiumBackend = {
         #if DEBUG
@@ -15,7 +17,8 @@ struct PremiumBackend: Sendable {
         let service = CloudAlignmentService()
         return PremiumBackend(signedIn: { await AccountModel.shared.hasCatalogAccess() },
                               allowance: { try await service.libraryAllowance() },
-                              activate: { try await service.activatePurchase($0) })
+                              activate: { try await service.activatePurchase($0) },
+                              usage: { try await service.usage() })
     }()
 }
 
@@ -27,6 +30,8 @@ final class PremiumModel {
 
     private(set) var signedIn = false
     private(set) var allowance: LibraryAllowance?
+    /// What the account has used of the synchronization hours and of the cloud storage; `nil` until the backend has answered.
+    private(set) var usage: AlignmentUsage?
     private(set) var plans: [PremiumPlan] = []
     private(set) var busy = false
     /// Paid, but the backend has not confirmed it yet.
@@ -48,20 +53,26 @@ final class PremiumModel {
     /// Purchases are configured on the backend.
     var onSale: Bool { allowance?.purchases != nil }
 
+    /// The numbers of the plans: from the answer of this launch, else as the backend last gave them to this profile. `nil` for a
+    /// guest and before the first answer: the texts then name no numbers.
+    var limits: PlanLimits? { allowance?.limits ?? storedLimits() }
+
     /// The line under "Get Premium" in Settings: what it gives.
     var status: String { AppLanguage.text(premium ? "Premium is active" : "The whole catalog and your own books") }
 
     private let store: any PurchaseStore
     private let backend: PremiumBackend
+    private let storedLimits: @MainActor () -> PlanLimits?
     private var listener: Task<Void, Never>?
 
-    init(store: (any PurchaseStore)? = nil, backend: PremiumBackend = .live) {
+    init(store: (any PurchaseStore)? = nil, backend: PremiumBackend = .live,
+         storedLimits: @escaping @MainActor () -> PlanLimits? = { CatalogBookLock.shared.snapshot()?.limits }) {
         #if DEBUG
         self.store = store ?? (PremiumUIFixture.enabled ? PremiumUIFixture.shared.store : StoreKitPurchaseStore())
         #else
         self.store = store ?? StoreKitPurchaseStore()
         #endif
-        self.backend = backend
+        self.backend = backend; self.storedLimits = storedLimits
     }
 
     /// Loads what the account may use and, when Premium is on sale, the prices.
@@ -92,8 +103,17 @@ final class PremiumModel {
         return signedIn
     }
 
+    /// The hours and the storage are an addition to the Premium page, asked for after `load` so the prices do not wait for them:
+    /// without an answer their rows keep what they showed. An operator, who has no limits, is not asked.
+    func loadUsage() async {
+        guard signedIn, allowance != nil else { usage = nil; return }
+        let session = session
+        let value = try? await backend.usage()
+        if session == self.session, let value { usage = value }
+    }
+
     /// What was loaded belongs to the account that was open before.
-    func forgetAccount() { session += 1; allowance = nil; plans = []; message = nil; unconfirmed = false; pending = nil }
+    func forgetAccount() { session += 1; allowance = nil; usage = nil; plans = []; message = nil; unconfirmed = false; pending = nil }
 
     private static var waiting: String { AppLanguage.text("The purchase is waiting for approval. Premium turns on after it is approved.") }
     private static var notConfirmed: String {

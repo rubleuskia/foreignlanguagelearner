@@ -11,6 +11,8 @@ struct CloudAlignmentView: View {
     @State private var confirmingReset = false
     /// Why files cannot be chosen now: own files are synchronized only with Premium.
     @State private var obstacle: LibraryLimit?
+    @State private var managesStorage = false
+    @State private var premium = PremiumModel.shared
     private let languages = ["en", "fr", "es", "de", "it", "pl"]
     private let gate = PersonalBookGate.live
 
@@ -27,7 +29,7 @@ struct CloudAlignmentView: View {
                     fileRow(model.draft.textName, empty: "Choose text", symbol: "doc.text") { choose(audio: false) }
                         .accessibilityIdentifier("alignment.text")
                 } footer: {
-                    Text(AppLanguage.text("Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text. Premium synchronizes up to 20 hours of audio a month."))
+                    Text(filesNote)
                 }.disabled(model.locked || model.working)
                 Section {
                     TextField("Book title", text: $model.draft.title)
@@ -55,6 +57,13 @@ struct CloudAlignmentView: View {
                     }
                 }
                 if model.working { ProgressView(AppLanguage.text(model.activity)) }
+                if model.storageFull {
+                    // After a book is deleted there, "Create synchronized book" sends the same files again.
+                    Section {
+                        Text(CloudStorageProblem.full.interfaceText).foregroundStyle(.red).accessibilityIdentifier("alignment.storage-full")
+                        Button(AppLanguage.text("Manage cloud storage")) { managesStorage = true }.accessibilityIdentifier("alignment.manage-storage")
+                    }
+                }
                 if let error = model.statusError {
                     Section {
                         Text(error).foregroundStyle(.red).accessibilityIdentifier("alignment.status-error")
@@ -83,6 +92,8 @@ struct CloudAlignmentView: View {
             .errorBanner(model.error, identifier: "alignment.error")
             .navigationTitle(AppLanguage.text("Audio and text"))
             .libraryLimitSheet($model.limit)
+            .sheet(isPresented: $managesStorage) { CloudStorageView() }
+            .announcesError(model.storageFull ? CloudStorageProblem.full.interfaceText : nil)
             .task {
                 obstacle = await gate.obstacle(.synchronization)
                 // The status of a book already sent stays reachable after Premium has ended.
@@ -122,6 +133,13 @@ struct CloudAlignmentView: View {
                 } while !Task.isCancelled
             }
         }
+    }
+
+    /// The hours are named only when the backend has given them.
+    private var filesNote: String {
+        let files = AppLanguage.text("Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text.")
+        guard let hours = premium.limits?.alignmentHours else { return files }
+        return files + " " + AppLanguage.format("Premium synchronizes up to %d hours of audio a month.", hours)
     }
 
     /// Opens the file picker, or the Premium page for an account without Premium.

@@ -12,8 +12,14 @@ final class BookRedesignFlowTests: XCTestCase {
         direct.tap()
         let slider = app.sliders.firstMatch
         XCTAssertTrue(slider.waitForExistence(timeout: 10))
-        slider.adjust(toNormalizedSliderPosition: 0.5)
-        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
+        // On a loaded machine the drag of XCUITest stops short of the middle or misses the thumb, so any place inside the chapter will do.
+        let inside = app.staticTexts.matching(NSPredicate(format: "label MATCHES %@", "0:(0[1-9]|1[0-9])")).firstMatch
+        for _ in 0..<3 where !inside.exists {
+            slider.adjust(toNormalizedSliderPosition: 0.5)
+            _ = inside.waitForExistence(timeout: 2)
+        }
+        XCTAssertTrue(inside.exists, "The slider moves the position")
+        let position = inside.label
         app.navigationBars.buttons.firstMatch.tap()
         app.staticTexts["Reading vocabulary story"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["О книге"].waitForExistence(timeout: 5))
@@ -22,7 +28,7 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertTrue(resume.exists)
         capture(app, "Redesign — Book details")
         resume.tap()
-        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts[position].waitForExistence(timeout: 5), "The saved position is \(position)")
         app.navigationBars.buttons.firstMatch.tap()
         let second = app.buttons["book.chapter.two"]
         for _ in 0..<6 where !second.isHittable { app.swipeUp() }
@@ -172,14 +178,13 @@ final class BookRedesignFlowTests: XCTestCase {
         app.launch()
         app.buttons["library.upload"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["premium.limit"].firstMatch.waitForExistence(timeout: 10))
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["premium.buy.monthly"].exists)
+        XCTAssertTrue(app.premiumPlan("premium.buy.monthly").exists)
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         XCTAssertTrue(yearly.label.contains("39.99") && yearly.label.contains("3.33"), yearly.label)
         capture(app, "Premium — Plans")
-        if !yearly.isHittable { app.swipeUp() }
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         XCTAssertFalse(app.descendants(matching: .any)["premium.limit"].firstMatch.exists)
         capture(app, "Premium — Active")
         app.buttons["premium.done"].tap()
@@ -232,11 +237,10 @@ final class BookRedesignFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["Next page"].exists)
 
         open.tap()
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 10))
-        if !yearly.isHittable { app.swipeUp() }
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         app.buttons["premium.done"].tap()
         XCTAssertTrue(app.buttons["Next page"].waitForExistence(timeout: 10), "The book opens after the purchase")
         XCTAssertTrue(app.navigationBars["Text example"].exists)
@@ -287,7 +291,9 @@ final class BookRedesignFlowTests: XCTestCase {
         let loading = app.descendants(matching: .any)["premium.loading"].firstMatch
         XCTAssertTrue(loading.waitForExistence(timeout: 3))
         capture(app, "Premium — Loading")
-        XCTAssertTrue(app.staticTexts["Contextual translations"].waitForExistence(timeout: 10))
+        let requests = app.staticTexts["premium.requests"]
+        XCTAssertTrue(requests.waitForExistence(timeout: 10))
+        XCTAssertEqual(requests.label, "Free requests: 40 of 100")
         XCTAssertFalse(loading.exists)
     }
 
