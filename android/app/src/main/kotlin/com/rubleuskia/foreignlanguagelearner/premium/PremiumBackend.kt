@@ -1,6 +1,5 @@
 package com.rubleuskia.foreignlanguagelearner.premium
 
-import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
@@ -50,8 +49,7 @@ class AccountPremiumBackend @Inject constructor(
         } catch (@Suppress("SwallowedException") error: AccountSessionException) {
             null
         } ?: return null
-        val signedIn = AccountProfile.google(credentials.subject, credentials.email, credentials.name)
-        return profile.id.takeIf { it == signedIn.id }
+        return profile.id.takeIf { it == credentials.profile.id }
     }
 
     override suspend fun allowance(): LibraryAllowance? = client.libraryAllowance()

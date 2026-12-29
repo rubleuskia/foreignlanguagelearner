@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.translation
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionContext
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
@@ -511,6 +512,7 @@ class AccountTranslationClientTest {
             apiURL = server.url(
                 "/",
             ).toString(),
+            provider = SignInProvider.GOOGLE,
             subject = "subject", email = "user@example.com", name = null,
             isOperator = true, accessToken = "access", refreshToken = "refresh", expiresAt = System.currentTimeMillis() + 900_000,
         ),

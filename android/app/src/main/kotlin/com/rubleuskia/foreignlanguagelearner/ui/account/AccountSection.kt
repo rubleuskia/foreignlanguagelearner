@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.Localize
 import com.rubleuskia.foreignlanguagelearner.ui.common.PrimaryAction
@@ -146,8 +147,27 @@ fun AccountAvatar(profile: AccountProfile, size: Dp, modifier: Modifier = Modifi
     }
 }
 
+/** "Sign in with Google" (`account.google`) or "Sign in with Apple" (`account.apple`), through the same hosted login. */
+@Composable
+private fun SignInButton(
+    provider: SignInProvider,
+    compact: Boolean,
+    enabled: Boolean,
+    onSignIn: (SignInProvider) -> Unit,
+) {
+    val label = stringResource(
+        if (provider == SignInProvider.APPLE) R.string.sign_in_with_apple else R.string.sign_in_with_google,
+    )
+    val modifier = Modifier.testTag("account.${provider.key}")
+    if (compact) {
+        OutlinedButton(onClick = { onSignIn(provider) }, enabled = enabled, modifier = modifier) { Text(label) }
+    } else {
+        PrimaryAction(label, onClick = { onSignIn(provider) }, enabled = enabled, modifier = modifier)
+    }
+}
+
 /**
- * Sign in with Google for the guest; switch, sign out, delete local data and delete the account. [compact] is the
+ * Sign in with Google or Apple for the guest; switch, sign out, delete local data and delete the account. [compact] is the
  * Settings form (text buttons); the account screen uses full-width buttons.
  */
 @Composable
@@ -159,23 +179,8 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
     val enabled = !state.busy
     Column(modifier.fillMaxWidth()) {
         if (profile.isGuest) {
-            val label = stringResource(R.string.sign_in_with_google)
-            if (compact) {
-                OutlinedButton(
-                    onClick = actions.signIn,
-                    enabled = enabled,
-                    modifier = Modifier.testTag("account.google"),
-                ) {
-                    Text(label)
-                }
-            } else {
-                PrimaryAction(
-                    label,
-                    onClick = actions.signIn,
-                    enabled = enabled,
-                    modifier = Modifier.testTag("account.google"),
-                )
-            }
+            // Both providers, as on iOS: an account made with Apple on an iPhone is reached only through Apple.
+            for (provider in SignInProvider.entries) SignInButton(provider, compact, enabled, actions.signIn)
         } else {
             if (!state.cloudSession) {
                 Text(
@@ -186,7 +191,11 @@ fun AccountControls(state: AccountUiState, actions: AccountActions, compact: Boo
                 )
             }
             val switchLabel = stringResource(
-                if (state.cloudSession) R.string.switch_google_account else R.string.sign_in_again,
+                when {
+                    !state.cloudSession -> R.string.sign_in_again
+                    profile.provider == AccountProfile.Provider.APPLE -> R.string.switch_account
+                    else -> R.string.switch_google_account
+                },
             )
             if (compact) {
                 OutlinedButton(

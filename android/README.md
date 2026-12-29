@@ -121,8 +121,8 @@ opens the Hilt `ProfileComponent` for the active profile (its Room database and 
 a switch.
 
 `AccountModel` (`app/ui/account`) decides which profile is open: at launch the account stored under
-`account.active-profile.v1` (else the account of a kept Cognito session, else the guest), after a sign-in the Google
-account's profile, after a sign-out the guest. A switch first takes every screen away and clears its view models
+`account.active-profile.v1` (else the account of a kept Cognito session, else the guest), after a sign-in the profile of
+the Google or Apple account (`SignInProvider` in `core`; the two buttons of `AccountControls`), after a sign-out the guest. A switch first takes every screen away and clears its view models
 (`ProfileScreens`; "Switching account…" shows instead), then closes the scope, moves the guest's data when asked, records
 the profile, opens the new scope and builds the screens anew: the learner returns to the account page and sees the
 result there. The close waits for work started with `launchToTheEnd` or `keepingProfileOpen` (last saves of a screen,

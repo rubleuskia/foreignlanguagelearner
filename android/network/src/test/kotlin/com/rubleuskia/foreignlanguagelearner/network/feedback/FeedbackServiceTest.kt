@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.feedback
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.json
@@ -24,7 +25,7 @@ class FeedbackServiceTest {
         val credentials = AccountCredentials(
             "client",
             server.url("/").toString(),
-            "s", null, null, false, "access", "refresh", System.currentTimeMillis() + 900_000,
+            SignInProvider.GOOGLE, "s", null, null, false, "access", "refresh", System.currentTimeMillis() + 900_000,
         )
         val session = AccountTestSupport.session(
             server,

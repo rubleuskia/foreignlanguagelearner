@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.credentials
@@ -12,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import kotlinx.coroutines.async
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.yield
+import kotlinx.serialization.json.Json
 import okhttp3.mockwebserver.MockWebServer
 import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
@@ -92,7 +95,8 @@ class AccountSessionTest {
             )
             val session = session(server, store, client)
             val identity = session.signIn(code = "C", verifier = "V")
-            assertEquals(GoogleIdentity("107", "operator@example.com", "Op"), identity)
+            assertEquals(AccountIdentity(SignInProvider.GOOGLE, "107", "operator@example.com", "Op"), identity)
+            assertEquals(SignInProvider.GOOGLE, store.value?.provider)
             assertEquals("new-refresh", store.value?.refreshToken)
             assertEquals(groups.isNotEmpty(), session.isOperator())
             val request = server.takeRequest() // No role probe: authority stays with the backend.
@@ -108,6 +112,44 @@ class AccountSessionTest {
             )
         }
         assertEquals(2, server.requestCount)
+    }
+
+    /**
+     * The same hosted login with `identity_provider=SignInWithApple`: the profile is Apple's, the one the iPhone opens for
+     * the same Apple Account, and a refresh keeps whose session it is.
+     */
+    @Test fun signInWithAppleKeepsAnAppleSession() = runTest {
+        val store = MemoryAccountCredentialStore()
+        val apple = idToken(groups = emptyList(), provider = "SignInWithApple")
+        server.enqueue(
+            json("""{"access_token":"access","refresh_token":"refresh","id_token":"$apple","expires_in":1}"""),
+        )
+        val session = session(server, store, client)
+        val identity = session.signIn(code = "C", verifier = "V")
+        assertEquals(AccountIdentity(SignInProvider.APPLE, "107", "operator@example.com", "Op"), identity)
+        assertEquals(
+            AccountProfile.account(SignInProvider.APPLE, "107", "operator@example.com", "Op"),
+            identity.profile,
+        )
+        assertTrue(identity.profile.id.startsWith("apple-"))
+        assertEquals(identity.profile, store.value?.profile)
+
+        // The token has expired: the refresh answers without identities, as Cognito does for a linked user.
+        server.enqueue(
+            json("""{"access_token":"new-access","id_token":"${idToken(identities = false)}","expires_in":900}"""),
+        )
+        assertEquals("new-access", session.lease().token)
+        assertEquals(SignInProvider.APPLE, store.value?.provider)
+        assertEquals("107", store.value?.subject)
+    }
+
+    /** The stored session names its provider in the words of iOS. */
+    @Test fun theStoredSessionNamesItsProvider() {
+        val json = Json { ignoreUnknownKeys = true }
+        val stored = credentials(server).copy(provider = SignInProvider.APPLE)
+        val text = json.encodeToString(AccountCredentials.serializer(), stored)
+        assertTrue(text, text.contains(""""provider":"apple""""))
+        assertEquals(stored, json.decodeFromString(AccountCredentials.serializer(), text))
     }
 
     @Test fun signInWithoutGoogleIdentityIsNotSaved() = runTest {

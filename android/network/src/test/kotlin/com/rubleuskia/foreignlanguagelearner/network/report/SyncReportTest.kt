@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.report
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
@@ -108,7 +109,7 @@ class SyncReportTest {
             server.url(
                 "/",
             ).toString(),
-            "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
+            SignInProvider.GOOGLE, "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
         )
         val session = AccountTestSupport.session(
             server,
@@ -150,7 +151,7 @@ class SyncReportTest {
         val credentials = AccountCredentials(
             "client",
             server.url("/").toString(),
-            "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
+            SignInProvider.GOOGLE, "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
         )
         val session = AccountTestSupport.session(
             server,

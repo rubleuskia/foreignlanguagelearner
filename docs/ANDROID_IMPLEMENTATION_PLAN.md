@@ -265,7 +265,7 @@ Material 3 вместо стекла iOS 26 и capsule-кнопок; sheet-ы �
 
 ### 4.5 Чего на Android нет и не будет
 
-- Sign in with Apple: его нет и на iOS (только entitlement); на Android не требуется.
+- Sign in with Apple: с 2026-12-30 есть, через тот же hosted login Cognito, что и Google ([аккаунты](ACCOUNTS.md#sign-in)).
 - Экзамены: заморожены.
 - Старый плист-кэш `VocabularyPositions-v1` и `Caches/BookCatalog/metadata.json` — локальные кэши, не переносимые; на Android свой формат.
 

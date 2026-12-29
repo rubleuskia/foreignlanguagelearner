@@ -24,6 +24,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   decision of 2026-12-21 in `knowledgebase/DECISIONS.md`.
 - [x] **Add Sign in with Apple next to Google in the code.** App Store Review Guideline 4.8 requires an equivalent privacy-focused login
   when a third-party login is offered. Done 2026-12-24 for the iOS app, the CDK stack and Cloud Control. See [accounts](ACCOUNTS.md#sign-in).
+- [ ] **Sign in with Apple on a real Android device against the live pool:** sign in with an Apple Account that already has an account
+  from the iPhone (the same books of the cloud and the same Premium must appear), once with "Hide My Email", sign out, sign in again,
+  use "Switch account", and delete a test account (the notice must say how to stop using Apple with the app). Why: the Android button
+  (2026-12-30) uses the same app client and callback as iOS and is tested with stand-ins only; Apple's page in a Chrome Custom Tab and
+  the return through `fll://operator/callback` were not tried.
 - [x] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
   portal, put the key in Secrets Manager, set the four `appleSignIn…` settings and deploy `OperatorStack`:
   [the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Then sign in on a device with a real Apple Account, once with

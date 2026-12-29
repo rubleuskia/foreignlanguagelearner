@@ -4,9 +4,10 @@ import android.content.Context
 import android.content.Intent
 import android.util.Log
 import com.rubleuskia.foreignlanguagelearner.BuildConfig
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountIdentity
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
-import com.rubleuskia.foreignlanguagelearner.network.account.GoogleIdentity
 import com.rubleuskia.foreignlanguagelearner.ui.account.AccountModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.serialization.SerialName
@@ -51,7 +52,7 @@ class LiveTestSession @Inject constructor(
     companion object {
         const val EXTRA = "live-test-session"
         const val FILE_NAME = "live-test-session.json"
-        val identity = GoogleIdentity(subject = "live-test", email = null, name = "Live test")
+        val identity = AccountIdentity(SignInProvider.GOOGLE, subject = "live-test", email = null, name = "Live test")
         private const val TAG = "Login"
         private const val MILLIS_PER_SECOND = 1_000L
 

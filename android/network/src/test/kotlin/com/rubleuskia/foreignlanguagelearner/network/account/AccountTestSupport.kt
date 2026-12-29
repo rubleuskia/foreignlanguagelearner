@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
@@ -19,6 +20,7 @@ object AccountTestSupport {
     fun credentials(server: MockWebServer, expired: Boolean = true, isOperator: Boolean = true): AccountCredentials = AccountCredentials(
         clientID = CLIENT_ID,
         apiURL = server.url("/").toString(),
+        provider = SignInProvider.GOOGLE,
         subject = "107",
         email = EMAIL,
         name = null,
@@ -34,9 +36,15 @@ object AccountTestSupport {
         client: OkHttpClient = HttpExchange.client(20),
     ): AccountSession = AccountSession(config(server), store, client)
 
-    fun idToken(email: String = EMAIL, groups: List<String> = listOf("operator"), identities: Boolean = true): String {
-        val identityList = if (identities) """[{"userId":"107","providerName":"Google","providerType":"Google"}]""" else "[]"
-        val payload = """{"email":"$email","name":"Op","cognito:username":"Google_107",""" +
+    fun idToken(
+        email: String = EMAIL,
+        groups: List<String> = listOf("operator"),
+        identities: Boolean = true,
+        provider: String = "Google",
+    ): String {
+        val identityList =
+            if (identities) """[{"userId":"107","providerName":"$provider","providerType":"$provider"}]""" else "[]"
+        val payload = """{"email":"$email","name":"Op","cognito:username":"${provider}_107",""" +
             """"cognito:groups":${groups.joinToString(",", "[", "]") { "\"$it\"" }},"identities":$identityList}"""
         return "e30." + Base64Url.encode(payload.toByteArray()) + ".sig"
     }

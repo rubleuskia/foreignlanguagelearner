@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.cloud
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
 import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
 import com.rubleuskia.foreignlanguagelearner.core.premium.PlanLimits
@@ -38,7 +39,7 @@ class CloudAlignmentClientTest {
             server.url(
                 "/",
             ).toString(),
-            "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
+            SignInProvider.GOOGLE, "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
         )
         val session = AccountTestSupport.session(server, MemoryAccountCredentialStore(credentials), http)
         val downloads =
