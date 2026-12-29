@@ -36,7 +36,10 @@ data class CatalogBook(
         const val READY_SHELF = "ready"
         const val READY_SOURCE_URL = "https://wolnelektury.pl/"
 
-        /** The built-in [book]; its [twin] in the open catalog gives what the built-in library does not know of it. */
+        /**
+         * The built-in [book]; its [twin] in the open catalog gives what the built-in library does not know of it. The
+         * cover is the one the library names (`coverURL` of its metadata), else the twin's.
+         */
         fun ready(book: LibraryBook, twin: CatalogBook? = null): CatalogBook = CatalogBook(
             id = book.id,
             title = book.title,
@@ -44,7 +47,7 @@ data class CatalogBook(
             author = book.metadata.author ?: "",
             genres = twin?.genres.orEmpty(),
             shelves = listOf(READY_SHELF) + twin?.shelves.orEmpty(),
-            coverURL = twin?.coverURL,
+            coverURL = book.metadata.coverURL ?: twin?.coverURL,
             duration = twin?.duration.orEmpty(),
             chapterCount = book.metadata.chapterCount ?: 0,
             parentID = null,

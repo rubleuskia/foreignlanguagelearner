@@ -39,7 +39,7 @@ class MissingTranslationDockTest {
             MaterialTheme {
                 Box(Modifier.width(WIDTH).testTag("room")) {
                     ReaderSelectionDock(
-                        selection = ReaderTextSelection("kot", Utf16Range(0, 3), 0, null),
+                        selection = ReaderTextSelection(WORD, Utf16Range(0, WORD.length), 0, null),
                         quickTranslation = translation.value,
                         inDictionary = false,
                         canAdd = true,
@@ -59,7 +59,7 @@ class MissingTranslationDockTest {
 
     @Test
     fun theReasonIsNamedAndTheLanguagesCanBeDownloaded() {
-        show(smallestWidth = 360)
+        show(smallestWidth = PHONE)
         compose.onAllNodesWithTag("reader.selection.no-translation").assertCountEquals(0)
         for ((missing, buttons) in listOf(
             MissingTranslation.LANGUAGES to 1,
@@ -83,15 +83,21 @@ class MissingTranslationDockTest {
     @Test
     fun aTabletShowsTheTextInTheMiddle() {
         translation.value = QuickTranslation("кот")
-        show(smallestWidth = 600)
+        show(smallestWidth = TABLET)
+        // The screen of the test may be narrower than the room asked for: the middle is that of the room it got.
+        val room = compose.onNodeWithTag("room").getBoundsInRoot()
+        val center = (room.left + room.right) / 2
         for (tag in listOf("reader.selection.text", "reader.selection.translation")) {
             val bounds = compose.onNodeWithTag(tag).getBoundsInRoot()
             val middle = (bounds.left + bounds.right) / 2
-            assertTrue("$tag: $bounds", middle in WIDTH / 2 - 1.dp..WIDTH / 2 + 1.dp)
+            assertTrue("$tag: $bounds in $room", middle in center - 1.dp..center + 1.dp)
         }
     }
 
     private companion object {
         val WIDTH = 500.dp
+        const val WORD = "kot"
+        const val PHONE = 360
+        const val TABLET = 600
     }
 }

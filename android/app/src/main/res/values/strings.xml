@@ -5,9 +5,11 @@
     <string name="a_backup_keeps_dictionary_cards_studied_words_reading">Копия хранит карточки словаря, изученные слова, позиции чтения и настройки. Текста книг и записей в ней нет.</string>
     <string name="a_book_must_contain_1_100_tracks">В книге должно быть от 1 до 100 дорожек.</string>
     <string name="a_book_must_contain_at_least_one_track">В книге должна быть хотя бы одна дорожка.</string>
+    <string name="a_book_that_is_being_synchronized_cannot_be_deleted_yet">Книгу нельзя удалить, пока она синхронизируется.</string>
     <string name="a_little_practice_every_day">Немного практики каждый день</string>
     <string name="a_month">%1$s в месяц</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Для перевода с контекстом нужно подключение к сети.</string>
+    <string name="a_page_of_parallel_text_uses_one_request_for_every_d">Страница параллельного текста расходует один запрос на каждые %1$d предложения.</string>
     <string name="a_recovered_library_record_is_missing_its_book_files_keep">У восстановленной книги не найдены файлы. Не удаляйте данные приложения, чтобы её можно было восстановить.</string>
     <string name="a_recovered_library_record_is_missing_its_resource_update">Для восстановленной книги не найдены файлы обновления %1$s.</string>
     <string name="a_short_round_from_your_saved_expressions">Короткий раунд с сохранёнными фразами.</string>
@@ -144,6 +146,7 @@
     <string name="book_updated">Книга обновлена</string>
     <string name="books">Книги</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Книги, словарь, прогресс и статистику, созданные без входа, можно один раз перенести в %1$s. После переноса гость начнёт с нуля. Если оставить, данные останутся у гостя.</string>
+    <string name="books_in_the_cloud">Книги в облаке</string>
     <string name="bookshelf">Книжная полка</string>
     <string name="boundary">Граница</string>
     <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Встроенные обложки доступны без интернета. Главы наследуют обложку книги.</string>
@@ -158,6 +161,7 @@
     <string name="captured_moment">Момент, который отправим</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Карточкам нужен готовый русский перевод, а пауза перед повторением должна закончиться. Оставшееся время показано в словаре.</string>
     <string name="catalog">Каталог</string>
+    <string name="catalog_books_open_while_premium_is_active_your_own_books">Книги каталога открыты, пока действует Premium. Свои книги остаются открытыми и после его окончания.</string>
     <string name="change_round_size">Изменить размер раунда</string>
     <string name="changes">Изменения</string>
     <string name="chapter_d_0944240e">Глава %1$d</string>
@@ -316,6 +320,7 @@
         <item quantity="many">%1$d глав</item>
         <item quantity="other">%1$d главы</item>
     </plurals>
+    <string name="d_contextual_translations_explanations_and_questions_a_month">%1$d переводов с контекстом, объяснений и вопросов в месяц.</string>
     <string name="d_d">%1$d дн</string>
     <string name="d_day_streak">Серия дней: %1$d</string>
     <string name="d_exams">Экзаменов: %1$d</string>
@@ -358,7 +363,9 @@
     <string name="delete_account_f5842316">Удалить аккаунт?</string>
     <string name="delete_d_books">Удалить книги: %1$d?</string>
     <string name="delete_f6fdbe48">Удалить</string>
+    <string name="delete_from_cloud">Удалить из облака</string>
     <string name="delete_from_dictionary">Удалить из словаря</string>
+    <string name="delete_this_book_from_the_cloud">Удалить эту книгу из облака?</string>
     <string name="delete_token">Удалить токен</string>
     <string name="deleted">Удалено «%1$s»</string>
     <string name="diagnostics">Диагностика</string>
@@ -432,6 +439,7 @@
     <string name="free">Бесплатно</string>
     <string name="free_books">Бесплатные книги</string>
     <string name="free_limits_used">Использовано бесплатно</string>
+    <string name="free_requests_d_of_d">Бесплатные запросы: %1$d из %2$d</string>
     <string name="full_text">Полный текст</string>
     <string name="future_day">Будущий день</string>
     <string name="generate_alignment">Сгенерировать синхронизацию</string>
@@ -559,6 +567,7 @@
     <string name="loading_catalog">Загрузка каталога…</string>
     <string name="loading_exams">Загрузка экзаменов…</string>
     <string name="loading_transcript">Загрузка текста записи…</string>
+    <string name="manage_cloud_storage">Управлять облачным хранилищем</string>
     <string name="manage_subscription">Управлять подпиской</string>
     <string name="manifest_exceeds_1_mib">Манифест больше 1 МиБ.</string>
     <string name="manifest_json_does_not_match_schema_v1">Манифест не соответствует схеме v1: %1$s</string>
@@ -752,6 +761,7 @@
     <string name="premium_and_free_books">Premium и бесплатные книги</string>
     <string name="premium_is_active">Premium активен</string>
     <string name="premium_is_not_on_sale_yet">Premium пока не продаётся.</string>
+    <string name="premium_synchronizes_up_to_d_hours_of_audio_a_month">С Premium синхронизируется до %1$d часов аудио в месяц.</string>
     <string name="prepared_zip_1f_mb">Готовый ZIP: %1$.1f МБ</string>
     <string name="preparing_audio_and_text">Подготовка аудио и текста</string>
     <string name="preparing_files">Подготовка файлов…</string>
@@ -829,6 +839,7 @@
     <string name="replace_text">Заменить текст</string>
     <string name="replace_token">Заменить токен</string>
     <string name="report_a_sync_issue">Сообщить о рассинхроне</string>
+    <string name="requests_this_month_d_of_d">Запросы в этом месяце: %1$d из %2$d</string>
     <string name="reset_filter">Сбросить фильтр</string>
     <string name="reset_tips">Сбросить подсказки</string>
     <string name="reset_to_automatic_boundaries">Вернуть автоматические границы</string>
@@ -979,6 +990,7 @@
     <string name="switch_google_account">Сменить аккаунт Google</string>
     <string name="switching_account">Переключаем аккаунт…</string>
     <string name="symbolic_links_are_not_allowed_in_book_archives">В архиве книги не должно быть символических ссылок.</string>
+    <string name="synchronization_hours_this_month_of_d">Часы синхронизации в этом месяце: %1$s из %2$d</string>
     <string name="synchronization_included_tracks_marked_for_review_may_need">Синхронизация включена. У дорожек с отметкой проверки может потребоваться исправление таймингов.</string>
     <string name="synchronization_needs_review">Синхронизацию нужно проверить</string>
     <string name="synchronization_requires_a_complete_package_with_a_manifest">Для синхронизации нужен полный пакет с манифестом, текстом и аудио.</string>
@@ -1013,6 +1025,7 @@
     <string name="the_app_version_device_model_system_version_and_language">Вместе с сообщением отправляются версия приложения, модель устройства, версия системы и язык. Ответ появится здесь.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">Автоперевод не сработал. Попробуйте ещё раз или введите свой.</string>
     <string name="the_book_is_no_longer_in_the_library">Этой книги больше нет в библиотеке.</string>
+    <string name="the_book_stays_on_this_device_it_can_no_longer_be">Книга останется на этом устройстве. Скачать её на другое устройство больше не получится, а потраченные на неё часы не возвращаются.</string>
     <string name="the_books_of_the_catalog_marked_free">Книги каталога с отметкой «Бесплатно».</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Кнопка ⋮ вверху: добавьте или замените текст, аудио и синхронизацию книги, обновите аудио фраз.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Кнопка ✓ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
@@ -1076,6 +1089,7 @@
     <string name="the_whole_catalog">Весь каталог</string>
     <string name="the_whole_catalog_and_your_own_books">Весь каталог и свои книги</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">Весь каталог, любое количество личных книг и 20 часов синхронизации аудио в месяц.</string>
+    <string name="the_whole_catalog_any_number_of_own_books_and_d_hours_of">Весь каталог, любое количество личных книг и %1$d часов синхронизации аудио в месяц.</string>
     <string name="there_is_no_quick_translation_for_this_explain_translates">Быстрого перевода здесь нет. Кнопка «Разбор» переведёт с учётом контекста.</string>
     <string name="thinking">Думаю…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">У этого аккаунта уже есть данные на устройстве. Гостевые данные не перенесены.</string>
@@ -1122,6 +1136,7 @@
     <string name="token_saved_in_keychain">Токен сохранён в Keychain</string>
     <string name="too_many_language_training_checkpoints">В резервной копии слишком много незавершённых тренировок.</string>
     <string name="too_many_messages_are_waiting_for_an_answer_you_can_write">Слишком много сообщений ждут ответа. Написать снова можно будет, когда мы ответим на одно из них.</string>
+    <string name="too_many_requests_today_try_again_tomorrow">Сегодня слишком много запросов. Попробуйте завтра.</string>
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Сегодня слишком много запросов на синхронизацию. Попробуйте завтра.</string>
     <string name="track">Глава</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Аудио дорожки %1$s больше 2 ГиБ.</string>
@@ -1193,6 +1208,8 @@
     <string name="unsupported_file_type">Неподдерживаемый тип файла: %1$s</string>
     <string name="unsupported_library_backup_format_or_version">Неподдерживаемый формат или версия резервной копии библиотеки.</string>
     <string name="untimed_track_must_not_reference_subtitles">Дорожка %1$s отмечена как несинхронизированная, но ссылается на субтитры.</string>
+    <string name="up_to_d_gb_of_your_own_books_in_the_cloud">До %1$d ГБ своих книг в облаке.</string>
+    <string name="up_to_d_questions_a_day_and_d_gb_of_downloads_a_day">До %1$d вопросов в день и %2$d ГБ загрузок в день.</string>
     <string name="update_book">Обновить книгу</string>
     <string name="update_phrase_audio">Обновить аудио фразы</string>
     <string name="update_synchronization">Обновить синхронизацию</string>
@@ -1244,7 +1261,8 @@
     <string name="wrong">Неверно</string>
     <string name="wrong_attempts">Ошибочных ответов</string>
     <string name="wrong_attempts_d">Ошибочных ответов: %1$d</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся 30 дней.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen_3ee09b9b">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen_8d7d44c2">Во время обработки можно закрыть приложение. Вернитесь на этот экран, чтобы увидеть актуальный статус. Файлы в облаке хранятся, пока вы не удалите аккаунт.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">Вы достигли дневного лимита скачивания. Попробуйте завтра.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">Переводы с контекстом на этот месяц закончились. Новые появятся 1-го числа.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">Бесплатные запросы перевода с контекстом закончились.</string>
@@ -1253,8 +1271,11 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">С сервера будут удалены аккаунт, ваши сообщения нам и загруженные файлы, а с этого устройства — книги, словарь и прогресс аккаунта. Отменить это нельзя. Аккаунт в сервисе, через который вы входили, останется. Подписка не отменяется: отмените её в магазине, где оформили. Использованные бесплатные запросы не восстановятся.</string>
     <string name="your_answer">ваш ответ</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Ответы и уровни слов сохранены. Вы сможете продолжить раунд позже.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Аудио и текст отправятся на наш сервер для синхронизации. Они доступны там 30 дней и полностью стираются примерно за 60 дней или при удалении аккаунта. Загружайте только файлы, на использование которых у вас есть право.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be_0c6de5ff">Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be_76520de3">Аудио и текст отправятся на наш сервер для синхронизации. Они хранятся там, пока вы не удалите аккаунт. Загружайте только файлы, на использование которых у вас есть право.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Книги, словарь и история чтения хранятся на устройстве. Создайте резервную копию библиотеки, чтобы сохранить карточки, изученные слова, позиции чтения и настройки. Текст книг и записи в копию не входят: на новом устройстве импортируйте их отдельно. Старые JSON-копии словаря содержат карточки и изученные слова, но не позиции книг.</string>
+    <string name="your_books_in_the_cloud_of">Ваши книги в облаке: %1$s из %2$s</string>
+    <string name="your_cloud_storage_is_full_delete_a_book_from_the_cloud_to">Облачное хранилище заполнено. Удалите книгу из облака, чтобы загрузить новую.</string>
     <string name="your_data">Ваши данные</string>
     <string name="your_first_phrase">Ваша первая фраза</string>
     <string name="your_interpretation">Ваше толкование</string>

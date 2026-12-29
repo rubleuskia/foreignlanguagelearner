@@ -2,7 +2,6 @@ package com.rubleuskia.foreignlanguagelearner.premium
 
 import android.app.Activity
 import com.rubleuskia.foreignlanguagelearner.R
-import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
@@ -22,7 +21,6 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.IOException
-import java.net.UnknownHostException
 
 /** Buying Premium with a stand-in Google Play and backend (`PremiumModelTests` on iOS). */
 @OptIn(ExperimentalCoroutinesApi::class)

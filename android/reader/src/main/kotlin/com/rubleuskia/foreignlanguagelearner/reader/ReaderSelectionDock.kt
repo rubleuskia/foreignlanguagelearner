@@ -126,7 +126,9 @@ fun ReaderSelectionDock(
                 SelectionTexts(selection, quickTranslation, tablet, onDownloadLanguages, Modifier.weight(1f))
                 IconButton(
                     onClick = onClose,
-                    modifier = Modifier.size(CLOSE_SIZE).testTag("reader.selection.close").readerAnchor("reader.selection.close"),
+                    modifier = Modifier.size(
+                        CLOSE_SIZE,
+                    ).testTag("reader.selection.close").readerAnchor("reader.selection.close"),
                 ) {
                     Icon(
                         Icons.Filled.Close,
@@ -243,7 +245,13 @@ private fun SelectionTexts(
     ) {
         Text(
             selection.text,
-            style = if (tablet) typography.headlineMedium.copy(fontFamily = FontFamily.Serif) else typography.titleMedium,
+            style = if (tablet) {
+                typography.headlineMedium.copy(
+                    fontFamily = FontFamily.Serif,
+                )
+            } else {
+                typography.titleMedium
+            },
             color = MaterialTheme.colorScheme.onSurface,
             textAlign = align,
             maxLines = 2,

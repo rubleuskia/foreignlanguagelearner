@@ -110,6 +110,7 @@ object CatalogProfileModule {
 
     @Provides
     @ProfileScoped
+    @Suppress("LongParameterList")
     fun builtinDownloads(
         scope: CoroutineScope,
         library: BuiltinLibraryService,
@@ -279,7 +280,9 @@ object SyncReportModule {
 abstract class CatalogModule {
     companion object {
         @Provides
-        fun catalogCoverLoader(@ApplicationContext context: Context): CatalogCoverLoader = CatalogCoverLoader.of(context)
+        fun catalogCoverLoader(
+            @ApplicationContext context: Context,
+        ): CatalogCoverLoader = CatalogCoverLoader.of(context)
     }
 
     @Binds

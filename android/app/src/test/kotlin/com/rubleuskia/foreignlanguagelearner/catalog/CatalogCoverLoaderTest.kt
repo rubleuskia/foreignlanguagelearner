@@ -78,7 +78,12 @@ class CatalogCoverLoaderTest {
     @Test
     fun onlyTheSiteOfTheCatalogIsAsked() = runBlocking {
         val loader = loader { picture }
-        for (other in listOf("http://wolnelektury.pl/a.jpg", "https://example.com/a.jpg", "https://wolnelektury.pl.example.com/a.jpg", "a")) {
+        for (other in listOf(
+            "http://wolnelektury.pl/a.jpg",
+            "https://example.com/a.jpg",
+            "https://wolnelektury.pl.example.com/a.jpg",
+            "a",
+        )) {
             assertFalse(CatalogCoverLoader.isCover(other))
             assertNull(loader.data(other))
         }

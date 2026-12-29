@@ -5,9 +5,11 @@
     <string name="a_backup_keeps_dictionary_cards_studied_words_reading">A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings.</string>
     <string name="a_book_must_contain_1_100_tracks">A book must contain 1–100 tracks.</string>
     <string name="a_book_must_contain_at_least_one_track">A book must contain at least one track.</string>
+    <string name="a_book_that_is_being_synchronized_cannot_be_deleted_yet">A book that is being synchronized cannot be deleted yet.</string>
     <string name="a_little_practice_every_day">A little practice, every day</string>
     <string name="a_month">%1$s a month</string>
     <string name="a_network_connection_is_required_for_contextual_translation">A network connection is required for contextual translation.</string>
+    <string name="a_page_of_parallel_text_uses_one_request_for_every_d">A page of parallel text uses one request for every %1$d sentences.</string>
     <string name="a_recovered_library_record_is_missing_its_book_files_keep">A recovered library record is missing its book files. Keep the database for repair.</string>
     <string name="a_recovered_library_record_is_missing_its_resource_update">A recovered library record is missing its resource update %1$s.</string>
     <string name="a_short_round_from_your_saved_expressions">A short round from your saved expressions.</string>
@@ -144,6 +146,7 @@
     <string name="book_updated">Book updated</string>
     <string name="books">Books</string>
     <string name="books_dictionary_progress_and_statistics_created_without_an">Books, dictionary, progress and statistics created without an account can move to %1$s once. After moving, the guest starts empty. If you keep them, they stay with the guest.</string>
+    <string name="books_in_the_cloud">Books in the cloud</string>
     <string name="bookshelf">Bookshelf</string>
     <string name="boundary">Boundary</string>
     <string name="built_in_covers_work_offline_chapters_use_the_book_cover">Built-in covers work offline. Chapters use the book cover.</string>
@@ -158,6 +161,7 @@
     <string name="captured_moment">Captured moment</string>
     <string name="cards_need_a_ready_russian_translation_and_an_expired">Cards need a ready Russian translation and an expired waiting period. Check each card in Dictionary for its remaining time.</string>
     <string name="catalog">Catalog</string>
+    <string name="catalog_books_open_while_premium_is_active_your_own_books">Catalog books open while Premium is active. Your own books stay open after it ends.</string>
     <string name="change_round_size">Change round size</string>
     <string name="changes">Changes</string>
     <string name="chapter_d_0944240e">Chapter %1$d</string>
@@ -314,6 +318,7 @@
         <item quantity="one">%1$d chapter</item>
         <item quantity="other">%1$d chapters</item>
     </plurals>
+    <string name="d_contextual_translations_explanations_and_questions_a_month">%1$d contextual translations, explanations and questions a month.</string>
     <string name="d_d">%1$d d</string>
     <string name="d_day_streak">%1$d day streak</string>
     <string name="d_exams">%1$d exams</string>
@@ -354,7 +359,9 @@
     <string name="delete_account_f5842316">Delete account?</string>
     <string name="delete_d_books">Delete %1$d books?</string>
     <string name="delete_f6fdbe48">Delete</string>
+    <string name="delete_from_cloud">Delete from cloud</string>
     <string name="delete_from_dictionary">Delete from dictionary</string>
+    <string name="delete_this_book_from_the_cloud">Delete this book from the cloud?</string>
     <string name="delete_token">Delete token</string>
     <string name="deleted">Deleted “%1$s”</string>
     <string name="diagnostics">Diagnostics</string>
@@ -428,6 +435,7 @@
     <string name="free">Free</string>
     <string name="free_books">Free books</string>
     <string name="free_limits_used">Free limits used</string>
+    <string name="free_requests_d_of_d">Free requests: %1$d of %2$d</string>
     <string name="full_text">Full text</string>
     <string name="future_day">Future day</string>
     <string name="generate_alignment">Generate alignment</string>
@@ -555,6 +563,7 @@
     <string name="loading_catalog">Loading catalog…</string>
     <string name="loading_exams">Loading exams…</string>
     <string name="loading_transcript">Loading transcript…</string>
+    <string name="manage_cloud_storage">Manage cloud storage</string>
     <string name="manage_subscription">Manage subscription</string>
     <string name="manifest_exceeds_1_mib">Manifest exceeds 1 MiB.</string>
     <string name="manifest_json_does_not_match_schema_v1">Manifest JSON does not match schema v1: %1$s</string>
@@ -748,6 +757,7 @@
     <string name="premium_and_free_books">Premium and free books</string>
     <string name="premium_is_active">Premium is active</string>
     <string name="premium_is_not_on_sale_yet">Premium is not on sale yet.</string>
+    <string name="premium_synchronizes_up_to_d_hours_of_audio_a_month">Premium synchronizes up to %1$d hours of audio a month.</string>
     <string name="prepared_zip_1f_mb">Prepared ZIP: %1$.1f MB</string>
     <string name="preparing_audio_and_text">Preparing audio and text</string>
     <string name="preparing_files">Preparing files…</string>
@@ -823,6 +833,7 @@
     <string name="replace_text">Replace text</string>
     <string name="replace_token">Replace token</string>
     <string name="report_a_sync_issue">Report a sync issue</string>
+    <string name="requests_this_month_d_of_d">Requests this month: %1$d of %2$d</string>
     <string name="reset_filter">Reset filter</string>
     <string name="reset_tips">Reset tips</string>
     <string name="reset_to_automatic_boundaries">Reset to automatic boundaries</string>
@@ -973,6 +984,7 @@
     <string name="switch_google_account">Switch Google account</string>
     <string name="switching_account">Switching account…</string>
     <string name="symbolic_links_are_not_allowed_in_book_archives">Symbolic links are not allowed in book archives.</string>
+    <string name="synchronization_hours_this_month_of_d">Synchronization hours this month: %1$s of %2$d</string>
     <string name="synchronization_included_tracks_marked_for_review_may_need">Synchronization included. Tracks marked for review may need timing corrections.</string>
     <string name="synchronization_needs_review">Synchronization needs review</string>
     <string name="synchronization_requires_a_complete_package_with_a_manifest">Synchronization requires a complete package with a manifest, text and audio.</string>
@@ -1007,6 +1019,7 @@
     <string name="the_app_version_device_model_system_version_and_language">The app version, device model, system version and language are sent with the message. The answer will appear here.</string>
     <string name="the_automatic_translation_did_not_work_try_again_or_enter">The automatic translation did not work. Try again or enter your own.</string>
     <string name="the_book_is_no_longer_in_the_library">The book is no longer in the library.</string>
+    <string name="the_book_stays_on_this_device_it_can_no_longer_be">The book stays on this device. It can no longer be downloaded to another device, and the hours used for it are not returned.</string>
     <string name="the_books_of_the_catalog_marked_free">The books of the catalog marked “Free”.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">The ⋮ button at the top: add or replace the book\'s text, audio or synchronization, and update phrase audio.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied.</string>
@@ -1070,6 +1083,7 @@
     <string name="the_whole_catalog">The whole catalog</string>
     <string name="the_whole_catalog_and_your_own_books">The whole catalog and your own books</string>
     <string name="the_whole_catalog_any_number_of_own_books_and_20_hours_of">The whole catalog, any number of own books and 20 hours of audio synchronization a month.</string>
+    <string name="the_whole_catalog_any_number_of_own_books_and_d_hours_of">The whole catalog, any number of own books and %1$d hours of audio synchronization a month.</string>
     <string name="there_is_no_quick_translation_for_this_explain_translates">There is no quick translation for this. Explain translates it with its context.</string>
     <string name="thinking">Thinking…</string>
     <string name="this_account_already_has_data_on_this_device_guest_data_was">This account already has data on this device. Guest data was not moved.</string>
@@ -1116,6 +1130,7 @@
     <string name="token_saved_in_keychain">Token saved in Keychain</string>
     <string name="too_many_language_training_checkpoints">Too many language training checkpoints.</string>
     <string name="too_many_messages_are_waiting_for_an_answer_you_can_write">Too many messages are waiting for an answer. You can write again after we answer one of them.</string>
+    <string name="too_many_requests_today_try_again_tomorrow">Too many requests today. Try again tomorrow.</string>
     <string name="too_many_synchronization_requests_today_try_again_tomorrow">Too many synchronization requests today. Try again tomorrow.</string>
     <string name="track">Track</string>
     <string name="track_exceeds_the_2_gib_audio_limit">Track %1$s exceeds the 2 GiB audio limit.</string>
@@ -1187,6 +1202,8 @@
     <string name="unsupported_file_type">Unsupported file type: %1$s</string>
     <string name="unsupported_library_backup_format_or_version">Unsupported library backup format or version.</string>
     <string name="untimed_track_must_not_reference_subtitles">Untimed track %1$s must not reference subtitles.</string>
+    <string name="up_to_d_gb_of_your_own_books_in_the_cloud">Up to %1$d GB of your own books in the cloud.</string>
+    <string name="up_to_d_questions_a_day_and_d_gb_of_downloads_a_day">Up to %1$d questions a day and %2$d GB of downloads a day.</string>
     <string name="update_book">Update book</string>
     <string name="update_phrase_audio">Update phrase audio</string>
     <string name="update_synchronization">Update synchronization</string>
@@ -1238,7 +1255,8 @@
     <string name="wrong">Wrong</string>
     <string name="wrong_attempts">Wrong attempts</string>
     <string name="wrong_attempts_d">Wrong attempts: %1$d</string>
-    <string name="you_can_close_the_app_during_processing_reopen_this_screen">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen_3ee09b9b">You can close the app during processing. Reopen this screen to restore the latest status. Cloud artifacts are kept for 30 days.</string>
+    <string name="you_can_close_the_app_during_processing_reopen_this_screen_8d7d44c2">You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account.</string>
     <string name="you_have_reached_today_s_download_limit_try_again_tomorrow">You have reached today\'s download limit. Try again tomorrow.</string>
     <string name="you_have_used_all_contextual_translations_for_this_month">You have used all contextual translations for this month. New ones start on the 1st.</string>
     <string name="you_have_used_all_free_contextual_translation_requests">You have used all free contextual translation requests.</string>
@@ -1247,8 +1265,11 @@
     <string name="your_account_your_messages_to_us_and_the_files_you_uploaded">Your account, your messages to us and the files you uploaded are deleted from the server; the books, dictionary and progress of this account are deleted from this device. This cannot be undone. The account of the service you signed in with stays. A subscription is not cancelled: cancel it in the store where you bought it. Used free requests do not renew.</string>
     <string name="your_answer">your answer</string>
     <string name="your_answers_and_word_levels_are_saved_you_can_continue">Your answers and word levels are saved. You can continue this round later.</string>
-    <string name="your_audio_and_text_are_sent_to_our_server_to_be">Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be_0c6de5ff">Your audio and text are sent to our server to be synchronized. They are available there for 30 days and are erased completely within about 60 days, or when you delete your account. Upload only files you have the right to use.</string>
+    <string name="your_audio_and_text_are_sent_to_our_server_to_be_76520de3">Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use.</string>
     <string name="your_books_dictionary_and_reading_history_are_stored_on">Your books, dictionary and reading history are stored on this device. Use Backup Library in Library to keep cards, studied words, reading positions and settings. Backups do not contain book text or recordings: import your book files separately before restoring on another device. Older dictionary JSON files contain cards and studied words but no book positions.</string>
+    <string name="your_books_in_the_cloud_of">Your books in the cloud: %1$s of %2$s</string>
+    <string name="your_cloud_storage_is_full_delete_a_book_from_the_cloud_to">Your cloud storage is full. Delete a book from the cloud to upload a new one.</string>
     <string name="your_data">Your data</string>
     <string name="your_first_phrase">Your first phrase</string>
     <string name="your_interpretation">Your interpretation</string>

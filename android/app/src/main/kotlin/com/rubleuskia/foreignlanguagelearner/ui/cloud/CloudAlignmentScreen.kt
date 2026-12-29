@@ -109,7 +109,7 @@ fun CloudAlignmentScreen(navController: NavController, viewModel: CloudAlignment
         }, enabled = !alignment.working, modifier = Modifier.testTag("alignment.reset")) {
             Text(stringResource(R.string.new_alignment))
         }
-        Footnote(stringResource(R.string.you_can_close_the_app_during_processing_reopen_this_screen))
+        Footnote(stringResource(R.string.you_can_close_the_app_during_processing_reopen_this_screen_8d7d44c2))
     }
     if (confirmingReset) {
         ResetDialog(
@@ -193,7 +193,7 @@ private fun UploadSection(alignment: CloudAlignmentState, onUpload: () -> Unit, 
         }
     } else {
         Footnote(
-            stringResource(R.string.your_audio_and_text_are_sent_to_our_server_to_be),
+            stringResource(R.string.your_audio_and_text_are_sent_to_our_server_to_be_76520de3),
             Modifier.testTag("alignment.notice"),
         )
         Button(

@@ -90,7 +90,10 @@ class CloudAlignmentClientTest {
             sourceVersion = "1",
         )
         val free = LibraryBook("katarynka", "Katarynka", "pl", bytes = 1, sha256 = "s")
-        val books = CatalogBook.merged(listOf(free), listOf(listed("wl-katarynka", "katarynka"), listed("wl-antek", "antek")))
+        val books = CatalogBook.merged(
+            listOf(free),
+            listOf(listed("wl-katarynka", "katarynka"), listed("wl-antek", "antek")),
+        )
         assertEquals(listOf("katarynka", "wl-antek"), books.map { it.id })
         val first = books.first()
         assertEquals("https://wolnelektury.pl/media/book/cover/katarynka.jpg", first.coverURL)
@@ -98,8 +101,13 @@ class CloudAlignmentClientTest {
         assertEquals(listOf("Nowela"), first.genres)
         assertEquals(listOf("ready", "short-stories"), first.shelves)
         assertEquals(free, first.prepared)
-        // Without the open catalog the free books are still there.
-        assertEquals(listOf("" to null), CatalogBook.merged(listOf(free), emptyList()).map { it.duration to it.coverURL })
+        // Without the open catalog the free books are still there, with the cover the library names for them.
+        assertEquals(
+            listOf("" to "https://wolnelektury.pl/media/book/cover/katarynka.jpg"),
+            CatalogBook.merged(listOf(free), emptyList()).map { it.duration to it.coverURL },
+        )
+        val unknown = LibraryBook("unknown", "Unknown", "pl", bytes = 1, sha256 = "s")
+        assertEquals(listOf(null), CatalogBook.merged(listOf(unknown), emptyList()).map { it.coverURL })
     }
 
     /** A guest reads the open catalog: the same pages, without an account. */
