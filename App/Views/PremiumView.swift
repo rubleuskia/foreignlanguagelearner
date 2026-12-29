@@ -181,8 +181,9 @@ extension View {
     }
 
     /// Shows the limits screen when a limit stopped the learner. `book` is the catalog id of a book that stayed closed.
-    func libraryLimitSheet(_ limit: Binding<LibraryLimit?>, book: String? = nil) -> some View {
-        sheet(item: limit) { value in
+    /// `closed` runs when the page has gone, so another sheet can open.
+    func libraryLimitSheet(_ limit: Binding<LibraryLimit?>, book: String? = nil, closed: (() -> Void)? = nil) -> some View {
+        sheet(item: limit, onDismiss: closed) { value in
             NavigationStack {
                 PremiumView(limit: value, book: book)
                     .toolbar {

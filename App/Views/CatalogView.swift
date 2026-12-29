@@ -151,8 +151,8 @@ struct CatalogCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Group {
-                if let url = book.coverURL, url.scheme == "https", url.host == "wolnelektury.pl" {
-                    AsyncImage(url: url) { image in image.resizable().scaledToFill() } placeholder: { placeholder }
+                if let url = book.trustedCoverURL {
+                    CatalogCoverImage(url: url)
                 } else { BookCoverImage(bundledName: book.prepared?.metadata.coverName ?? "cover-books") }
             }.frame(height: 188).frame(maxWidth: .infinity).clipped().clipShape(RoundedRectangle(cornerRadius: 8))
             if isStart {
@@ -163,7 +163,20 @@ struct CatalogCard: View {
             if !book.duration.isEmpty { Text(book.duration).font(.caption).foregroundStyle(.secondary) }
         }.accessibilityElement(children: .combine)
     }
-    private var placeholder: some View { Rectangle().fill(.gray.opacity(0.2)).overlay(Image(systemName: "book.closed")) }
+}
+
+/// `AsyncImage` keeps the placeholder for good after one failed or cancelled request; this asks again, also when the card
+/// comes back on screen.
+private struct CatalogCoverImage: View {
+    let url: URL
+    @State private var image: UIImage?
+    var body: some View {
+        Group {
+            if let image = image ?? CatalogCoverLoader.cached(url) { Image(uiImage: image).resizable().scaledToFill() }
+            else { Rectangle().fill(.gray.opacity(0.2)).overlay(Image(systemName: "book.closed")) }
+        }
+        .task(id: url) { image = await CatalogCoverLoader.image(url) }
+    }
 }
 
 struct CatalogGrid: View {

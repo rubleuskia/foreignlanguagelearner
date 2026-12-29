@@ -12,6 +12,9 @@ struct ContentView: View {
     @Query(sort: \LearningItem.createdAt, order: .reverse) private var items: [LearningItem]
     @State private var featuredReader: LearningItem?
     @State private var showingBookImport = false
+    /// Why an own book cannot be added now: the Premium page opens instead of the import screen.
+    @State private var ownBookLimit: LibraryLimit?
+    @State private var checkingOwnBook = false
     @State private var showingCloudAlignment = false
     @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var errorMessage: String?
@@ -125,7 +128,7 @@ struct ContentView: View {
         Button("Open the catalog", systemImage: "square.grid.2x2") { tab = .catalog }
             .nativePrimaryAction()
             .accessibilityIdentifier("library.start-tutorial")
-        Button("Add your own book", systemImage: "plus") { showingBookImport = true }
+        Button("Add your own book", systemImage: "plus") { addOwnBook() }
             .nativeSecondaryAction()
             .accessibilityIdentifier("library.upload")
     }
@@ -145,6 +148,10 @@ struct ContentView: View {
             .interfaceTitle("Library")
             .toolbar { ToolbarItem(placement: .topBarTrailing) { addMenu } }
             .navigationDestination(item: $featuredReader) { BookReadingView(item: $0) }
+            .disabled(checkingOwnBook)
+            .overlay { if checkingOwnBook { ProgressView() } }
+            // Closed with Premium bought on it: the import goes on. Otherwise the learner is back in the library.
+            .libraryLimitSheet($ownBookLimit) { if PremiumModel.shared.premium { showingBookImport = true } }
             .sheet(isPresented: $showingBookImport) {
                 BookImportView().environment(\.openImportedBook) { showingBookImport = false; featuredReader = $0 }
             }
@@ -154,11 +161,21 @@ struct ContentView: View {
         }
     }
 
+    /// Opens the import screen, or at once the Premium page when an own book cannot be added.
+    private func addOwnBook() {
+        guard !checkingOwnBook else { return }
+        checkingOwnBook = true
+        Task {
+            defer { checkingOwnBook = false }
+            if let limit = await PersonalBookGate.live.obstacle(within: .seconds(3)) { ownBookLimit = limit } else { showingBookImport = true }
+        }
+    }
+
     private var addMenu: some View {
         Menu {
             Button("Audio and text", systemImage: "text.line.first.and.arrowtriangle.forward") { showingCloudAlignment = true }
                 .accessibilityIdentifier("library.cloud-alignment")
-            Button("Add book", systemImage: "book") { showingBookImport = true }
+            Button("Add book", systemImage: "book") { addOwnBook() }
         } label: { ToolbarIcon("Add material", systemImage: "plus") }
             // UI tests wait for the work of the launch by this name (`waitForLibraryStartup`).
             .accessibilityIdentifier(vocabulary.ready ? "library.add-menu" : "library.add-menu.starting")

@@ -1,6 +1,7 @@
 import Foundation
 import Observation
 import SwiftData
+import UIKit
 
 struct CatalogBook: Codable, Identifiable, Sendable, Hashable {
     let id: String
@@ -22,12 +23,17 @@ struct CatalogBook: Codable, Identifiable, Sendable, Hashable {
 
     static func == (lhs: Self, rhs: Self) -> Bool { lhs.id == rhs.id && lhs.sourceVersion == rhs.sourceVersion }
     func hash(into hasher: inout Hasher) { hasher.combine(id); hasher.combine(sourceVersion) }
+    /// Covers are loaded from the provider's site only.
+    var trustedCoverURL: URL? {
+        guard let coverURL, coverURL.scheme == "https", coverURL.host == "wolnelektury.pl" else { return nil }
+        return coverURL
+    }
     var libraryIdentity: LibraryBook {
         prepared ?? LibraryBook(id: id, title: title, language: language, bytes: 0, sha256: "", author: author)
     }
     static func ready(_ book: LibraryBook) -> Self {
         .init(id: book.id, title: book.title, language: book.language, author: book.metadata.author ?? "",
-              genres: [], shelves: ["ready"], coverURL: nil, duration: "", chapterCount: book.metadata.chapterCount ?? 0,
+              genres: [], shelves: ["ready"], coverURL: book.metadata.coverURL, duration: "", chapterCount: book.metadata.chapterCount ?? 0,
               parentID: nil, parentTitle: nil, sourceURL: book.metadata.credits?.url ?? URL(string: "https://wolnelektury.pl/")!,
               sourceVersion: book.sha256, prepared: book)
     }
@@ -293,14 +299,48 @@ extension Error {
     }
 }
 
+/// Covers of the catalog from the provider's site.
+@MainActor enum CatalogCoverLoader {
+    private static let images: NSCache<NSURL, UIImage> = { let cache = NSCache<NSURL, UIImage>(); cache.countLimit = 150; return cache }()
+
+    static func cached(_ url: URL) -> UIImage? { images.object(forKey: url as NSURL) }
+
+    /// Tries again after a failure, up to four times in all; `nil` when the caller has gone or every try failed.
+    static func image(_ url: URL, pauses: [Duration] = [.seconds(1), .seconds(4), .seconds(15)],
+                      load: (URL) async -> Data? = { await data($0) }) async -> UIImage? {
+        if let image = cached(url) { return image }
+        for pause in [.zero] + pauses {
+            do { try await Task.sleep(for: pause) } catch { return nil }
+            if let data = await load(url), let image = await UIImage(data: data)?.byPreparingForDisplay() {
+                images.setObject(image, forKey: url as NSURL)
+                return image
+            }
+        }
+        return nil
+    }
+
+    static func data(_ url: URL) async -> Data? {
+        guard let (data, response) = try? await URLSession.shared.data(for: URLRequest(url: url, timeoutInterval: 15)),
+              (response as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        return data
+    }
+}
+
 enum CatalogImporter {
+    /// The cover shown in the catalog, for a package without its own. `nil` when it does not load: the bundled cover is used.
+    private static func cover(of book: CatalogBook) async -> Data? {
+        guard let url = book.trustedCoverURL, let data = await CatalogCoverLoader.data(url) else { return nil }
+        return try? BookCoverService.jpeg(data)
+    }
+
     @MainActor static func commit(_ archive: URL, book: CatalogBook, context: ModelContext) async throws -> LearningItem {
         let importer = BookImportService()
         let preview = try await importer.previewArchive(archive)
         var staged: BookImportService.Prepared?
         do {
+            let cover = preview.coverFilename == nil ? await cover(of: book) : nil
             let prepared = try await importer.prepare(preview, title: book.title, sourceLanguage: book.language,
-                orderedTracks: preview.tracks, transcriptPath: preview.selectedTranscript, externalTranscript: nil)
+                orderedTracks: preview.tracks, transcriptPath: preview.selectedTranscript, externalTranscript: nil, coverData: cover)
             _ = try await importer.vocabularyPreview(prepared)
             try Task.checkCancellation()
             try await importer.movePreparedToLibrary(prepared); staged = prepared

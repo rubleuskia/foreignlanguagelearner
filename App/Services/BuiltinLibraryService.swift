@@ -12,6 +12,8 @@ struct LibraryBook: Codable, Identifiable, Sendable {
     var authorInfo: [String: String]? = nil
     var authorURL: URL? = nil
     var coverName: String? = nil
+    /// The original cover at the provider; `coverName` stands in for it when it is absent or does not load.
+    var coverURL: URL? = nil
     var chapterCount: Int? = nil
     var contentFingerprint: String? = nil
 
@@ -19,6 +21,7 @@ struct LibraryBook: Codable, Identifiable, Sendable {
         let fallback = LibraryBookMetadata.bundled[id] ?? .init()
         return .init(author: author ?? fallback.author, authorInfo: authorInfo ?? fallback.authorInfo,
                      authorURL: authorURL ?? fallback.authorURL, coverName: coverName ?? fallback.coverName,
+                     coverURL: coverURL ?? fallback.coverURL,
                      chapterCount: chapterCount ?? fallback.chapterCount,
                      contentFingerprint: contentFingerprint ?? fallback.contentFingerprint,
                      credits: fallback.credits)
@@ -30,6 +33,8 @@ struct LibraryBookMetadata: Decodable, Sendable {
     var authorInfo: [String: String]? = nil
     var authorURL: URL? = nil
     var coverName: String? = nil
+    /// The original cover at the provider; `coverName` stands in for it when it is absent or does not load.
+    var coverURL: URL? = nil
     var chapterCount: Int? = nil
     var contentFingerprint: String? = nil
     /// Only from the bundled file: the library API does not carry it.

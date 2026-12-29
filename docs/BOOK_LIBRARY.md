@@ -37,6 +37,7 @@ for the ten titles. These generic covers are not original edition artwork. Older
 use that bundled fallback, so no backend deployment is needed for these titles.
 
 Catalog metadata fields `author`, `authorInfo` (language-code → text), `authorURL` (HTTPS), `coverName`,
+`coverURL` (the original cover, HTTPS on `wolnelektury.pl` only; `coverName` is shown without it),
 `chapterCount` and `contentFingerprint` are optional. API values override bundled fallback values.
 The publication script copies editorial author/cover fields from the bundled metadata file and computes
 chapter counts and content fingerprints directly from the source packages. Unknown titles remain

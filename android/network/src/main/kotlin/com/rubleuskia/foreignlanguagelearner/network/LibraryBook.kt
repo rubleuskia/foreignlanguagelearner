@@ -16,6 +16,7 @@ data class LibraryBook(
     val authorInfo: Map<String, String>? = null,
     val authorURL: String? = null,
     val coverName: String? = null,
+    val coverURL: String? = null,
     val chapterCount: Int? = null,
     val contentFingerprint: String? = null,
 ) {
@@ -27,6 +28,7 @@ data class LibraryBook(
                 authorInfo = authorInfo ?: fallback.authorInfo,
                 authorURL = authorURL ?: fallback.authorURL,
                 coverName = coverName ?: fallback.coverName,
+                coverURL = coverURL ?: fallback.coverURL,
                 chapterCount = chapterCount ?: fallback.chapterCount,
                 contentFingerprint = contentFingerprint ?: fallback.contentFingerprint,
                 credits = fallback.credits,
@@ -41,6 +43,7 @@ data class LibraryBookMetadata(
     val authorInfo: Map<String, String>? = null,
     val authorURL: String? = null,
     val coverName: String? = null,
+    val coverURL: String? = null,
     val chapterCount: Int? = null,
     val contentFingerprint: String? = null,
     /** Only from the bundled file: the library API does not carry it. */

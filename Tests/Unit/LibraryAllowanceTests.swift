@@ -164,6 +164,10 @@ final class LibraryAllowanceTests: XCTestCase {
                        await gate { premium }.obstacle(), await gate { nil }.obstacle(),
                        await gate { throw URLError(.notConnectedToInternet) }.obstacle()]
         XCTAssertEqual(results, [.signInRequired, .personalBooks, nil, nil, nil, nil])
+        let slow = gate { try await Task.sleep(for: .seconds(60)); return full }
+        let inTime = await gate { full }.obstacle(within: .seconds(5)), late = await slow.obstacle(within: .milliseconds(50))
+        XCTAssertEqual(inTime, .personalBooks)
+        XCTAssertNil(late, "a slow backend does not hold the button")
         do { try await guest.claim(UUID()); XCTFail("a guest cannot add books") }
         catch { XCTAssertEqual(error as? LibraryLimit, .signInRequired) }
     }
