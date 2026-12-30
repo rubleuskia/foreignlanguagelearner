@@ -65,6 +65,12 @@ private actor CountingAnalysisFixture: ContextAnalysisServing {
         XCTAssertEqual(options, .init(onlyNewWords: true, audioFirst: false, prefetch: false))
         XCTAssertEqual(ParallelTextMode.columns.effective(forWidth: 599), .under)
         XCTAssertEqual(ParallelTextMode.columns.effective(forWidth: 600), .columns)
+        // A phone on its side shows two columns, a tablet what was chosen; the other modes do not depend on the width.
+        XCTAssertEqual(ParallelTextMode.under.effective(forWidth: 750, phoneOnItsSide: true), .columns)
+        XCTAssertEqual(ParallelTextMode.under.effective(forWidth: 560, phoneOnItsSide: true), .under)
+        XCTAssertEqual(ParallelTextMode.under.effective(forWidth: 820), .under)
+        XCTAssertEqual(ParallelTextMode.tap.effective(forWidth: 750, phoneOnItsSide: true), .tap)
+        XCTAssertEqual(ParallelTextMode.off.effective(forWidth: 750, phoneOnItsSide: true), .off)
         let coordinator = BookAutoTranslationCoordinator(defaults: defaults)
         coordinator.open(itemID: book)
         XCTAssertEqual(coordinator.mode, .columns)
@@ -225,6 +231,52 @@ private actor CountingAnalysisFixture: ContextAnalysisServing {
         manager.ensureLayout(for: container)
         XCTAssertLessThanOrEqual(manager.usedRect(for: container).height, size.height - 32)
         withExtendedLifetime(spacing) {}
+    }
+
+    /// On a phone on its side a long sentence is a page of its own. Its page ended without the line break that holds the room for
+    /// the translation, and the translation lay over the sentence.
+    func testNoTranslationLiesOverTheTextWhateverThePageEndsWith() throws {
+        let clause = "stary listonosz szedł powoli przez cały park i długo patrzył na wysokie drzewa"
+        let text = (0..<12).map { ([ "Zdanie \($0)"] + Array(repeating: clause, count: [1, 2, 0, 5][$0 % 4])).joined(separator: ", ") + "." }
+            .joined(separator: " \n") + " Kosztuje 3.14 zł."
+        let reading = text.replacingOccurrences(of: "\n", with: " ")
+        let sentences = BookSentenceRanges.ranges(in: text)
+        let display = ParallelTextPlan.displayText(reading, sentences: sentences)
+        let traits = UITraitCollection(preferredContentSizeCategory: .large)
+        let translations = sentences.map { TranslatedBookSentence(range: $0, text: (text as NSString).substring(with: $0),
+                                                                  translation: (text as NSString).substring(with: $0)) }
+        for (mode, size) in [(ParallelTextMode.under, CGSize(width: 390, height: 500)), (.under, CGSize(width: 750, height: 170)),
+                             (.columns, CGSize(width: 750, height: 170))] {
+            let plan = ParallelTextPlan(mode: mode, translations: translations, width: size.width, traits: traits, scale: 1)
+            let pages = try BookTextPagination.ranges(text: display, size: size, scale: 1, category: UIContentSizeCategory.large.rawValue,
+                                                      phrases: sentences, plan: plan)
+            XCTAssertEqual(pages.map { (display as NSString).substring(with: $0) }.joined(), display)
+            var drawn = 0
+            for page in pages {
+                let pageText = BookTextPagination.pageText((display as NSString).substring(with: page))
+                XCTAssertFalse(pageText.first!.isWhitespace, "A page does not start with white space")
+                let storage = NSTextStorage(string: pageText, attributes: [
+                    .font: ReadingTypography.font(compatibleWith: traits, scale: 1), .paragraphStyle: ReadingTypography.paragraph(compatibleWith: traits)])
+                let manager = TranscriptLayoutManager(), spacing = ParallelTextSpacing(plan: plan, base: page.location)
+                manager.delegate = spacing
+                let container = NSTextContainer(size: CGSize(width: plan.geometry.textWidth, height: .greatestFiniteMagnitude))
+                storage.addLayoutManager(manager); manager.addTextContainer(container)
+                manager.setParallel(plan, base: page.location, revealedEnd: nil)
+                manager.ensureLayout(for: container)
+                var taken: [CGRect] = []
+                manager.enumerateLineFragments(forGlyphRange: manager.glyphRange(for: container)) { _, used, _, _, _ in
+                    taken.append(CGRect(x: used.minX, y: used.minY, width: used.width, height: ReadingTypography.font(compatibleWith: traits, scale: 1).lineHeight))
+                }
+                for entry in plan.entries(intersecting: page) {
+                    let rect = try XCTUnwrap(manager.translationRect(of: entry), "\(mode) has no room for \(entry.translation)")
+                    XCTAssertFalse(taken.contains { $0.intersects(rect.insetBy(dx: 1, dy: 1)) }, "\(mode), page \(page): \(entry.translation)")
+                    XCTAssertGreaterThanOrEqual(rect.minY, 0)
+                    taken.append(rect); drawn += 1
+                }
+                withExtendedLifetime(spacing) {}
+            }
+            XCTAssertEqual(drawn, 13, "Every sentence has its translation, the two parts of 3.14 one")
+        }
     }
 
     func testColumnsGeometrySplitsTheContentWidth() {

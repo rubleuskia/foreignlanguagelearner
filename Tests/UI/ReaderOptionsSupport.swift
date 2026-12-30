@@ -11,7 +11,7 @@ extension XCUIApplication {
 
     /// The items of the "Aa" menu. iOS 27 does not pass on the identifiers of menu items, so there an item is known by its title.
     private static let readerOptionTitles = [
-        "reader.new-words": "New words",
+        "reader.new-words": "Highlight new words",
         "reader.layout.pages": "Book pages",
         "reader.parallel-text.off": "Off",
         "reader.parallel-text.tap": "On tap",
@@ -25,7 +25,16 @@ extension XCUIApplication {
     @MainActor func readerOption(_ identifier: String) -> XCUIElement {
         buttons["reader.options"].tap()
         let item = openReaderOption(identifier)
-        _ = item.waitForExistence(timeout: 5)
+        let rows = [openReaderOption("reader.layout.pages"), openReaderOption("reader.new-words"), openReaderOption("reader.parallel-text.tap")]
+        guard rows[0].waitForExistence(timeout: 5) else { return item }
+        rows[0].waitUntilStill()
+        // The menu builds its rows as they come into view, and the last ones are below its edge.
+        let origin = coordinate(withNormalizedOffset: .zero)
+        for _ in 0..<6 where !(item.exists && item.isHittable) {
+            guard let row = rows.first(where: { $0.exists && $0.isHittable })?.frame else { break }
+            origin.withOffset(CGVector(dx: row.midX, dy: row.midY))
+                .press(forDuration: 0.05, thenDragTo: origin.withOffset(CGVector(dx: row.midX, dy: max(10, row.midY - 200))))
+        }
         return item
     }
 

@@ -92,6 +92,30 @@ final class ReaderPlaceFlowTests: XCTestCase {
         expectRequest(2, in: app, "The first page of chapter one was not on the screen")
     }
 
+    /// A phone on its side shows two columns and upright the translation under the sentence, whichever was chosen. The page the
+    /// learner reads stays open, and its translation no longer lies over a sentence as long as the page.
+    @MainActor func testTurningThePhoneChangesBetweenTwoColumnsAndTheTranslationBelow() {
+        let app = launch(["--chapter-texts-fixture", "--long-sentences-fixture", "--auto-translation-fixture"])
+        app.readerOption("reader.parallel-text.under").tap()
+        app.buttons["Next page"].tap()
+        expectPage(2, in: app, "Turned by hand")
+        let window = app.windows.firstMatch
+        for (turn, drawn, other) in [(UIDeviceOrientation.landscapeLeft, "columns", "under"), (.portrait, "under", "columns")] {
+            XCUIDevice.shared.orientation = turn
+            let turned = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
+                (window.frame.width > window.frame.height) == turn.isLandscape }, object: nil)
+            XCTAssertEqual(XCTWaiter.wait(for: [turned], timeout: 5), .completed)
+            expectPage(2, in: app, "The place is kept")
+            RunLoop.current.run(until: Date().addingTimeInterval(1))
+            capture(app, "Parallel text, \(drawn)")
+            let row = app.readerOption("reader.parallel-text.\(drawn)")
+            XCTAssertTrue(row.isSelected, "\(drawn) is checked")
+            XCTAssertFalse(app.openReaderOption("reader.parallel-text.\(other)").isEnabled)
+            capture(app, "Menu, \(drawn)")
+            row.tap()
+        }
+    }
+
     /// Translations are seen at once; "Audio first" hides the ones the narrator has not reached, on the page that is open.
     @MainActor func testAudioFirstActsOnTheOpenPage() {
         let app = launch(["--chapter-texts-fixture", "--auto-translation-fixture"])
@@ -295,6 +319,11 @@ final class ReaderPlaceFlowTests: XCTestCase {
     /// R3-IOS2-07: two columns need 600 pt, which a phone has only on its side.
     @MainActor func testTwoColumnsAreOfferedOnlyWhereTheyFit() {
         let app = launch(["--auto-translation-fixture"])
+        _ = app.readerOption("reader.layout.pages")
+        XCTAssertTrue(app.staticTexts["Text layout"].exists, "Each group of the menu has its name")
+        XCTAssertTrue(app.staticTexts["Parallel text"].exists)
+        capture(app, "Names of the groups")
+        app.openReaderOption("reader.layout.pages").tap()
         let columns = app.readerOption("reader.parallel-text.columns")
         XCTAssertTrue(columns.exists)
         capture(app, "Two columns on a phone")

@@ -179,6 +179,12 @@ private actor NumberedPagesUIFixture: ContextAnalysisServing {
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw ContextAnalysisError.invalidContext }
     func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
         pages += 1
+        if ProcessInfo.processInfo.arguments.contains("--long-sentences-fixture") {
+            // As long as the sentence, as a real translation is.
+            return request.sentences.enumerated().map { index, sentence in
+                "[\(index + 1)] " + sentence.split(separator: " ").map { _ in "перевод" }.joined(separator: " ") + "."
+            }
+        }
         return request.sentences.map { _ in "Запрос \(pages)" }
     }
 }

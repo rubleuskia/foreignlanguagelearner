@@ -455,8 +455,10 @@
     <string name="here">Here</string>
     <string name="highlight_is_stuck_or_missing">Highlight is stuck or missing</string>
     <string name="highlight_lags_behind_the_audio">Highlight lags behind the audio</string>
+    <string name="highlight_new_words">Highlight new words</string>
     <string name="highlight_runs_ahead_of_the_audio">Highlight runs ahead of the audio</string>
     <string name="highlighted_text_is_not_what_is_spoken">Highlighted text is not what is spoken</string>
+    <string name="hold_the_phone_upright">Hold the phone upright</string>
     <string name="hours">Hours</string>
     <string name="how_is_this_said_in_the_book_say_it_to_yourself_then_press">How is this said in the book? Say it to yourself, then press Check.</string>
     <string name="how_many_phrases">How many phrases</string>
@@ -634,6 +636,7 @@
     <string name="night_sky">Night sky</string>
     <string name="no_active_premium_subscription_was_found_for_this_apple">No active Premium subscription was found for this Apple Account.</string>
     <string name="no_activity">No activity</string>
+    <string name="no_automatic_translation">No automatic translation</string>
     <string name="no_books_available_please_try_again_later">No books available. Please try again later.</string>
     <string name="no_books_found">No books found</string>
     <string name="no_dictionary_phrases_with_available_audio">No dictionary phrases with available audio.</string>
@@ -701,6 +704,8 @@
     <string name="package_resource_exceeds_its_byte_limit_or_is_not_a_file">Package resource %1$s exceeds its %2$s-byte limit or is not a file.</string>
     <string name="paid_until">Paid until</string>
     <string name="parallel_text">Parallel text</string>
+    <string name="parallel_text_only_with_book_pages">Parallel text: only with Book pages</string>
+    <string name="parallel_text_options">Parallel text options</string>
     <string name="part_d_of_d">Part %1$d of %2$d</string>
     <string name="part_length_d_min">Part length: %1$d min</string>
     <string name="part_of">Part of: %1$s</string>
@@ -994,6 +999,7 @@
     <string name="tap_a_neighbouring_word_or_drag_a_handle_to_extend">Tap a neighbouring word or drag a handle to extend.</string>
     <string name="tap_a_word_tap_neighbouring_words_to_build_a_phrase_then">Tap a word, tap neighbouring words to build a phrase, then choose Add to Dictionary or Explain. Text without synchronization works too.</string>
     <string name="tap_a_word_to_explore_its_meaning">Tap a word to explore its meaning.</string>
+    <string name="tap_a_word_to_see_the_translation">Tap a word to see the translation</string>
     <string name="tap_any_word_in_the_text_tap_neighbouring_words_to_build_a">Tap any word in the text. Tap neighbouring words to build a phrase. We will show you what you can do with it.</string>
     <string name="tap_play_in_the_video_to_continue_from_your_saved_position">Tap Play in the video to continue from your saved position.</string>
     <string name="tap_to_flip_the_card">Tap to flip the card</string>
@@ -1074,9 +1080,12 @@
     <string name="the_subscription_renews_automatically_at_the_same_price">The subscription renews automatically at the same price until you cancel it. Cancel at least a day before the period ends in your App Store settings.</string>
     <string name="the_text_and_audio_of_a_youtube_video_cannot_be_replaced">The text and audio of a YouTube video cannot be replaced.</string>
     <string name="the_text_is_in_the_public_domain">The text is in the public domain.</string>
+    <string name="the_text_on_the_left_the_translation_on_the_right">The text on the left, the translation on the right</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">The text or known words changed. Review the completion again.</string>
     <string name="the_transcript_changed_select_the_text_again">The transcript changed. Select the text again.</string>
     <string name="the_transcript_is_empty">The transcript is empty.</string>
+    <string name="the_translation_follows_the_narrator">The translation follows the narrator</string>
+    <string name="the_translation_is_always_on_the_page">The translation is always on the page</string>
     <string name="the_unfinished_round_could_not_be_resumed_because_its">The unfinished round could not be resumed because its phrases changed. Your saved learning levels are unchanged.</string>
     <string name="the_unfinished_round_was_unreadable_your_saved_learning">The unfinished round was unreadable. Your saved learning levels are unchanged.</string>
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">The upload is incomplete. Upload the artifacts again.</string>
@@ -1182,6 +1191,7 @@
     <string name="turn_on_cloud_analysis_to_use_contextual_translation">Turn on cloud analysis to use contextual translation.</string>
     <string name="turn_on_contextual_translation_33c4c6fa">Turn on contextual translation</string>
     <string name="turn_on_contextual_translation_ad5359ff">Turn on contextual translation?</string>
+    <string name="turn_the_phone_on_its_side">Turn the phone on its side</string>
     <string name="tutorial_skipped">Tutorial skipped</string>
     <string name="two_columns">Two columns</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT or EPUB · MP3, M4A, WAV or audio ZIP</string>
@@ -1225,6 +1235,7 @@
     <string name="use_the_book_s_menu_to_add_missing_files_or_replace_current">Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package.</string>
     <string name="use_this_as_translation">Use this as translation</string>
     <string name="used_to_translate_saved_phrases_into_russian">Used to translate saved phrases into Russian.</string>
+    <string name="uses_fewer_requests">Uses fewer requests</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">UTF-8 TXT. Read and save phrases now; add audio later.</string>
     <string name="vertical_scrolling">Vertical scrolling</string>
     <string name="wait_for_the_files_to_finish_loading_before_changing_the">Wait for the files to finish loading before changing the account.</string>

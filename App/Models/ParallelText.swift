@@ -16,6 +16,16 @@ enum ParallelTextMode: String, CaseIterable, Sendable {
         }
     }
 
+    /// What the mode does with the page, under its name in the "Aa" menu.
+    var explanation: String {
+        switch self {
+        case .off: "No automatic translation"
+        case .tap: "Tap a word to see the translation"
+        case .under: "The translation is always on the page"
+        case .columns: "The text on the left, the translation on the right"
+        }
+    }
+
     var systemImage: String {
         switch self {
         case .off: "text.page.slash"
@@ -31,9 +41,12 @@ enum ParallelTextMode: String, CaseIterable, Sendable {
     /// Modes that reserve space on the page for the translations.
     var drawsOnPage: Bool { self == .under || self == .columns }
 
-    /// Two columns need room; a narrow reader shows the same translations under the sentences.
-    func effective(forWidth width: CGFloat) -> ParallelTextMode {
-        self == .columns && width < ParallelTextSettings.columnsMinimumWidth ? .under : self
+    /// How the page is drawn. Two columns need room; a narrow reader shows the same translations under the sentences. A phone on
+    /// its side has width and only a few lines of height, so there it is the other way round. The saved mode stays as chosen.
+    func effective(forWidth width: CGFloat, phoneOnItsSide: Bool = false) -> ParallelTextMode {
+        guard drawsOnPage else { return self }
+        if width < ParallelTextSettings.columnsMinimumWidth { return .under }
+        return phoneOnItsSide ? .columns : self
     }
 }
 

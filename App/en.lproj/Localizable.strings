@@ -302,6 +302,17 @@
 "Two columns" = "Two columns";
 "Only sentences with new words" = "Only sentences with new words";
 "Audio first" = "Audio first";
+"Highlight new words" = "Highlight new words";
+"Parallel text options" = "Parallel text options";
+"Parallel text: only with Book pages" = "Parallel text: only with Book pages";
+"No automatic translation" = "No automatic translation";
+"Tap a word to see the translation" = "Tap a word to see the translation";
+"The translation is always on the page" = "The translation is always on the page";
+"The text on the left, the translation on the right" = "The text on the left, the translation on the right";
+"Turn the phone on its side" = "Turn the phone on its side";
+"Hold the phone upright" = "Hold the phone upright";
+"Uses fewer requests" = "Uses fewer requests";
+"The translation follows the narrator" = "The translation follows the narrator";
 "Translate ahead" = "Translate ahead";
 "Next 3 pages, Wi‑Fi only" = "Next 3 pages, Wi‑Fi only";
 "Ask" = "Ask";
