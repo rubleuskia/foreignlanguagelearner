@@ -120,18 +120,25 @@ struct ReaderTranslationStatus: View {
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
     @State private var premium = PremiumModel.shared
     @State private var offer: LibraryLimit?
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// At the largest text sizes a button beside the message would leave it a word or two.
+    private var row: AnyLayout {
+        typeSize.isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4)) : AnyLayout(HStackLayout())
+    }
+    private func lines(_ count: Int) -> Int? { typeSize.isAccessibilitySize ? nil : count }
 
     var body: some View {
         VStack(spacing: 0) {
             if let limit = coordinator.limitReached {
                 // One line in place of the translations the page lacks. "Retry" would only be refused again.
-                HStack {
-                    Text(AppLanguage.text(limit.userMessage)).font(.caption).lineLimit(3)
+                row {
+                    Text(AppLanguage.text(limit.userMessage)).font(.caption).lineLimit(lines(3))
                         .accessibilityIdentifier("reader.translation-limit")
-                    Spacer(minLength: 4)
+                    if !typeSize.isAccessibilitySize { Spacer(minLength: 4) }
                     // The learner did not ask for this page, so the Premium page waits for the button. With Premium bought, the
                     // answer of the backend starts the translation again by itself.
-                    if limit.needsPremium, premium.onSale, !premium.premium {
+                    if limit.needsPremium, premium.offered, !premium.premium {
                         Button("Get Premium", systemImage: "checkmark.seal") { offer = .modelRequests }
                             .font(.caption).frame(minHeight: 44)
                             .accessibilityIdentifier("reader.translation-limit.premium")
@@ -139,6 +146,17 @@ struct ReaderTranslationStatus: View {
                 }
                 .padding(.horizontal, 16)
                 .frame(minHeight: 44)
+                Divider()
+            } else if let setup = coordinator.setupError {
+                // Without an account or the consent every attempt fails: the same ways out as beside "Explain".
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(AppLanguage.text(setup.userMessage)).font(.caption).fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("reader.translation-setup.message")
+                    TranslationSetupButton(error: setup, identifier: "reader.translation-setup") { coordinator.retry() }
+                        .font(.caption).frame(minHeight: 44)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, 16).padding(.top, 6)
                 Divider()
             } else if let error = coordinator.errorMessage {
                 HStack {

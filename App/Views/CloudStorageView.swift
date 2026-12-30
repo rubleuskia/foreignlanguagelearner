@@ -9,7 +9,7 @@ struct CloudStorageView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
+            Form { Group {
                 if let usage = model.usage {
                     Section {
                         Text(AppLanguage.format("Your books in the cloud: %@ of %@", AlignmentUsage.size(usage.storageBytes.used), AlignmentUsage.size(usage.storageBytes.limit)))
@@ -37,7 +37,7 @@ struct CloudStorageView: View {
                             .accessibilityIdentifier("storage.delete.\(book.id)")
                     }
                 }
-            }
+            }.themeRows() }
             .nativeForm()
             .announcesError(model.message)
             .navigationTitle(AppLanguage.text("Books in the cloud"))

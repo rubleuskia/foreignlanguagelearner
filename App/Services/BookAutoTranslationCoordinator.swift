@@ -42,6 +42,7 @@ import SwiftData
         let message: String
         /// Not sent because the requests have run out: asked for again by itself when there are requests, never by "Retry".
         var limited = false
+        var code: ContextAnalysisError?
     }
 
     private(set) var mode: ParallelTextMode = .off
@@ -102,6 +103,11 @@ import SwiftData
     var blocksManualTurn: Bool { enabled && pendingCount > 0 }
     /// A failure that "Retry" may fix. A used-up limit is not one: see `limitReached`.
     var errorMessage: String? { storageError ?? failures.first(where: { !$0.limited && isVisible($0.job) })?.message }
+    /// The reason of `errorMessage` when "Retry" cannot fix it: the learner has to sign in or to turn cloud analysis on.
+    var setupError: ContextAnalysisError? {
+        guard storageError == nil, let code = failures.first(where: { !$0.limited && isVisible($0.job) })?.code, code.needsSetup else { return nil }
+        return code
+    }
     /// The requests have run out and the visible page lacks translations because of it: the page shows one line in their place.
     var limitReached: ContextAnalysisError? {
         guard let limit, failures.contains(where: { $0.limited && isVisible($0.job) }) else { return nil }
@@ -440,7 +446,7 @@ import SwiftData
         let stops = code?.stopsAutomaticTranslation == true
         let message = code == .inputTooLarge ? "This sentence is too long for automatic translation."
             : code?.userMessage ?? ContextAnalysisError.persistence.userMessage
-        for job in jobs where job.learns { failures.append(Failure(job: job, message: message, limited: stops)) }
+        for job in jobs where job.learns { failures.append(Failure(job: job, message: message, limited: stops, code: code)) }
         revision += 1
         guard stops, let code, limit == nil else { return }
         limit = code

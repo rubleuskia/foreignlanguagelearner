@@ -14,6 +14,8 @@ struct PremiumView: View {
     var body: some View {
         ScrollViewReader { scroll in form
             // The answer to a purchase stands above the plans, and is brought into view at large text sizes too.
+            // Bought from the plans below, Premium shows as active at the top of the page.
+            .onChange(of: model.premium) { _, premium in if premium { withAnimation { scroll.scrollTo(Self.activeID, anchor: .top) } } }
             .onChange(of: model.message) { _, message in if message != nil { withAnimation { scroll.scrollTo(Self.messageID, anchor: .center) } } }
         }
         .announcesError(model.message)
@@ -25,14 +27,18 @@ struct PremiumView: View {
         .manageSubscriptionsSheet(isPresented: $managesSubscription)
         // A book deleted there has freed storage.
         .sheet(isPresented: $managesStorage, onDismiss: { Task { await model.loadUsage() } }) { CloudStorageView() }
-        .task(id: account.profile.id) { await model.load(); await model.loadUsage() }
+        .task(id: account.profile.id) { await reload() }
     }
 
     private static let messageID = "premium.message"
+    private static let activeID = "premium.active"
+
+    private func reload() async { await model.load(); await model.loadUsage() }
 
     private var form: some View {
         Form { Group {
-            if let limit, !model.premium {
+            // The synchronization hours are a limit of Premium itself; the others end with it.
+            if let limit, !model.premium || limit == .alignmentHours {
                 Section {
                     Text(limit.localizedDescription).accessibilityIdentifier("premium.limit")
                     if limit == .premiumEnded || limit == .premiumCheckNeeded {
@@ -79,7 +85,7 @@ struct PremiumView: View {
                     Text(message).font(.caption).foregroundStyle(.orange).accessibilityIdentifier(Self.messageID).id(Self.messageID)
                 }
                 if model.loadFailed {
-                    Button(AppLanguage.text("Try again")) { Task { await model.load() } }.accessibilityIdentifier("premium.reload")
+                    Button(AppLanguage.text("Try again")) { Task { await reload() } }.accessibilityIdentifier("premium.reload")
                 }
                 if model.unconfirmed {
                     Button(AppLanguage.text("Check the purchase again")) { Task { await model.retry() } }
@@ -99,7 +105,7 @@ struct PremiumView: View {
 
     private var activeSection: some View {
         Section {
-            Label(AppLanguage.text("Premium is active"), systemImage: "checkmark.seal").accessibilityIdentifier("premium.active")
+            Label(AppLanguage.text("Premium is active"), systemImage: "checkmark.seal").accessibilityIdentifier(Self.activeID).id(Self.activeID)
             if let expires = model.allowance?.premiumExpiresAt {
                 LabeledContent(AppLanguage.text("Paid until"), value: Date(timeIntervalSince1970: TimeInterval(expires))
                     .formatted(.dateTime.day().month(.wide).year().locale(Locale(identifier: AppLanguage.current))))
@@ -167,7 +173,7 @@ struct PremiumOfferButton: View {
 
     var body: some View {
         Group {
-            if model.onSale {
+            if model.offered {
                 Button("Get Premium", systemImage: "checkmark.seal") { limit = .modelRequests }
                     .accessibilityIdentifier(identifier)
                     .premiumOfferSheet($limit, retry: retry)
@@ -190,7 +196,7 @@ private struct FirstPremiumOffer: ViewModifier {
         content
             .premiumOfferSheet($limit, retry: retry)
             .task(id: needed) { if needed, model.allowance == nil { await model.refresh() } }
-            .onChange(of: needed && model.onSale, initial: true) { _, offered in
+            .onChange(of: needed && model.offered, initial: true) { _, offered in
                 guard offered, !Self.shown else { return }
                 Self.shown = true
                 limit = .modelRequests
