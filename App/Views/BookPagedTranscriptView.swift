@@ -35,7 +35,8 @@ enum BookTextPagination {
             .font: ReadingTypography.font(compatibleWith: traits, scale: scale),
             .paragraphStyle: ReadingTypography.paragraph(compatibleWith: traits)
         ]
-        let source = text as NSString
+        // The last sentence needs a line break to get room for its translation; `pageText` shows the same one.
+        let source = (plan == nil ? text : pageText(text)) as NSString
         var result: [NSRange] = []
         var offset = 0
         while offset < source.length {
@@ -80,10 +81,20 @@ enum BookTextPagination {
                 consumed = phrase.location > offset && !oversized && !prefix.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
                     ? phrase.location - offset : NSMaxRange(phrase) - offset
             }
-            result.append(NSRange(location: offset, length: consumed))
+            if plan != nil {
+                // The line break after the last sentence holds the room for its translation, so it stays on this page; what
+                // white space is left would only indent the next one.
+                while offset + consumed < source.length, BookText.isWhitespace(source.character(at: offset + consumed)) { consumed += 1 }
+            }
+            result.append(NSRange(location: offset, length: min(consumed, (text as NSString).length - offset)))
             offset += consumed
         }
         return result
+    }
+
+    /// The text of a page with parallel text always ends a paragraph: TextKit reserves room only after a line break.
+    nonisolated static func pageText(_ text: String) -> String {
+        text.utf16.last.map(BookText.isLineBreak) == false ? text + "\n" : text
     }
 
     nonisolated static func page(containing offset: Int, ranges: [NSRange]) -> Int {
@@ -92,8 +103,9 @@ enum BookTextPagination {
 }
 
 extension TranscriptDocument {
-    init(pageOf document: TranscriptDocument, text: String, range: NSRange) {
-        self.text = (text as NSString).substring(with: range)
+    init(pageOf document: TranscriptDocument, text: String, range: NSRange, parallel: Bool = false) {
+        let page = (text as NSString).substring(with: range)
+        self.text = parallel ? BookTextPagination.pageText(page) : page
         let indices = document.ranges.indices.filter {
             NSIntersectionRange(document.ranges[$0], range).length > 0
         }
@@ -141,7 +153,7 @@ struct BookPagedTranscriptView: View {
             let showsFollow = onFollowAudio != nil && isTimed
             let footerHeight = rowHeight + (showsFollow && !followSharesRow ? 44 : 0)
             let pageSize = CGSize(width: geometry.size.width, height: max(0, geometry.size.height - footerHeight))
-            let mode = (reader.autoTranslation?.mode ?? .off).effective(forWidth: pageSize.width)
+            let mode = (reader.autoTranslation?.mode ?? .off).effective(forWidth: pageSize.width, phoneOnItsSide: verticalSizeClass == .compact)
             let key = LayoutKey(text: reader.document.text, timed: isTimed,
                                 size: pageSize, scale: reader.fontScale, category: sizeCategory,
                                 mode: mode.drawsOnPage ? mode : .off,
@@ -291,7 +303,7 @@ struct BookPagedTranscriptView: View {
 
     private func pageView(_ index: Int) -> TranscriptTextView {
         let range = pages[index]
-        let document = TranscriptDocument(pageOf: reader.document, text: displayedText, range: range)
+        let document = TranscriptDocument(pageOf: reader.document, text: displayedText, range: range, parallel: plan != nil)
         let active = reader.activeSegment.flatMap { segment in
             reader.document.sourceIndices.indices.contains(segment)
                 ? document.sourceIndices.firstIndex(of: reader.document.sourceIndices[segment]) : nil

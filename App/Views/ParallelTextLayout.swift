@@ -56,7 +56,7 @@ final class ParallelTextPlan: @unchecked Sendable {
         font = Self.font(compatibleWith: traits, scale: scale)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .paragraphStyle: Self.paragraph]
         var byEnd: [Int: Entry] = [:]
-        for sentence in translations where sentence.range.length > 0 {
+        for sentence in Self.joined(translations) {
             let bounds = (sentence.translation as NSString).boundingRect(
                 with: CGSize(width: geometry.translationWidth, height: .greatestFiniteMagnitude),
                 options: [.usesLineFragmentOrigin, .usesFontLeading], attributes: attributes, context: nil)
@@ -65,6 +65,16 @@ final class ParallelTextPlan: @unchecked Sendable {
         }
         self.byEnd = byEnd
         sorted = byEnd.values.sorted { $0.range.location < $1.range.location }
+    }
+
+    /// "3.14" is two sentences with no white space between them, so no line break can part them: they share one translation.
+    private static func joined(_ translations: [TranslatedBookSentence]) -> [TranslatedBookSentence] {
+        translations.filter { $0.range.length > 0 }.sorted { $0.range.location < $1.range.location }.reduce(into: []) { result, next in
+            if let last = result.last, NSMaxRange(last.range) == next.range.location {
+                result[result.count - 1] = TranslatedBookSentence(range: NSUnionRange(last.range, next.range), text: last.text + next.text,
+                                                                  translation: last.translation + " " + next.translation)
+            } else { result.append(next) }
+        }
     }
 
     var isEmpty: Bool { sorted.isEmpty }
@@ -141,8 +151,8 @@ final class ParallelTextSpacing: NSObject, NSLayoutManagerDelegate {
             character < $0.length ? $0.attribute(.paragraphStyle, at: character, effectiveRange: nil) as? NSParagraphStyle : nil
         }
         let own = style?.paragraphSpacing ?? 0
-        // The paragraph ends with the line break that replaced the whitespace after the sentence, or with
-        // the sentence's last character when the text ends there.
+        // The paragraph ends with the line break that replaced the whitespace after the sentence. A page ends with one too
+        // (`BookTextPagination`): TextKit gives no spacing to a last paragraph without it.
         guard let entry = plan.entry(endingAt: base + character) ?? plan.entry(endingAt: base + character + 1) else { return own }
         var sentenceHeight = rect.height
         if plan.mode == .columns {

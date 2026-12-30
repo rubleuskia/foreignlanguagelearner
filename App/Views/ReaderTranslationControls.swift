@@ -7,6 +7,7 @@ struct ReaderDisplayMenu: View {
     var translation: BookAutoTranslationCoordinator?
     /// The width of the text; two columns are offered only where they fit.
     var readerWidth: CGFloat = 0
+    @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage("reader.font-scale") private var scale = 1.0
     @AppStorage("reader.highlight-new-words") private var highlights = true
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
@@ -21,62 +22,67 @@ struct ReaderDisplayMenu: View {
         /// nil where there is no parallel text.
         let parallelText: ParallelTextMode?
         let readerWidth: CGFloat
+        let phoneOnItsSide: Bool
         let onlyNewWords: Bool
         let audioFirst: Bool
         let prefetch: Bool
+        func drawn(_ mode: ParallelTextMode) -> ParallelTextMode { mode.effective(forWidth: readerWidth, phoneOnItsSide: phoneOnItsSide) }
         var pagesLayout: Bool { layout == ReaderTextLayout.pages.rawValue }
     }
 
     var body: some View {
         StableMenu(shown: Shown(scale: scale, highlights: highlights, layout: layout, parallelText: translation?.mode,
-                                readerWidth: readerWidth, onlyNewWords: onlyNewWords, audioFirst: audioFirst, prefetch: prefetch)) { shown in
+                                readerWidth: readerWidth, phoneOnItsSide: verticalSizeClass == .compact, onlyNewWords: onlyNewWords, audioFirst: audioFirst, prefetch: prefetch)) { shown in
             Section("Text size") {
-                Button("Smaller text", systemImage: "textformat.size.smaller") { scale = max(0.75, scale - 0.125) }
-                    .disabled(shown.scale <= 0.75)
-                Button("Larger text", systemImage: "textformat.size.larger") { scale = min(1.75, scale + 0.125) }
-                    .disabled(shown.scale >= 1.75)
-                Button("Default text size", systemImage: "textformat") { scale = 1 }
+                // One row of icons: with a row for each button the groups below were off the screen.
+                ControlGroup {
+                    Button("Smaller text", systemImage: "textformat.size.smaller") { scale = max(0.75, scale - 0.125) }
+                        .disabled(shown.scale <= 0.75)
+                    Button("Larger text", systemImage: "textformat.size.larger") { scale = min(1.75, scale + 0.125) }
+                        .disabled(shown.scale >= 1.75)
+                    Button("Default text size", systemImage: "textformat") { scale = 1 }
+                }
+                .controlGroupStyle(.compactMenu)
             }
             if let translation {
-                Section {
-                    Picker("Text layout", selection: $layout) {
-                        ForEach(ReaderTextLayout.allCases, id: \.rawValue) { value in
-                            Label(AppLanguage.text(value.title),
-                                  systemImage: value == .pages ? "book.pages" : "text.alignleft")
-                                .tag(value.rawValue)
-                                .accessibilityIdentifier("reader.layout.\(value.rawValue)")
-                        }
+                // Rows with a check mark, not an inline Picker: a menu drops the title of the section a Picker stands in.
+                Section("Text layout") {
+                    ForEach(ReaderTextLayout.allCases, id: \.rawValue) { value in
+                        Toggle(AppLanguage.text(value.title), systemImage: value == .pages ? "book.pages" : "text.alignleft",
+                               isOn: choice(shown.layout == value.rawValue) { layout = value.rawValue })
+                            .accessibilityIdentifier("reader.layout.\(value.rawValue)")
                     }
-                    .pickerStyle(.inline)
                 }
                 Section {
-                    Toggle("New words", systemImage: "highlighter", isOn: $highlights)
+                    Toggle("Highlight new words", systemImage: "highlighter", isOn: $highlights)
                         .accessibilityIdentifier("reader.new-words")
                 }
                 Section {
-                    Picker("Parallel text", selection: Binding(get: { shown.parallelText ?? translation.mode }, set: { translation.setMode($0) })) {
-                        ForEach(ParallelTextMode.allCases, id: \.self) { mode in
-                            Label(AppLanguage.text(mode.title), systemImage: mode.systemImage)
-                                .tag(mode)
-                                .selectionDisabled(mode.effective(forWidth: shown.readerWidth) != mode)
-                                .accessibilityIdentifier("reader.parallel-text.\(mode.rawValue)")
+                    ForEach(ParallelTextMode.allCases, id: \.self) { mode in
+                        // The check mark is on what the page shows, which on a phone depends on how it is held.
+                        let fits = shown.drawn(mode) == mode
+                        Toggle(isOn: choice(shown.parallelText.map(shown.drawn) == mode) { translation.setMode(mode) }) {
+                            row(mode.title, fits ? mode.explanation : mode == .columns ? "Turn the phone on its side" : "Hold the phone upright",
+                                mode.systemImage)
                         }
+                        .disabled(!fits)
+                        .accessibilityIdentifier("reader.parallel-text.\(mode.rawValue)")
                     }
-                    .pickerStyle(.inline)
-                    .disabled(!shown.pagesLayout)
                 } header: {
-                    Text("Parallel text")
+                    Text(AppLanguage.text(shown.pagesLayout ? "Parallel text" : "Parallel text: only with Book pages"))
                 }
-                Section {
-                    Toggle("Only sentences with new words", systemImage: "sparkles", isOn: $onlyNewWords)
-                        .accessibilityIdentifier("reader.parallel-text.only-new-words")
-                    Toggle("Audio first", systemImage: "waveform", isOn: $audioFirst)
-                        .accessibilityIdentifier("reader.parallel-text.audio-first")
+                .disabled(!shown.pagesLayout)
+                Section("Parallel text options") {
+                    Toggle(isOn: $onlyNewWords) {
+                        row("Only sentences with new words", "Uses fewer requests", "sparkles")
+                    }
+                    .accessibilityIdentifier("reader.parallel-text.only-new-words")
+                    Toggle(isOn: $audioFirst) {
+                        row("Audio first", "The translation follows the narrator", "waveform")
+                    }
+                    .accessibilityIdentifier("reader.parallel-text.audio-first")
                     Toggle(isOn: $prefetch) {
-                        Label {
-                            Text("Translate ahead")
-                            Text("Next 3 pages, Wi‑Fi only")
-                        } icon: { Image(systemName: "arrow.right.doc.on.clipboard") }
+                        row("Translate ahead", "Next 3 pages, Wi‑Fi only", "arrow.right.doc.on.clipboard")
                     }
                     .accessibilityIdentifier("reader.parallel-text.prefetch")
                 }
@@ -92,6 +98,18 @@ struct ReaderDisplayMenu: View {
         .onChange(of: onlyNewWords) { _, _ in pushOptions() }
         .onChange(of: audioFirst) { _, _ in pushOptions() }
         .onChange(of: prefetch) { _, _ in pushOptions() }
+    }
+
+    /// One of several rows: a tap on the chosen one leaves it chosen.
+    private func choice(_ chosen: Bool, choose: @escaping () -> Void) -> Binding<Bool> {
+        Binding(get: { chosen }, set: { _ in choose() })
+    }
+
+    /// The second text is the line under the name. A menu shows it only when the texts stand side by side, not inside a Label.
+    @ViewBuilder private func row(_ title: String, _ explanation: String, _ systemImage: String) -> some View {
+        Text(AppLanguage.text(title))
+        Text(AppLanguage.text(explanation))
+        Image(systemName: systemImage)
     }
 
     private func pushOptions() {

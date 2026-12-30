@@ -67,6 +67,18 @@ import SwiftData
                 item.tracks[track].alignmentStatus = .aligned
             }
         }
+        if ProcessInfo.processInfo.arguments.contains("--long-sentences-fixture") {
+            // Sentences of one line up to more than a landscape page, each a cue with a word of its own.
+            let letters = Array("abcdefghijklmnopqrstuvwxyz")
+            let subtitles = (0..<20).map { index in
+                let clause = "stary listonosz szedł powoli przez cały park i długo patrzył na wysokie drzewa"
+                let count = [1, 2, 0, 4, 1][index % 5]
+                let text = (["Zdanie słowo\(letters[index])"] + Array(repeating: clause, count: count)).joined(separator: ", ") + "."
+                return String(format: "%d\n00:00:%02d,000 --> 00:00:%02d,000\n%@\n", index + 1, index, index + 1, text)
+            }.joined(separator: "\n")
+            try subtitles.write(to: directory.appending(path: "text-0.srt"), atomically: true, encoding: .utf8)
+            item.tracks[0].subtitleFilename = "text-0.srt"
+        }
         if ProcessInfo.processInfo.arguments.contains("--split-sentence-fixture") {
             // A sentence over two lines of one cue and over the next cue, as in "Mały Książę".
             try """

@@ -24,7 +24,8 @@ reading canvas omits vocabulary statistics and the player omits completion
 percentage to preserve text space.
 
 Local book pages also offer **parallel text**: automatic sentence translation in one of four
-modes remembered per book (Off, On tap, Under the sentence, Two columns), with device-wide
+modes remembered per book (Off, On tap, Under the sentence, Two columns; an iPhone shows two columns
+on its side and the translation under the sentence upright, whichever of the two is chosen), with device-wide
 options "Only sentences with new words" (on), "Audio first" (the narrator reveals the
 translations as the audio advances; off on iOS, on on Android) and "Translate ahead" (off: the next three pages on
 unmetered networks only, never learning words). The page modes reserve the translation

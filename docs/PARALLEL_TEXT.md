@@ -16,6 +16,10 @@ The "Aa" menu of the book reader replaces the session-only **Auto translate** to
 | Under the sentence | `under` | Like `tap`, and every sentence of the page starts on its own line with its Russian translation drawn under it in a smaller secondary font. The space under a sentence is reserved as soon as the translation is known, so page breaks change only when a page's translations arrive, not on every playback tick. |
 | Two columns | `columns` | Like `tap`; the source text takes the left column and each translation sits in the right column, aligned with the first line of its sentence. Offered only when the reader is at least 600 pt/dp wide (iPad, tablets, wide windows); the menu item is disabled otherwise. |
 
+On an iPhone the way it is held decides between the last two: on its side the reader draws two columns, because a page has only a few lines
+of height there, and upright it draws the translation under the sentence (`ParallelTextMode.effective`). The saved mode does not change, the
+"Aa" menu checks the mode that is drawn and disables the other one. An iPad and Android draw the chosen mode where it fits.
+
 The mode is **remembered per book across launches** (iOS: `UserDefaults` key
 `reader.parallel-text.<item UUID>`; Android: profile DataStore key `reader.parallel-text.<item UUID>`),
 default `off`. Modes other than `off` work in the Pages layout only: switching to Vertical scrolling
@@ -71,6 +75,8 @@ vocabulary.
 
 ### Rendering contract (both platforms)
 
+- On iOS every page of `under` and `columns` ends with a line break (`BookTextPagination.pageText`): TextKit reserves the room for a
+  translation only after one, and without it the translation would lie over the last sentence.
 - The page text keeps the document's UTF‑16 offsets. For `under` and `columns` the whitespace
   character right after each sentence end (`BookSentenceRanges`) is displayed as a line break, so the
   length is unchanged and selection, cue highlight, word marks and audio keep working.

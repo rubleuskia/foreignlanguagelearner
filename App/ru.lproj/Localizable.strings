@@ -1055,6 +1055,17 @@
 "Two columns" = "Две колонки";
 "Only sentences with new words" = "Только предложения с новыми словами";
 "Audio first" = "Сначала звук";
+"Highlight new words" = "Выделять новые слова";
+"Parallel text options" = "Настройки параллельного текста";
+"Parallel text: only with Book pages" = "Параллельный текст: только при книжном перелистывании";
+"No automatic translation" = "Без автоматического перевода";
+"Tap a word to see the translation" = "Нажмите слово, чтобы увидеть перевод";
+"The translation is always on the page" = "Перевод всегда виден на странице";
+"The text on the left, the translation on the right" = "Слева текст, справа перевод";
+"Turn the phone on its side" = "Поверните телефон горизонтально";
+"Hold the phone upright" = "Поверните телефон вертикально";
+"Uses fewer requests" = "Расходует меньше запросов";
+"The translation follows the narrator" = "Перевод появляется вслед за диктором";
 "Translate ahead" = "Переводить заранее";
 "Next 3 pages, Wi‑Fi only" = "Следующие 3 страницы, только по Wi‑Fi";
 "Ask" = "Спросить";
