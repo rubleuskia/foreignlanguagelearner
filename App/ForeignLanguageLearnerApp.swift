@@ -51,6 +51,7 @@ private struct RootView: View {
         if let consent = CloudConsentUIFixture.current { return consent }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
            ProcessInfo.processInfo.arguments.contains("--auto-translation-fixture") {
+            if ProcessInfo.processInfo.arguments.contains("--chapter-texts-fixture") { return NumberedPagesUIFixture.shared }
             return AutoTranslationUIFixture(slow: ProcessInfo.processInfo.arguments.contains("--slow-auto-translation-fixture"))
         }
         if ProcessInfo.processInfo.arguments.contains("--uitesting"),
@@ -168,6 +169,17 @@ private struct AutoTranslationUIFixture: ContextAnalysisServing {
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
         try await Task.sleep(for: .milliseconds(slow ? 60_000 : 100))
         return .init(directTranslation: "Кот и пёс читают книгу у окна.", contextExplanation: "")
+    }
+}
+
+/// Every translation of a page names the number of its request, so a test sees whether a page nobody opened was paid for.
+private actor NumberedPagesUIFixture: ContextAnalysisServing {
+    static let shared = NumberedPagesUIFixture()
+    private var pages = 0
+    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { throw ContextAnalysisError.invalidContext }
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
+        pages += 1
+        return request.sentences.map { _ in "Запрос \(pages)" }
     }
 }
 

@@ -16,8 +16,8 @@ private actor CountingAnalysisService: ContextAnalysisServing {
 @MainActor
 final class SelectionDictionarySaveTests: XCTestCase {
     private func fixture() throws -> (ModelContainer, LearningItem, SelectionTranslationPreview) {
-        let container = try ModelContainer(for: LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self, ReadVocabularyBatch.self, UserActivityEvent.self,
-                                            configurations: ModelConfiguration(isStoredInMemoryOnly: true))
+        let container = try ModelContainer(for: Schema(ProfileSession.schema),
+                                           configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let item = LearningItem(id: UUID(), title: "Story", mediaKind: "audio",
                                 mediaFilename: "track.m4a", transcriptFilename: "story.srt",
                                 duration: 100, segments: [])
@@ -102,6 +102,62 @@ final class SelectionDictionarySaveTests: XCTestCase {
             context: .init(text: "Stary zamek.", selection: NSRange(location: 6, length: 5)),
             sourceItemID: preview.sourceItemID, sourceTitle: preview.sourceTitle, audioRange: nil)
         XCTAssertFalse(cache.coordinator(for: differentContext) === coordinator)
+    }
+
+    /// The same word in the same sentence costs one request: after another word, and after the book was closed and opened.
+    func testAnAnswerIsKeptForTheNextTimeTheSelectionIsOpened() async throws {
+        let (container, _, preview) = try fixture()
+        let context = container.mainContext, service = CountingAnalysisService()
+        func open(_ preview: SelectionTranslationPreview, in cache: SelectionTranslationCache) async throws -> SelectionTranslationCoordinator {
+            let coordinator = cache.coordinator(for: preview)
+            coordinator.start(service: service, context: context)
+            try await waitUntilFinished(coordinator)
+            return coordinator
+        }
+        func other(_ text: String, sentence: String) -> SelectionTranslationPreview {
+            SelectionTranslationPreview(selectedText: text, sourceLanguageCode: "pl",
+                context: .init(text: sentence, selection: (sentence as NSString).range(of: text)),
+                sourceItemID: preview.sourceItemID, sourceTitle: preview.sourceTitle, audioRange: nil)
+        }
+        let cache = SelectionTranslationCache()
+        _ = try await open(preview, in: cache)
+        _ = try await open(other("kurtce", sentence: "Zepsuł się zamek w kurtce."), in: cache)
+        var calls = await service.calls
+        XCTAssertEqual(calls, 2)
+        for cache in [cache, SelectionTranslationCache()] {
+            let again = try await open(preview, in: cache)
+            XCTAssertEqual(again.status, .ready)
+            XCTAssertEqual(again.selectedTranslation, "молния")
+            XCTAssertEqual(again.contextExplanation, "zamek — zamek — молния")
+        }
+        calls = await service.calls
+        XCTAssertEqual(calls, 2, "Neither another word nor a closed book costs a second request")
+        _ = try await open(other("zamek", sentence: "Stary zamek stoi na wzgórzu."), in: cache)
+        calls = await service.calls
+        XCTAssertEqual(calls, 3, "In another sentence the word may mean something else")
+    }
+
+    /// "Save answer" keeps a note; the learner has not asked for a translation of the sentence.
+    func testSavingWithoutRequestsSpendsNoneAndUsesAKeptAnswer() async throws {
+        let (container, _, preview) = try fixture()
+        let context = container.mainContext, service = CountingAnalysisService()
+        let silent = SelectionTranslationCoordinator(preview: preview)
+        silent.saveToDictionary(context: context, service: service, requests: false)
+        XCTAssertNotNil(silent.savedEntryID)
+        XCTAssertNil(silent.currentRequest())
+        var calls = await service.calls
+        XCTAssertEqual(calls, 0)
+
+        let asked = SelectionTranslationCoordinator(preview: preview)
+        asked.start(service: service, context: context)
+        try await waitUntilFinished(asked)
+        let saved = SelectionTranslationCoordinator(preview: preview)
+        saved.saveToDictionary(context: context, service: service, requests: false)
+        calls = await service.calls
+        XCTAssertEqual(calls, 1)
+        let id = try XCTUnwrap(saved.savedEntryID)
+        let entry = try XCTUnwrap(context.fetch(FetchDescriptor<DictionaryEntry>()).first { $0.id == id })
+        XCTAssertEqual(entry.translationText, "молния")
     }
 
     func testUnconfiguredTranslationStillSavesWithoutAnyErrorAlert() async throws {

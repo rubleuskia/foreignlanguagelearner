@@ -52,6 +52,8 @@ struct BookReaderView: View {
         }
     }
 
+    private var sourceScope: String { mode == .full ? "full" : "track:\(playback.activeTrackID ?? "")" }
+
     /// On its side the phone is low: a player of several rows left no room for a page of large text.
     private var compactPlayer: Bool { verticalSizeClass == .compact }
 
@@ -164,6 +166,7 @@ struct BookReaderView: View {
                                    description: Text("Open Full text to read the book without synchronized timing."))
         } else if let document = displayedDocument {
             let trackID = mode == .track ? playback.activeTrackID : nil
+            let scope = sourceScope
             VocabularyTranscriptView(document: document, language: item.sourceLanguageCode,
                                activeSegment: mode == .track ? document.activeSegment(at: playback.localPosition) : nil,
                                audioSegment: mode == .track ? document.audioSegment(at: playback.localPosition) : nil,
@@ -182,7 +185,9 @@ struct BookReaderView: View {
                         item.tracks[index].readingCharacterOffset = offset
                     }
                 },
-                item: item, sourceScope: mode == .full ? "full" : "track:\(trackID ?? "")",
+                item: item, sourceScope: scope,
+                // The text of the chapter just left still reacts to `following` before it goes away.
+                isShown: { sourceScope == scope },
                 autoTranslation: autoTranslation, selection: selection)
             .id(manualChapterGeneration)
         } else if let transcriptError = mode == .full ? fullTextError : transcriptError {
@@ -193,7 +198,8 @@ struct BookReaderView: View {
         }
     }
 
-    /// The text returns to the audio, and the place left away from it is no longer where the chapter opens.
+    /// The text returns to the audio, and the place left away from it is no longer where the chapter opens. After a seek only once
+    /// the audio is there: before, the text would go to the page the audio is leaving, and parallel text would pay for it.
     private func followAudio() {
         if let index = item.tracks.firstIndex(where: { $0.id == playback.activeTrackID }),
            item.tracks[index].readingCharacterOffset != nil {
@@ -222,7 +228,7 @@ struct BookReaderView: View {
             set: { scrubPosition = $0 }
         ), in: 0...max(activeTrack?.duration ?? 0, 0.01)) { editing in
             scrubbing = editing
-            if !editing { savePosition(); playback.seekLocal(scrubPosition); followAudio() }
+            if !editing { savePosition(); playback.seekLocal(scrubPosition, then: followAudio) }
         }
         .accessibilityLabel("Track playback position")
         .tourStep(.position)
@@ -230,7 +236,7 @@ struct BookReaderView: View {
 
     private var transport: some View {
         NativeTransportControls(isPlaying: playback.wantsToPlay, back: {
-            playback.seekLocal(playback.localPosition - 10); followAudio()
+            playback.seekLocal(playback.localPosition - 10, then: followAudio)
         }, toggle: {
             let wasPlaying = playback.wantsToPlay
             if !wasPlaying, let intro = narratorIntroductionEnd, playback.localPosition < 1 { playback.seekLocal(intro) }
@@ -243,7 +249,7 @@ struct BookReaderView: View {
             }
             if playback.wantsToPlay { followAudio() }
         }, forward: {
-            playback.seekLocal(playback.localPosition + 10); followAudio()
+            playback.seekLocal(playback.localPosition + 10, then: followAudio)
         })
         .tourStep(.play)
     }

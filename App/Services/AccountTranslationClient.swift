@@ -121,7 +121,7 @@ struct PageTranslationPayload: Encodable, Sendable {
 /// LLM requests through the shared backend, authorized by the Google sign-in (`AccountSession`). The server chooses the
 /// model and prompts. Every request carries an idempotency key: a retry with the same key never pays for the model twice.
 actor AccountTranslationClient {
-    static let shared = AccountTranslationClient()
+    static let shared = AccountTranslationClient(pending: PendingModelRequests(defaults: .standard))
 
     struct Reply<Result: Sendable>: Sendable {
         let requestID: String
@@ -148,13 +148,14 @@ actor AccountTranslationClient {
     private let sleep: @Sendable (Duration) async throws -> Void
     /// The longest time spent waiting for a running request; the server reports a request running longer as `outcome_unknown`.
     private let pollingBudget: Duration
+    private let pending: PendingModelRequests
 
     init(session: AccountSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
          client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral)),
-         pollingBudget: Duration = .seconds(30),
+         pollingBudget: Duration = .seconds(30), pending: PendingModelRequests = PendingModelRequests(defaults: nil),
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.session = session; self.baseURL = baseURL; self.client = client
-        self.pollingBudget = pollingBudget; self.sleep = sleep
+        self.pollingBudget = pollingBudget; self.pending = pending; self.sleep = sleep
     }
 
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
@@ -207,15 +208,31 @@ actor AccountTranslationClient {
     }
 
     /// Submits a request and waits for its result. `key` is fixed for every retry of this request: a lost response, an expired
-    /// access token or a too-close Lambda deadline resend the same key, so the server returns the original request.
-    func run<Result: Decodable & Sendable>(_ path: String, body: Data, as: Result.Type,
-                                            key: UUID = UUID()) async throws -> Reply<Result> {
+    /// access token or a too-close Lambda deadline resend the same key, so the server returns the original request. The key of a
+    /// request that ended here without an outcome is taken up by the next request with the same body (`PendingModelRequests`).
+    func run<Result: Decodable & Sendable>(_ path: String, body: Data, as type: Result.Type) async throws -> Reply<Result> {
+        let id = PendingModelRequests.id(path: path, body: body)
+        if let key = pending.key(for: id) {
+            do { return try await submit(path, body: body, as: type, key: key, id: id) }
+            catch let error as ContextAnalysisError where pending.key(for: id) == nil && error != .cancelled {
+                // The earlier request turned out to have failed, and the learner has not been told of it: ask anew.
+            }
+        }
+        let key = UUID()
+        pending.remember(key, for: id)
+        return try await submit(path, body: body, as: type, key: key, id: id)
+    }
+
+    /// Forgets the key once the outcome is known; until then a repeated request must not become a second one.
+    private func submit<Result: Decodable & Sendable>(_ path: String, body: Data, as: Result.Type, key: UUID,
+                                                      id: String) async throws -> Reply<Result> {
         let keyText = key.uuidString.lowercased()
         do {
             var envelope: Envelope<Result> = try await send(path, method: "POST", body: body, key: keyText, requestID: key)
             let started = ContinuousClock.now
             var delay = Duration.milliseconds(500)
             while true {
+                if envelope.state != "running" { pending.forget(id) }
                 switch envelope.state {
                 case "succeeded":
                     guard envelope.schema_version == 1, let result = envelope.result else { throw ContextAnalysisError.invalidOutput }
@@ -235,6 +252,10 @@ actor AccountTranslationClient {
             throw ContextAnalysisError.cancelled
         } catch let error as AccountSessionError {
             throw Self.map(error)
+        } catch let error as ContextAnalysisError {
+            // The backend no longer has the request of this key, or has it for another body.
+            if error == .cloudResultExpired || error == .invalidOutput { pending.forget(id) }
+            throw error
         }
     }
 

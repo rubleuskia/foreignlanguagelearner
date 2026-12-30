@@ -54,6 +54,19 @@ import SwiftData
             }.joined(separator: "\n")
             try subtitles.write(to: directory.appending(path: "one.srt"), atomically: true, encoding: .utf8)
         }
+        if ProcessInfo.processInfo.arguments.contains("--chapter-texts-fixture") {
+            // Two chapters of several pages; every sentence has a word of its own, so every page has something to translate.
+            let letters = Array("abcdefghij")
+            for (track, animal, word) in [(0, "Kot", "słowo"), (1, "Pies", "zdanie")] {
+                let subtitles = (0..<10).map { index in
+                    let text = (0..<6).map { "\(animal) czyta \(word)\(letters[index])\(letters[$0]) przy oknie w dużym pokoju." }.joined(separator: " ")
+                    return String(format: "%d\n00:00:%02d,000 --> 00:00:%02d,000\n%@\n", index + 1, index * 2, index * 2 + 2, text)
+                }.joined(separator: "\n")
+                try subtitles.write(to: directory.appending(path: "text-\(track).srt"), atomically: true, encoding: .utf8)
+                item.tracks[track].subtitleFilename = "text-\(track).srt"
+                item.tracks[track].alignmentStatus = .aligned
+            }
+        }
         if ProcessInfo.processInfo.arguments.contains("--split-sentence-fixture") {
             // A sentence over two lines of one cue and over the next cue, as in "Mały Książę".
             try """

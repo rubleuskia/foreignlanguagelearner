@@ -7,7 +7,8 @@ import SwiftData
 @MainActor @Observable
 final class ProfileSession {
     static let schema: [any PersistentModel.Type] = [LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self,
-        ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self]
+        ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self,
+        SelectionAnswer.self]
     let profileID: String
     let container: ModelContainer
     let readingVocabulary: ReadingVocabularyStore
