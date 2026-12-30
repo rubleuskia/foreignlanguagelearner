@@ -39,6 +39,7 @@
     <string name="add_text">Добавить текст</string>
     <string name="add_text_from_the_menu_to_read_and_save_phrases">Добавьте текст через меню ⋮, чтобы читать и сохранять фразы.</string>
     <string name="add_text_optional">Добавить текст (необязательно)</string>
+    <string name="add_this_word_to_the_selection">Добавить это слово к выделению</string>
     <string name="add_to_dictionary">Добавить в словарь</string>
     <string name="add_to_dictionary_with_audio">В словарь с аудио</string>
     <string name="add_to_library">Добавить в библиотеку</string>
@@ -84,6 +85,7 @@
     <string name="archive_paths_cannot_contain_control_characters">В путях архива не должно быть управляющих символов.</string>
     <string name="artifacts_uploaded">Файлы загружены</string>
     <string name="ask">Спросить</string>
+    <string name="ask_about_its_grammar_words_or_meaning">Задайте вопрос о грамматике, словах или смысле предложения.</string>
     <string name="ask_about_the_sentence">Спроси о предложении</string>
     <string name="audio_76c2dc5e">Аудио: %1$s</string>
     <string name="audio_acdac205">Аудио</string>
@@ -273,6 +275,7 @@
     <string name="copy_source_context">Скопировать исходный контекст</string>
     <string name="copy_source_sentence">Скопировать исходное предложение</string>
     <string name="copy_the_selected_text">Скопируйте выделенный текст.</string>
+    <string name="copy_the_sentence">Копировать предложение</string>
     <string name="copy_translation">Скопировать перевод</string>
     <string name="copy_word_explanations">Скопировать пояснения слов</string>
     <string name="correct">Верно</string>
@@ -423,7 +426,7 @@
     <string name="expanded">Развёрнуто</string>
     <string name="explain">Разбор</string>
     <string name="explain_each_word_in_this_sentence">Объяснить каждое слово в предложении</string>
-    <string name="explain_in_context">Объяснение в контексте</string>
+    <string name="explain_in_context">Разбор в контексте</string>
     <string name="explaining_word">Пояснение слова…</string>
     <string name="export">Экспортировать</string>
     <string name="export_logs">Экспортировать журнал</string>
@@ -457,6 +460,7 @@
     <string name="hear_exactly_this_phrase_from_the_recording">Послушайте именно эту фразу из записи.</string>
     <string name="help_and_tutorial">Помощь и обучение</string>
     <string name="here">Здесь</string>
+    <string name="hide_the_breakdown">Свернуть разбор</string>
     <string name="highlight_is_stuck_or_missing">Подсветка застряла или пропала</string>
     <string name="highlight_lags_behind_the_audio">Подсветка отстаёт от звука</string>
     <string name="highlight_runs_ahead_of_the_audio">Подсветка опережает звук</string>

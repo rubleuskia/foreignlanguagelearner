@@ -171,6 +171,11 @@
 "This book has no dictionary phrases." = "This book has no dictionary phrases.";
 
 // Reader selection dock
+"Explain in context" = "Explain in context";
+"Ask about its grammar, words or meaning." = "Ask about its grammar, words or meaning.";
+"Hide the breakdown" = "Hide the breakdown";
+"Copy the sentence" = "Copy the sentence";
+"Add this word to the selection" = "Add this word to the selection";
 "Tap a neighbouring word or drag a handle to extend." = "Tap a neighbouring word or drag a handle to extend.";
 "Clear selection" = "Clear selection";
 "In Dictionary" = "In Dictionary";

@@ -29,31 +29,56 @@ final class PhraseInContextFlowTests: XCTestCase {
         add(shot)
     }
 
-    @MainActor func testTheTranslationIsSeenOnTheHalfSheetWithItsWholeSentenceBelow() {
+    @MainActor func testTheCardOpensUpwardsWithTheTranslationAndTheWholeSentence() {
         let app = selectAWord("--selection-translation-fixture")
-        app.buttons["reader.selection.explain"].tap()
-        let translation = app.buttons["preview.copy-translation"], add = app.buttons["preview.add-to-dictionary"]
-        XCTAssertTrue(add.waitForExistence(timeout: 5))
-        add.waitUntilStill()
-        XCTAssertTrue(translation.waitForExistence(timeout: 5), "the translation is on the sheet without scrolling")
-        attach(app, "Half sheet")
-        XCTAssertGreaterThan(app.navigationBars["Translate in Context"].frame.minY, app.frame.height * 0.3, "the sheet is still half the screen")
-        XCTAssertLessThanOrEqual(translation.frame.maxY, add.frame.minY)
-        app.swipeUp()
-        let source = app.staticTexts[sentence]
-        for _ in 0..<4 where !source.exists { app.swipeUp() }
-        attach(app, "Source sentence")
-        XCTAssertTrue(source.exists, "the whole sentence, in one line")
+        let explain = app.buttons["reader.selection.explain"], add = app.buttons["reader.selection.add"]
+        let card = app.descendants(matching: .any)["reader.selection.dock"].firstMatch
+        card.waitUntilStill()
+        attach(app, "Card")
+        let closed = card.frame
+        explain.tap()
+        let source = app.staticTexts["reader.explanation.sentence"], translation = app.staticTexts["Кот"]
+        XCTAssertTrue(source.waitForExistence(timeout: 5))
+        XCTAssertTrue(translation.waitForExistence(timeout: 5))
+        card.waitUntilStill()
+        attach(app, "Open card")
+        XCTAssertEqual(source.label, sentence, "the whole sentence, in one line")
+        XCTAssertLessThan(card.frame.minY, closed.minY - 60, "the card grows upwards")
+        XCTAssertEqual(card.frame.maxY, closed.maxY, accuracy: 1)
+        XCTAssertGreaterThan(card.frame.minY, app.navigationBars.firstMatch.frame.maxY)
+        XCTAssertLessThanOrEqual(source.frame.maxY, add.frame.minY)
+        explain.tap()
+        XCTAssertTrue(source.waitForNonExistence(timeout: 5))
+        card.waitUntilStill()
+        XCTAssertEqual(card.frame.minY, closed.minY, accuracy: 40)
     }
 
-    /// Half a screen has no room for the phrase, its translation and the button at this size: the sheet opens whole.
+    /// The words beside the selection stand in the card; a tap on one makes a phrase and closes the explanation.
+    @MainActor func testAWordBesideTheSelectionExtendsIt() {
+        for layout in ["pages", "vertical"] {
+            let app = selectAWord("--selection-translation-fixture", "-reader.text-layout", layout)
+            let word = app.staticTexts["reader.selection.text"].label
+            app.buttons["reader.selection.explain"].tap()
+            let source = app.staticTexts["reader.explanation.sentence"]
+            XCTAssertTrue(source.waitForExistence(timeout: 5))
+            let next = app.buttons["reader.selection.next-word"]
+            XCTAssertTrue(next.exists)
+            let phrase = "\(word) \(next.label)"
+            next.tap()
+            XCTAssertTrue(app.staticTexts[phrase].waitForExistence(timeout: 5), "\(phrase), \(layout)")
+            XCTAssertTrue(source.waitForNonExistence(timeout: 5), "another phrase is not explained by itself")
+            attach(app, "Extended, \(layout)")
+            app.terminate()
+        }
+    }
+
     @MainActor func testTheTranslationIsSeenAtTheLargestTextSize() {
         let app = selectAWord(at: CGVector(dx: 60, dy: 130), "--selection-translation-fixture", "-UIPreferredContentSizeCategoryName",
                               "UICTContentSizeCategoryAccessibilityXXXL")
         let explain = app.buttons["reader.selection.explain"]
         for _ in 0..<4 where !explain.isHittable { app.swipeLeft() }
         explain.tap()
-        let translation = app.staticTexts["Кот"], add = app.buttons["preview.add-to-dictionary"]
+        let translation = app.staticTexts["Кот"], add = app.buttons["reader.selection.add"]
         XCTAssertTrue(add.waitForExistence(timeout: 5))
         add.waitUntilStill()
         XCTAssertTrue(translation.waitForExistence(timeout: 5))
@@ -182,7 +207,7 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(question.staticTexts.containing(NSPredicate(format: "label CONTAINS 'OpenAI'")).firstMatch.exists)
         attach(app, "Consent")
         question.buttons["Turn on"].tap()
-        XCTAssertTrue(app.staticTexts["preview.translation"].waitForExistence(timeout: 10), "The request did not run after the consent")
+        XCTAssertTrue(app.staticTexts["reader.selection.translation"].waitForExistence(timeout: 10), "The request did not run after the consent")
     }
 
     @MainActor func testARefusedConsentIsNotAskedAgainUntilTheLearnerWantsIt() {
@@ -192,7 +217,6 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         question.buttons["Not now"].tap()
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
-        app.buttons["Close"].firstMatch.tap()
         app.buttons["reader.selection.ask"].tap()
         let chip = app.buttons["ask.chip.grammar"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))

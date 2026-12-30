@@ -6,7 +6,7 @@ enum TourStep: String, CaseIterable {
     // Reader stage: the player, the toolbar, then the text.
     case play, position, chapters, speed, display, complete, resources, text
     // Selection stage: the dock that appears after tapping a word.
-    case add, explain, listen, sentence, copy, close
+    case add, explain, listen, copy, ask, close
 
     /// Steps of one group share a single popover whose content changes. Toolbar items need this: a popover
     /// from a neighbouring toolbar item is refused right after another one closes.
@@ -30,7 +30,7 @@ enum TourStep: String, CaseIterable {
         case .add: "Save to your dictionary"
         case .explain: "Explain in context"
         case .listen: "Listen to the phrase"
-        case .sentence: "Translate the sentence"
+        case .ask: "Ask about the sentence"
         case .copy: "Copy"
         case .close: "Clear the selection"
         }
@@ -49,7 +49,7 @@ enum TourStep: String, CaseIterable {
         case .add: "Save the word or phrase with its translation and context. Your phrases appear in Dictionary for practice."
         case .explain: "Get a translation that takes the surrounding text into account, with grammar notes."
         case .listen: "Hear exactly this phrase from the recording."
-        case .sentence: "Translate the whole sentence around your selection."
+        case .ask: "Ask about its grammar, words or meaning."
         case .copy: "Copy the selected text."
         case .close: "Close the panel when you are done and keep reading."
         }
@@ -62,7 +62,7 @@ enum TourStep: String, CaseIterable {
         var steps: [TourStep] {
             switch self {
             case .reader: [.play, .position, .chapters, .speed, .display, .complete, .resources, .text]
-            case .selection: [.add, .explain, .listen, .sentence, .copy, .close]
+            case .selection: [.add, .explain, .listen, .copy, .ask, .close]
             }
         }
         var key: String { "onboarding.tour.\(rawValue).v1" }

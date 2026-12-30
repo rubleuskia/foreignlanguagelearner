@@ -39,6 +39,7 @@
     <string name="add_text">Dodaj tekst</string>
     <string name="add_text_from_the_menu_to_read_and_save_phrases">Dodaj tekst z menu ⋮, aby czytać i zapisywać frazy.</string>
     <string name="add_text_optional">Dodaj tekst (opcjonalnie)</string>
+    <string name="add_this_word_to_the_selection">Dodaj to słowo do zaznaczenia</string>
     <string name="add_to_dictionary">Dodaj do słownika</string>
     <string name="add_to_dictionary_with_audio">Do słownika z audio</string>
     <string name="add_to_library">Dodaj do biblioteki</string>
@@ -84,6 +85,7 @@
     <string name="archive_paths_cannot_contain_control_characters">Ścieżki w archiwum nie mogą zawierać znaków sterujących.</string>
     <string name="artifacts_uploaded">Pliki przesłane</string>
     <string name="ask">Zapytaj</string>
+    <string name="ask_about_its_grammar_words_or_meaning">Zapytaj o gramatykę, słowa lub sens zdania.</string>
     <string name="ask_about_the_sentence">Zapytaj o zdanie</string>
     <string name="audio_76c2dc5e">Audio: %1$s</string>
     <string name="audio_acdac205">Audio</string>
@@ -273,6 +275,7 @@
     <string name="copy_source_context">Kopiuj kontekst źródłowy</string>
     <string name="copy_source_sentence">Kopiuj zdanie źródłowe</string>
     <string name="copy_the_selected_text">Skopiuj zaznaczony tekst.</string>
+    <string name="copy_the_sentence">Kopiuj zdanie</string>
     <string name="copy_translation">Kopiuj tłumaczenie</string>
     <string name="copy_word_explanations">Kopiuj objaśnienia słów</string>
     <string name="correct">Dobrze</string>
@@ -457,6 +460,7 @@
     <string name="hear_exactly_this_phrase_from_the_recording">Posłuchaj dokładnie tej frazy z nagrania.</string>
     <string name="help_and_tutorial">Pomoc i samouczek</string>
     <string name="here">Tutaj</string>
+    <string name="hide_the_breakdown">Zwiń analizę</string>
     <string name="highlight_is_stuck_or_missing">Podświetlenie utknęło lub zniknęło</string>
     <string name="highlight_lags_behind_the_audio">Podświetlenie spóźnia się względem dźwięku</string>
     <string name="highlight_runs_ahead_of_the_audio">Podświetlenie wyprzedza dźwięk</string>

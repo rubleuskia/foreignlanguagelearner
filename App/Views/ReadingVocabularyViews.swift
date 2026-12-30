@@ -186,7 +186,7 @@ struct VocabularyTranscriptView: View {
                                    }
                                },
                                onSelectionChange: { selection.update($0.map(withSentence)) },
-                               selectionClearGeneration: selection.clearGeneration), onFollowAudio: onFollowAudio,
+                               selectionClearGeneration: selection.clearGeneration, selectionRequest: selection.request), onFollowAudio: onFollowAudio,
                              followCovered: selection.selection != nil)
                 .id(ReaderSourceIdentity(text: document.text, scope: sourceScope, language: language))
         }
@@ -217,7 +217,7 @@ struct VocabularyTranscriptView: View {
 }
 
 extension VocabularyTranscriptView {
-    /// Attach the surrounding sentence, so the dock can offer its saved auto-translation and
+    /// Attach the surrounding sentence and the words beside the selection, so the dock can offer its saved auto-translation and
     /// questions about it without a tap-to-open gesture competing with tap-to-select.
     private func withSentence(_ value: ReaderTextSelection) -> ReaderTextSelection {
         let sentences = BookSentenceRanges.ranges(in: document)
@@ -229,6 +229,8 @@ extension VocabularyTranscriptView {
             text: BookText.inOneLine((document.text as NSString).substring(with: range)), range: range, segment: segment,
             context: SelectionContext.around(range, in: document.text, sentences: sentences),
             translation: autoTranslation?.translation(at: range)?.translation)
+        result.previousWord = CrossPageSelection.neighbour(of: value.range, forward: false, within: range, text: document.text, language: language)
+        result.nextWord = CrossPageSelection.neighbour(of: value.range, forward: true, within: range, text: document.text, language: language)
         return result
     }
 }

@@ -11,8 +11,8 @@ The "Aa" menu of the book reader replaces the session-only **Auto translate** to
 
 | Mode | Value | What the reader does |
 | --- | --- | --- |
-| Off | `off` | No automatic requests. Saved translations are still restored and offered by the dock's **Sentence** button (as before with the toggle off). |
-| On tap | `tap` | The page's sentences are translated automatically (the former toggle on). Nothing is drawn on the page; the dock shows the sentence translation under the selected word, and **Sentence** opens it. |
+| Off | `off` | No automatic requests. Saved translations are still restored and shown in the selection card. |
+| On tap | `tap` | The page's sentences are translated automatically (the former toggle on). Nothing is drawn on the page; the selection card shows the sentence translation under the selected word. |
 | Under the sentence | `under` | Like `tap`, and every sentence of the page starts on its own line with its Russian translation drawn under it in a smaller secondary font. The space under a sentence is reserved as soon as the translation is known, so page breaks change only when a page's translations arrive, not on every playback tick. |
 | Two columns | `columns` | Like `tap`; the source text takes the left column and each translation sits in the right column, aligned with the first line of its sentence. Offered only when the reader is at least 600 pt/dp wide (iPad, tablets, wide windows); the menu item is disabled otherwise. |
 

@@ -39,6 +39,7 @@
     <string name="add_text">Add text</string>
     <string name="add_text_from_the_menu_to_read_and_save_phrases">Add text from the ⋮ menu to read and save phrases.</string>
     <string name="add_text_optional">Add text (optional)</string>
+    <string name="add_this_word_to_the_selection">Add this word to the selection</string>
     <string name="add_to_dictionary">Add to Dictionary</string>
     <string name="add_to_dictionary_with_audio">Add to Dictionary with audio</string>
     <string name="add_to_library">Add to library</string>
@@ -84,6 +85,7 @@
     <string name="archive_paths_cannot_contain_control_characters">Archive paths cannot contain control characters.</string>
     <string name="artifacts_uploaded">Artifacts uploaded</string>
     <string name="ask">Ask</string>
+    <string name="ask_about_its_grammar_words_or_meaning">Ask about its grammar, words or meaning.</string>
     <string name="ask_about_the_sentence">Ask about the sentence</string>
     <string name="audio_76c2dc5e">Audio: %1$s</string>
     <string name="audio_acdac205">Audio</string>
@@ -273,6 +275,7 @@
     <string name="copy_source_context">Copy source context</string>
     <string name="copy_source_sentence">Copy source sentence</string>
     <string name="copy_the_selected_text">Copy the selected text.</string>
+    <string name="copy_the_sentence">Copy the sentence</string>
     <string name="copy_translation">Copy translation</string>
     <string name="copy_word_explanations">Copy word explanations</string>
     <string name="correct">Correct</string>
@@ -453,6 +456,7 @@
     <string name="hear_exactly_this_phrase_from_the_recording">Hear exactly this phrase from the recording.</string>
     <string name="help_and_tutorial">Help and tutorial</string>
     <string name="here">Here</string>
+    <string name="hide_the_breakdown">Hide the breakdown</string>
     <string name="highlight_is_stuck_or_missing">Highlight is stuck or missing</string>
     <string name="highlight_lags_behind_the_audio">Highlight lags behind the audio</string>
     <string name="highlight_runs_ahead_of_the_audio">Highlight runs ahead of the audio</string>

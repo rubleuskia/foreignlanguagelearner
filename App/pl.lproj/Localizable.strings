@@ -850,6 +850,10 @@
 "This book has no dictionary phrases." = "W słowniku nie ma fraz z tej książki.";
 
 // Reader selection dock
+"Ask about its grammar, words or meaning." = "Zapytaj o gramatykę, słowa lub sens zdania.";
+"Hide the breakdown" = "Zwiń analizę";
+"Copy the sentence" = "Kopiuj zdanie";
+"Add this word to the selection" = "Dodaj to słowo do zaznaczenia";
 "Tap a neighbouring word or drag a handle to extend." = "Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć.";
 "Clear selection" = "Wyczyść zaznaczenie";
 "In Dictionary" = "W słowniku";

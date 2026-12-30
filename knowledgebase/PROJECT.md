@@ -36,7 +36,8 @@ Successful results atomically teach the sentence's new forms across books in tha
 language; reading forward does not. A visible page keeps its yellow until leaving it, failed
 translations or turning the mode off; audio following continues. Saved translations reopen
 offline and can explicitly save the whole sentence to Dictionary without another
-request. The selection dock shows the sentence translation as a third line and offers
+request. On iOS the selection card opens upwards with the explanation in context, extends the selection with the words beside it and copies the phrase or its
+sentence. The selection dock shows the sentence translation as a third line and offers
 "Ask" about the sentence: four fixed questions (Why this form?, Grammar, Other meanings,
 Say it simpler) and a free one go to the account backend (`POST /v1/sentence-questions`)
 within a per-person daily quota, with "Add to Dictionary with audio" and "Save answer"
