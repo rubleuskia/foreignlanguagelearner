@@ -463,8 +463,10 @@
     <string name="hide_the_breakdown">Свернуть разбор</string>
     <string name="highlight_is_stuck_or_missing">Подсветка застряла или пропала</string>
     <string name="highlight_lags_behind_the_audio">Подсветка отстаёт от звука</string>
+    <string name="highlight_new_words">Выделять новые слова</string>
     <string name="highlight_runs_ahead_of_the_audio">Подсветка опережает звук</string>
     <string name="highlighted_text_is_not_what_is_spoken">Подсвечен не тот текст, что звучит</string>
+    <string name="hold_the_phone_upright">Поверните телефон вертикально</string>
     <string name="hours">Часы</string>
     <string name="how_is_this_said_in_the_book_say_it_to_yourself_then_press">Как это звучит в книге? Произнесите про себя и нажмите «Проверить».</string>
     <string name="how_many_phrases">Сколько фраз</string>
@@ -642,6 +644,7 @@
     <string name="night_sky">Ночное небо</string>
     <string name="no_active_premium_subscription_was_found_for_this_apple">Для этого аккаунта Apple не найдена активная подписка Premium.</string>
     <string name="no_activity">Нет активности</string>
+    <string name="no_automatic_translation">Без автоматического перевода</string>
     <string name="no_books_available_please_try_again_later">Книг пока нет. Попробуйте позже.</string>
     <string name="no_books_found">Книги не найдены</string>
     <string name="no_dictionary_phrases_with_available_audio">В словаре нет фраз с доступным аудио.</string>
@@ -709,6 +712,8 @@
     <string name="package_resource_exceeds_its_byte_limit_or_is_not_a_file">Файл пакета %1$s больше %2$s байт или не является файлом.</string>
     <string name="paid_until">Оплачен до</string>
     <string name="parallel_text">Параллельный текст</string>
+    <string name="parallel_text_only_with_book_pages">Параллельный текст: только при книжном перелистывании</string>
+    <string name="parallel_text_options">Настройки параллельного текста</string>
     <string name="part_d_of_d">Часть %1$d из %2$d</string>
     <string name="part_length_d_min">Длина части: %1$d мин</string>
     <string name="part_of">В составе: %1$s</string>
@@ -1004,6 +1009,7 @@
     <string name="tap_a_neighbouring_word_or_drag_a_handle_to_extend">Коснитесь соседнего слова или потяните за ручку, чтобы расширить.</string>
     <string name="tap_a_word_tap_neighbouring_words_to_build_a_phrase_then">Коснитесь слова, затем соседних слов, чтобы собрать фразу, и выберите «Добавить в словарь» или «Разбор». Подойдёт и текст без синхронизации.</string>
     <string name="tap_a_word_to_explore_its_meaning">Нажмите слово, чтобы узнать его значение.</string>
+    <string name="tap_a_word_to_see_the_translation">Нажмите слово, чтобы увидеть перевод</string>
     <string name="tap_any_word_in_the_text_tap_neighbouring_words_to_build_a">Нажмите на любое слово в тексте. Нажимайте соседние слова, чтобы собрать фразу. Мы покажем, что с ней можно сделать.</string>
     <string name="tap_play_in_the_video_to_continue_from_your_saved_position">Нажмите кнопку воспроизведения в видео, чтобы продолжить с сохранённого места.</string>
     <string name="tap_to_flip_the_card">Нажмите, чтобы перевернуть карточку</string>
@@ -1084,9 +1090,12 @@
     <string name="the_subscription_renews_automatically_at_the_same_price">Подписка продлевается автоматически по той же цене, пока вы её не отмените. Отменить её можно в настройках App Store не позднее чем за день до конца периода.</string>
     <string name="the_text_and_audio_of_a_youtube_video_cannot_be_replaced">Текст и аудио видео YouTube заменить нельзя.</string>
     <string name="the_text_is_in_the_public_domain">Текст находится в общественном достоянии.</string>
+    <string name="the_text_on_the_left_the_translation_on_the_right">Слева текст, справа перевод</string>
     <string name="the_text_or_known_words_changed_review_the_completion_again">Текст или известные слова изменились. Проверьте отметку о прочтении ещё раз.</string>
     <string name="the_transcript_changed_select_the_text_again">Текст записи изменился. Выберите фразу ещё раз.</string>
     <string name="the_transcript_is_empty">Текст записи пуст.</string>
+    <string name="the_translation_follows_the_narrator">Перевод появляется вслед за диктором</string>
+    <string name="the_translation_is_always_on_the_page">Перевод всегда виден на странице</string>
     <string name="the_unfinished_round_could_not_be_resumed_because_its">Незавершённую тренировку нельзя продолжить: её фразы изменились. Сохранённые уровни изучения не изменились.</string>
     <string name="the_unfinished_round_was_unreadable_your_saved_learning">Незавершённую тренировку не удалось прочитать. Сохранённые уровни изучения не изменились.</string>
     <string name="the_upload_is_incomplete_upload_the_artifacts_again">Загрузка не завершена. Загрузите файлы повторно.</string>
@@ -1192,6 +1201,7 @@
     <string name="turn_on_cloud_analysis_to_use_contextual_translation">Чтобы пользоваться переводом с контекстом, включите облачный анализ.</string>
     <string name="turn_on_contextual_translation_33c4c6fa">Включить перевод с учётом контекста</string>
     <string name="turn_on_contextual_translation_ad5359ff">Включить перевод с учётом контекста?</string>
+    <string name="turn_the_phone_on_its_side">Поверните телефон горизонтально</string>
     <string name="tutorial_skipped">Обучение пропущено</string>
     <string name="two_columns">Две колонки</string>
     <string name="txt_or_epub_mp3_m4a_wav_or_audio_zip">TXT или EPUB · MP3, M4A, WAV или ZIP с аудио</string>
@@ -1235,6 +1245,7 @@
     <string name="use_the_book_s_menu_to_add_missing_files_or_replace_current">Через меню книги ⋮ можно добавить недостающие файлы или заменить существующие. Текст и аудио работают отдельно, пока не добавлен совместимый пакет синхронизации.</string>
     <string name="use_this_as_translation">Использовать как перевод</string>
     <string name="used_to_translate_saved_phrases_into_russian">Используется для перевода сохранённых фраз на русский.</string>
+    <string name="uses_fewer_requests">Расходует меньше запросов</string>
     <string name="utf_8_txt_read_and_save_phrases_now_add_audio_later">Текст UTF-8. Читайте и сохраняйте фразы сейчас; аудио добавьте позже.</string>
     <string name="vertical_scrolling">Вертикальная прокрутка</string>
     <string name="wait_for_the_files_to_finish_loading_before_changing_the">Дождитесь окончания загрузки файлов, прежде чем менять аккаунт.</string>

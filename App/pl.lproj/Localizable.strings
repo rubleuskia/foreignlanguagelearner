@@ -1083,6 +1083,17 @@
 "Two columns" = "Dwie kolumny";
 "Only sentences with new words" = "Tylko zdania z nowymi słowami";
 "Audio first" = "Najpierw dźwięk";
+"Highlight new words" = "Wyróżniaj nowe słowa";
+"Parallel text options" = "Opcje tekstu równoległego";
+"Parallel text: only with Book pages" = "Tekst równoległy: tylko w układzie stron książki";
+"No automatic translation" = "Bez automatycznego tłumaczenia";
+"Tap a word to see the translation" = "Dotknij słowa, aby zobaczyć tłumaczenie";
+"The translation is always on the page" = "Tłumaczenie jest zawsze widoczne na stronie";
+"The text on the left, the translation on the right" = "Tekst po lewej, tłumaczenie po prawej";
+"Turn the phone on its side" = "Obróć telefon poziomo";
+"Hold the phone upright" = "Obróć telefon pionowo";
+"Uses fewer requests" = "Zużywa mniej żądań";
+"The translation follows the narrator" = "Tłumaczenie pojawia się za lektorem";
 "Translate ahead" = "Tłumacz z wyprzedzeniem";
 "Next 3 pages, Wi‑Fi only" = "Następne 3 strony, tylko przez Wi‑Fi";
 "Ask" = "Zapytaj";

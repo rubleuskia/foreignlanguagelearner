@@ -101,36 +101,42 @@ final class TranscriptLayoutManager: NSLayoutManager {
     /// sentence's last line (`under`) or beside its first line (`columns`). A sentence the narrator has
     /// not reached yet keeps its space and shows a placeholder.
     private func drawTranslations(in characters: NSRange, at origin: CGPoint) {
-        guard let plan = parallel, plan.mode.drawsOnPage, let storage = textStorage else { return }
+        guard let plan = parallel, plan.mode.drawsOnPage else { return }
         let document = NSRange(location: parallelBase + characters.location, length: characters.length)
         for entry in plan.entries(intersecting: document) {
-            let local = NSIntersectionRange(NSRange(location: entry.range.location - parallelBase, length: entry.range.length),
-                                            NSRange(location: 0, length: storage.length))
-            guard local.length > 0, NSMaxRange(local) == NSMaxRange(entry.range) - parallelBase else { continue }
+            guard let rect = translationRect(of: entry) else { continue }
             let revealed = parallelRevealedEnd.map { entry.range.location < $0 } ?? true
             let text = plan.attributedTranslation(revealed ? entry.translation : ParallelTextPlan.placeholder)
-            let width = plan.geometry.translationWidth
-            let rect: CGRect
-            switch plan.mode {
-            case .under:
-                // The last line fragment includes the paragraph spacing after it: the style's own spacing
-                // plus the room reserved for the translation. The translation sits right under its sentence;
-                // the style's spacing stays between it and the next sentence.
-                let lastCharacter = NSMaxRange(local) - 1
-                let last = glyphIndexForCharacter(at: lastCharacter)
-                let line = lineFragmentRect(forGlyphAt: last, effectiveRange: nil)
-                let own = (storage.attribute(.paragraphStyle, at: lastCharacter, effectiveRange: nil) as? NSParagraphStyle)?.paragraphSpacing ?? 0
-                let reserved = own + plan.spacing(after: entry, sentenceHeight: line.height)
-                rect = CGRect(x: origin.x + line.minX + ParallelTextPlan.lineFragmentPadding,
-                              y: origin.y + line.maxY - reserved + ParallelTextPlan.gap, width: width, height: entry.height)
-            case .columns:
-                let first = glyphIndexForCharacter(at: local.location)
-                let line = lineFragmentRect(forGlyphAt: first, effectiveRange: nil)
-                rect = CGRect(x: origin.x + plan.geometry.columnX, y: origin.y + line.minY, width: width, height: entry.height)
-            case .off, .tap:
-                continue
-            }
-            text.draw(with: rect, options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+            text.draw(with: rect.offsetBy(dx: origin.x, dy: origin.y), options: [.usesLineFragmentOrigin, .usesFontLeading], context: nil)
+        }
+    }
+
+    /// Where the translation goes, from the origin of the text container; `nil` when the page has no room for it.
+    func translationRect(of entry: ParallelTextPlan.Entry) -> CGRect? {
+        guard let plan = parallel, let storage = textStorage else { return nil }
+        let local = NSIntersectionRange(NSRange(location: entry.range.location - parallelBase, length: entry.range.length),
+                                        NSRange(location: 0, length: storage.length))
+        guard local.length > 0, NSMaxRange(local) == NSMaxRange(entry.range) - parallelBase else { return nil }
+        let width = plan.geometry.translationWidth
+        switch plan.mode {
+        case .under:
+            // Without a line break after the sentence nothing was reserved, and the translation would lie over the text.
+            guard NSMaxRange(local) < storage.length,
+                  BookText.isLineBreak((storage.string as NSString).character(at: NSMaxRange(local))) else { return nil }
+            // The last line fragment includes the paragraph spacing after it: the style's own spacing
+            // plus the room reserved for the translation. The translation sits right under its sentence;
+            // the style's spacing stays between it and the next sentence.
+            let lastCharacter = NSMaxRange(local) - 1
+            let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: lastCharacter), effectiveRange: nil)
+            let own = (storage.attribute(.paragraphStyle, at: lastCharacter, effectiveRange: nil) as? NSParagraphStyle)?.paragraphSpacing ?? 0
+            let reserved = own + plan.spacing(after: entry, sentenceHeight: line.height)
+            return CGRect(x: line.minX + ParallelTextPlan.lineFragmentPadding,
+                          y: line.maxY - reserved + ParallelTextPlan.gap, width: width, height: entry.height)
+        case .columns:
+            let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: local.location), effectiveRange: nil)
+            return CGRect(x: plan.geometry.columnX, y: line.minY, width: width, height: entry.height)
+        case .off, .tap:
+            return nil
         }
     }
 
