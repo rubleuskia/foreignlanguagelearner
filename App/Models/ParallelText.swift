@@ -49,12 +49,12 @@ enum ParallelTextSettings {
 
     struct Options: Equatable, Sendable {
         var onlyNewWords = true
-        var audioFirst = true
+        var audioFirst = false
         var prefetch = false
 
         static func current(_ defaults: UserDefaults = .standard) -> Options {
             Options(onlyNewWords: defaults.object(forKey: onlyNewWordsKey) as? Bool ?? true,
-                    audioFirst: defaults.object(forKey: audioFirstKey) as? Bool ?? true,
+                    audioFirst: defaults.object(forKey: audioFirstKey) as? Bool ?? false,
                     prefetch: defaults.object(forKey: prefetchKey) as? Bool ?? false)
         }
     }

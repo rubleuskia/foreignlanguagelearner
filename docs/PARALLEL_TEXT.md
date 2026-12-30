@@ -26,7 +26,7 @@ Three options are device-wide reader preferences, like `reader.font-scale`:
 | Option | Key | Default | Meaning |
 | --- | --- | --- | --- |
 | Only sentences with new words | `reader.parallel-text.only-new-words` | on | On: the current rule, a sentence is translated only when its visible part contains a word the reader has not learnt. Off: every sentence of the visible page is translated. |
-| Audio first | `reader.parallel-text.audio-first` | on | In a timed chapter a translation is drawn only once the narrator has reached its sentence: the high-water mark of the active cue's end during this visit of the document. Unreached sentences keep their reserved space and show "…". Without audio (full text, untimed chapter) everything is drawn. Switching the option acts on the open page at once. |
+| Audio first | `reader.parallel-text.audio-first` | iOS: off, Android: on | In a timed chapter a translation is drawn only once the narrator has reached its sentence: the high-water mark of the active cue's end during this visit of the document. Unreached sentences keep their reserved space and show "…". Without audio (full text, untimed chapter) everything is drawn. Switching the option acts on the open page at once. |
 | Translate ahead | `reader.parallel-text.prefetch` | off | Translates the sentences of the next 3 pages after the visible page, only on an unmetered network (Wi‑Fi). Prefetched work never blocks page turns, never shows an error strip, and never marks words as learnt; when the page becomes visible the cached translation is used and the usual learning applies. |
 
 **One request per page.** The sentences of a page that need a translation are sent together to

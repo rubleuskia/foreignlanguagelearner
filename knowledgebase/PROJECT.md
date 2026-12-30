@@ -25,8 +25,8 @@ percentage to preserve text space.
 
 Local book pages also offer **parallel text**: automatic sentence translation in one of four
 modes remembered per book (Off, On tap, Under the sentence, Two columns), with device-wide
-options "Only sentences with new words" (on), "Audio first" (on: the narrator reveals the
-translations as the audio advances) and "Translate ahead" (off: the next three pages on
+options "Only sentences with new words" (on), "Audio first" (the narrator reveals the
+translations as the audio advances; off on iOS, on on Android) and "Translate ahead" (off: the next three pages on
 unmetered networks only, never learning words). The page modes reserve the translation
 heights in the pagination itself, so page breaks and drawing always agree. New-word
 sentences are translated without word breakdown and cached on the device. Strict
