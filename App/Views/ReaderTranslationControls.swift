@@ -11,7 +11,7 @@ struct ReaderDisplayMenu: View {
     @AppStorage("reader.highlight-new-words") private var highlights = true
     @AppStorage("reader.text-layout") private var layout = ReaderTextLayout.pages.rawValue
     @AppStorage(ParallelTextSettings.onlyNewWordsKey) private var onlyNewWords = true
-    @AppStorage(ParallelTextSettings.audioFirstKey) private var audioFirst = true
+    @AppStorage(ParallelTextSettings.audioFirstKey) private var audioFirst = false
     @AppStorage(ParallelTextSettings.prefetchKey) private var prefetch = false
 
     private struct Shown: Equatable {

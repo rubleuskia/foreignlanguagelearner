@@ -74,7 +74,7 @@
     <string name="answered">Jest odpowiedź</string>
     <string name="answered_by_the_app_server">Odpowiedź przez serwer aplikacji</string>
     <string name="apple_language_pack">Pakiet językowy Apple</string>
-    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zaloguj się, aby uzyskać tłumaczenie kontekstowe, lub wpisz własne.</string>
+    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zobacz, jak uzyskać tłumaczenie, lub wpisz własne.</string>
     <string name="apply">Zastosuj</string>
     <string name="apply_shift">Zastosuj przesunięcie</string>
     <string name="archive_contains_duplicate_or_case_nfc_colliding_paths">Archiwum zawiera powtórzone ścieżki plików lub ścieżki różniące się tylko wielkością liter albo zapisem znaków.</string>
@@ -1068,6 +1068,7 @@
     <string name="the_request_changed_refresh_its_status">Zadanie się zmieniło. Odśwież jego status.</string>
     <string name="the_request_timed_out_try_again">Przekroczono czas oczekiwania. Spróbuj ponownie.</string>
     <string name="the_request_was_cancelled">Żądanie zostało anulowane.</string>
+    <string name="the_requests_have_run_out">Żądania się skończyły</string>
     <string name="the_result_has_expired_create_a_new_alignment">Wynik wygasł. Utwórz nową synchronizację.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">Brak zapisanego kontekstu lub nie pasuje on już do tej frazy.</string>
     <string name="the_selected_text_and_the_sentences_around_it_are_sent">Zaznaczony tekst i sąsiednie zdania są wysyłane przez nasz serwer do OpenAI, gdzie powstaje tłumaczenie, objaśnienie lub odpowiedź. Możesz to w każdej chwili wyłączyć w Ustawieniach.</string>

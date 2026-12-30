@@ -74,7 +74,7 @@
     <string name="answered">Есть ответ</string>
     <string name="answered_by_the_app_server">Ответ через сервер приложения</string>
     <string name="apple_language_pack">Языковой пакет Apple</string>
-    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">На этом устройстве у Apple Translate нет пакета для этой пары языков. Войдите в аккаунт для перевода с контекстом или введите свой перевод.</string>
+    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">На этом устройстве у Apple Translate нет пакета для этой пары языков. Посмотрите, как получить перевод, или введите свой.</string>
     <string name="apply">Применить</string>
     <string name="apply_shift">Применить сдвиг</string>
     <string name="archive_contains_duplicate_or_case_nfc_colliding_paths">В архиве повторяются пути или есть пути, которые отличаются только регистром или формой символов.</string>
@@ -1068,6 +1068,7 @@
     <string name="the_request_changed_refresh_its_status">Задача изменилась. Обновите её статус.</string>
     <string name="the_request_timed_out_try_again">Время ожидания ответа истекло. Попробуйте снова.</string>
     <string name="the_request_was_cancelled">Запрос отменён.</string>
+    <string name="the_requests_have_run_out">Запросы закончились</string>
     <string name="the_result_has_expired_create_a_new_alignment">Срок хранения результата истёк. Создайте новую синхронизацию.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">Сохранённый контекст отсутствует или больше не соответствует фразе.</string>
     <string name="the_selected_text_and_the_sentences_around_it_are_sent">Выделенный текст и соседние предложения отправляются через наш сервер в OpenAI — там составляют перевод, объяснение или ответ. Отключить это можно в настройках в любой момент.</string>

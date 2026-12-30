@@ -209,10 +209,16 @@ struct SentenceQuestionView: View {
             status = .answered(known.answer)
             return
         }
+        if let kept = SentenceAnswer.find(input, in: context) {
+            status = .answered(kept)
+            return
+        }
         status = .thinking
         task = Task {
             do {
                 let answer = try await service.ask(input)
+                // Paid for, so it is kept even when the sheet has been closed meanwhile.
+                SentenceAnswer.keep(answer.answer, for: input, in: context)
                 guard !Task.isCancelled else { return }
                 answers[input] = answer
                 if let value = answer.quota { quota = value }

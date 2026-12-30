@@ -282,7 +282,7 @@ struct DictionaryEntryPage: View {
         case .translating: "Translating now — this may take a moment."
         case .needsDownload: "Download the language in Settings → Translate, or enter your own translation."
         case .failed: "The automatic translation did not work. Try again or enter your own."
-        case .unsupported: "Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own."
+        case .unsupported: "Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own."
         default: "The phrase is saved. It joins practice once it has a translation."
         }
     }

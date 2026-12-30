@@ -26,6 +26,64 @@ final class PremiumUsageFlowTests: XCTestCase {
         for _ in 0..<6 where !(element.exists && element.isHittable) { app.swipeUp(velocity: .slow) }
     }
 
+    @MainActor private func signIn(_ arguments: [String]) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--account-fixture"] + arguments
+        app.launch()
+        app.waitForLibraryStartup()
+        app.openSettings()
+        XCTAssertTrue(app.descendants(matching: .any)["account.guest"].waitForExistence(timeout: 10))
+        app.buttons["account.google"].tap()
+        let move = app.buttons["Move to account"]
+        if move.waitForExistence(timeout: 5) { move.tap() }
+        app.waitForLibraryStartup()
+        return app
+    }
+
+    /// The page of an account whose session has ended had neither a limit nor a way back in.
+    @MainActor func testAnEndedSessionIsOpenedAgainFromThePremiumPage() {
+        let app = signIn(["--premium-fixture", "--session-ended-fixture"])
+        app.openSettings()
+        let premium = app.buttons["settings.premium"]
+        reach(premium, in: app)
+        premium.waitUntilStill()
+        premium.tap()
+        let again = app.buttons["premium.sign-in-again"]
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["premium.requests"].exists)
+        capture(app, "Premium — The session has ended")
+        again.tap()
+        XCTAssertTrue(app.staticTexts["premium.requests"].waitForExistence(timeout: 10))
+        XCTAssertFalse(again.exists)
+    }
+
+    /// "Everything is ready" stood here with no request left.
+    @MainActor func testTheHelpSaysThatTheRequestsHaveRunOut() {
+        let app = signIn(["--premium-fixture", "--cloud-session-fixture", "--trial-exhausted-fixture", "--learning-ux-fixture",
+                          "--unsupported-pair-fixture"])
+        app.selectTab("Dictionary")
+        let entry = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'dictionary.entry.'")).firstMatch
+        reach(entry, in: app)
+        capture(app, "Dictionary of the account")
+        XCTAssertTrue(entry.exists)
+        entry.tap()
+        let help = app.buttons["dictionary.translation-help"]
+        reach(help, in: app)
+        capture(app, "Entry without a translation")
+        XCTAssertTrue(help.exists)
+        help.tap()
+        let on = app.buttons["translation-help.turn-on"]
+        if on.waitForExistence(timeout: 5) { on.tap() }
+        let used = app.staticTexts["translation-help.used-up"]
+        XCTAssertTrue(used.waitForExistence(timeout: 5))
+        XCTAssertEqual(used.label, "You have used all free contextual translation requests.")
+        XCTAssertFalse(app.staticTexts["translation-help.ready"].exists)
+        capture(app, "Help — The requests have run out")
+        app.buttons["translation-help.premium"].tap()
+        XCTAssertTrue(app.navigationBars["Premium"].waitForExistence(timeout: 10))
+    }
+
     /// Own books synchronized earlier stay in the cloud without Premium: the free page shows what they hold and lets the
     /// learner delete them. Buying Premium adds the hours; a book deleted from the cloud frees its storage.
     @MainActor func testThePageShowsWhatIsUsedAndABookCanBeDeletedFromTheCloud() {

@@ -151,6 +151,27 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["reader.selection.ask"].wait(for: \.isHittable, toEqual: true, timeout: 5))
     }
 
+    /// The answer has been paid for: after the sheet is closed the same question shows it without asking the service again.
+    @MainActor func testTheSameQuestionAskedAgainShowsTheKeptAnswer() {
+        let app = selectAWord("--sentence-question-fixture")
+        func ask() -> String {
+            app.buttons["reader.selection.ask"].tap()
+            let chip = app.buttons["ask.chip.grammar"]
+            XCTAssertTrue(chip.waitForExistence(timeout: 5))
+            chip.waitUntilStill()
+            chip.tap()
+            let answer = app.staticTexts["ask.answer"], footer = app.staticTexts["ask.footer"].firstMatch
+            for _ in 0..<4 where !answer.waitForExistence(timeout: 1) { app.swipeUp() }
+            XCTAssertTrue(answer.exists)
+            for _ in 0..<3 where !footer.exists { app.swipeUp() }
+            return footer.label
+        }
+        XCTAssertTrue(ask().contains("questions left today"), "The service answered")
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["reader.selection.ask"].wait(for: \.isHittable, toEqual: true, timeout: 5))
+        XCTAssertFalse(ask().contains("questions left today"), "The service was asked again")
+    }
+
     // MARK: - The account has not agreed to send text to the model
 
     @MainActor func testTheFirstExplainAsksForTheConsentAndThenTranslates() {

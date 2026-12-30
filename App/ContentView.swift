@@ -244,6 +244,9 @@ struct ContentView: View {
         }
         practice.translationOrigin = .manual
         practice.translationStatus = .ready
+        if LaunchArguments.contains("--unsupported-pair-fixture") {
+            practice.translationText = nil; practice.translationOrigin = nil; practice.translationStatus = .unsupported
+        }
         let learnt = DictionaryEntry(text: "do widzenia", item: item, segmentIndex: nil)
         learnt.translationText = "до свидания"
         learnt.translationOrigin = .manual

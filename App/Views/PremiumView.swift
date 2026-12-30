@@ -10,6 +10,8 @@ struct PremiumView: View {
     @State private var model = PremiumModel.shared
     @State private var managesSubscription = false
     @State private var managesStorage = false
+    /// The profile is an account and the backend no longer knows its session.
+    @State private var sessionEnded = false
 
     var body: some View {
         ScrollViewReader { scroll in form
@@ -33,7 +35,34 @@ struct PremiumView: View {
     private static let messageID = "premium.message"
     private static let activeID = "premium.active"
 
-    private func reload() async { await model.load(); await model.loadUsage() }
+    private func reload() async {
+        await model.load()
+        guard !Task.isCancelled else { return }
+        sessionEnded = !account.profile.isGuest && !model.signedIn
+        await model.loadUsage()
+    }
+
+    /// Settings has the same button; whoever came here to buy or to see the limits should not have to look for it there.
+    @ViewBuilder private var sessionSection: some View {
+        Section {
+            Text(AppLanguage.text("The session has ended. Sign in again to restore the full library."))
+                .accessibilityIdentifier("premium.session-ended")
+            if let provider = account.profile.provider {
+                Button(AppLanguage.text("Sign in again")) {
+                    Task {
+                        let profile = account.profile.id
+                        await account.signIn(with: provider)
+                        // Another account loads the page by itself.
+                        if account.profile.id == profile { await reload() }
+                    }
+                }
+                .accessibilityIdentifier("premium.sign-in-again")
+            }
+            if let message = account.message { Text(message).font(.caption).foregroundStyle(.orange) }
+            if account.busy { ProgressView() }
+        } header: { Text(AppLanguage.text("Account")) }
+        .disabled(account.busy)
+    }
 
     private var form: some View {
         Form { Group {
@@ -48,6 +77,7 @@ struct PremiumView: View {
                 }
             }
             if account.profile.isGuest, !model.signedIn { AccountSection() }
+            if sessionEnded { sessionSection }
             if model.premium { activeSection } else if let requests = model.allowance?.modelRequests {
                 Section {
                     Text(AppLanguage.format("Free requests: %d of %d", requests.used, requests.limit)).accessibilityIdentifier("premium.requests")

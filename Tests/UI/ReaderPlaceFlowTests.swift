@@ -92,6 +92,36 @@ final class ReaderPlaceFlowTests: XCTestCase {
         expectRequest(2, in: app, "The first page of chapter one was not on the screen")
     }
 
+    /// Translations are seen at once; "Audio first" hides the ones the narrator has not reached, on the page that is open.
+    @MainActor func testAudioFirstActsOnTheOpenPage() {
+        let app = launch(["--chapter-texts-fixture", "--auto-translation-fixture"])
+        app.readerOption("reader.parallel-text.under").tap()
+        // The narrator is at the start; a page ahead of him has nothing to show with "Audio first".
+        app.buttons["Next page"].tap()
+        app.buttons["Next page"].tap()
+        app.buttons["Next page"].tap()
+        let text = app.textViews["reader.transcript"].firstMatch
+        /// The page once two pictures in a row are the same: the menu has gone and the layout is done.
+        func settled() -> Data {
+            var last = text.screenshot().pngRepresentation
+            for _ in 0..<10 {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+                let next = text.screenshot().pngRepresentation
+                if next == last { break }
+                last = next
+            }
+            return last
+        }
+        let shown = settled()
+        capture(app, "Audio first off, the default")
+        app.readerOption("reader.parallel-text.audio-first").tap()
+        let hidden = settled()
+        capture(app, "Audio first on")
+        XCTAssertNotEqual(hidden, shown, "The translations ahead of the audio are hidden at once")
+        app.readerOption("reader.parallel-text.audio-first").tap()
+        XCTAssertEqual(settled(), shown, "Switched off again, it shows them again")
+    }
+
     /// The same when the audio is moved: the text goes to the new place, not first to the one the audio leaves.
     @MainActor func testMovingTheAudioPaysOnlyForThePageItReaches() {
         let app = launch(["--chapter-texts-fixture", "--auto-translation-fixture"])

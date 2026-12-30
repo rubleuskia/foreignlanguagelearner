@@ -62,7 +62,7 @@ private actor CountingAnalysisFixture: ContextAnalysisServing {
         XCTAssertEqual(ParallelTextSettings.mode(for: other, defaults: defaults), .off)
         XCTAssertEqual(defaults.string(forKey: "reader.parallel-text.\(book.uuidString)"), "columns")
         let options = ParallelTextSettings.Options.current(defaults)
-        XCTAssertEqual(options, .init(onlyNewWords: true, audioFirst: true, prefetch: false))
+        XCTAssertEqual(options, .init(onlyNewWords: true, audioFirst: false, prefetch: false))
         XCTAssertEqual(ParallelTextMode.columns.effective(forWidth: 599), .under)
         XCTAssertEqual(ParallelTextMode.columns.effective(forWidth: 600), .columns)
         let coordinator = BookAutoTranslationCoordinator(defaults: defaults)
