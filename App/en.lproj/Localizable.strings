@@ -608,6 +608,9 @@
 "Synchronization hours this month: %@ of %d" = "Synchronization hours this month: %@ of %d";
 "Your books in the cloud: %@ of %@" = "Your books in the cloud: %@ of %@";
 "Manage cloud storage" = "Manage cloud storage";
+"Premium limits" = "Premium limits";
+"Free plan limits" = "Free plan limits";
+"New requests and hours start on %@." = "New requests and hours start on %@.";
 "The whole catalog, any number of own books and %d hours of audio synchronization a month." = "The whole catalog, any number of own books and %d hours of audio synchronization a month.";
 "%d contextual translations, explanations and questions a month." = "%d contextual translations, explanations and questions a month.";
 "Up to %d GB of your own books in the cloud." = "Up to %d GB of your own books in the cloud.";

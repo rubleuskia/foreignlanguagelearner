@@ -14,6 +14,7 @@ struct ActivityDashboardView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var selectedDate: Date?
+    @State private var account = AccountModel.shared
 
     private let accent = Theme.accent
     private let surface = Theme.surface
@@ -56,6 +57,7 @@ struct ActivityDashboardView: View {
             let wide = geometry.size.width >= 800 && !typeSize.isAccessibilitySize
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
+                    PlanUsageCard()
                     controls
                     if loading || (preparedRequest != request && error == nil) { ProgressView().frame(maxWidth: .infinity) }
                     if let error {
@@ -92,11 +94,16 @@ struct ActivityDashboardView: View {
             }
             .background(Theme.background)
             .accessibilityIdentifier("activity.scroll")
-            .refreshable { await refresh() }
+            .refreshable {
+                async let limits: Void = refreshLimits()
+                await refresh()
+                await limits
+            }
         }
         .tint(accent)
         .interfaceTitle("Activity")
         .task(id: request) { await loadCached(request) }
+        .task(id: account.profile.id) { await refreshLimits() }
         .onChange(of: period) { _, _ in selectedDate = nil }
         .onChange(of: anchor) { _, _ in selectedDate = nil }
         .onChange(of: activeLanguage) { _, _ in selectedDate = nil }
@@ -360,6 +367,12 @@ struct ActivityDashboardView: View {
             guard selection == request else { return }
             self.error = error.interfaceText; loading = false
         }
+    }
+
+    /// Without an answer the card keeps what it showed.
+    @MainActor private func refreshLimits() async {
+        await PremiumModel.shared.refresh()
+        await PremiumModel.shared.loadUsage()
     }
 
     @MainActor private func refresh() async {

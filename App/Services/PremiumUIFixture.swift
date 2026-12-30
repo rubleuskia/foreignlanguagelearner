@@ -13,6 +13,7 @@ import SwiftData
 /// - `--premium-ended-fixture`: with one of the others, Premium has ended and a book of the library (`endedBookID`) is a
 ///   catalog book that came with it: it stays closed until Premium is bought. The answers of
 ///   the stub backend reach `CatalogBookLock` as those of the real one do.
+/// - `--premium-used-fixture`: with one of the others, Premium is active from the start and most of its requests are used.
 /// - `--cloud-storage-fixture`: with one of the others, two own books are kept in the cloud and can be deleted from it.
 final class PremiumUIFixture: @unchecked Sendable {
     static let shared = PremiumUIFixture()
@@ -27,7 +28,8 @@ final class PremiumUIFixture: @unchecked Sendable {
                                    alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5)
 
     private let lock = NSLock()
-    private var expires: Date?
+    private static let used = has("--premium-used-fixture")
+    private var expires: Date? = used ? .now.addingTimeInterval(30 * 86_400) : nil
     private let account = UUID()
     private var cloudBooks: [CloudAlignmentJob] = has("--cloud-storage-fixture") ? [
         CloudAlignmentJob(job_id: "small", title: "Short own story", language: "pl", status: "succeeded", progress: 100, error_code: nil, stored_bytes: 250_000_000),
@@ -38,8 +40,9 @@ final class PremiumUIFixture: @unchecked Sendable {
         let expires = lock.withLock { self.expires }
         let premium = expires.map { $0 > .now } ?? false
         let limits = Self.limits
+        let requests = Self.used ? 4_250 : 0
         return LibraryAllowance(premium: premium, premiumExpiresAt: premium ? expires.map { Int($0.timeIntervalSince1970) } : nil,
-            modelRequests: premium ? .init(limit: limits.premiumRequests, used: 0, remaining: limits.premiumRequests)
+            modelRequests: premium ? .init(limit: limits.premiumRequests, used: requests, remaining: limits.premiumRequests - requests)
                 : .init(limit: limits.trialRequests, used: 40, remaining: limits.trialRequests - 40),
             limits: limits,
             purchases: Self.has("--book-limit-fixture") ? nil : .init(appAccountToken: account, products: [PremiumProduct.yearly, PremiumProduct.monthly]))

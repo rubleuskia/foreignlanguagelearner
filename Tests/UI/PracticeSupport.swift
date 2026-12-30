@@ -30,6 +30,18 @@ extension XCUIApplication {
         XCTAssertEqual(XCTWaiter.wait(for: [settled], timeout: 10), .completed, "The round's first card stops moving")
     }
 
+    /// Answers "Right" to the only card of a round. A tap on a card still arriving is lost, and one right after "Check" is taken
+    /// by the app for the second tap of a double tap.
+    @MainActor func answerTheOnlyCard() {
+        XCTAssertTrue(buttons["learn.check"].waitForExistence(timeout: 5))
+        waitForSettledCard()
+        buttons["learn.check"].tap()
+        let right = buttons["learn.right"]
+        XCTAssertTrue(right.waitForExistence(timeout: 5))
+        right.waitUntilStill()
+        right.tap()
+    }
+
     /// Preview actions that live in the "•••" menu of a new phrase.
     @MainActor func previewMenuAction(_ identifier: String) {
         let more = buttons["learn.preview-more"]

@@ -1329,6 +1329,9 @@
 "Synchronization hours this month: %@ of %d" = "Godziny synchronizacji w tym miesiącu: %@ z %d";
 "Your books in the cloud: %@ of %@" = "Twoje książki w chmurze: %@ z %@";
 "Manage cloud storage" = "Zarządzaj miejscem w chmurze";
+"Premium limits" = "Limity Premium";
+"Free plan limits" = "Limity darmowego planu";
+"New requests and hours start on %@." = "Nowe zapytania i godziny będą dostępne %@.";
 "The whole catalog, any number of own books and %d hours of audio synchronization a month." = "Cały katalog, dowolna liczba własnych książek i %d godzin synchronizacji audio miesięcznie.";
 "%d contextual translations, explanations and questions a month." = "%d tłumaczeń z kontekstem, objaśnień i pytań miesięcznie.";
 "Up to %d GB of your own books in the cloud." = "Do %d GB własnych książek w chmurze.";

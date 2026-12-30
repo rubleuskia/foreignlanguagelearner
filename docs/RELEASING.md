@@ -42,6 +42,20 @@ Enable GitHub Actions, then configure a `main` branch ruleset requiring pull req
 3. Tests must pass before the deployment environment is entered. Approve the environment deployment if reviewers are configured.
 4. The workflow sets the marketing version from your input and uses `run_number.run_attempt` as the build number, signs an archive, and uploads it. Keep build numbers increasing if you also upload outside this workflow.
 5. For TestFlight, wait for Apple processing and resolve any compliance prompts, then select tester groups in App Store Connect. Upload does not automatically distribute to external testers.
+
+### TestFlight from a Mac when GitHub has no `xcode-27` machine
+
+Used on 2026-12-30: the job waits about 15 minutes and is cancelled with "The job was not acquired by Runner of type hosted". The Mac needs
+the Apple Distribution certificate of the team in the keychain and Xcode signed in to an account that may upload.
+
+1. Check out the merged `main` with no local changes and run `bash scripts/bootstrap.sh`; it must exit with 0.
+2. Choose a build number above the last one and below the next run of the workflow: after run 4 that is `4.100`.
+3. `xcodebuild archive -project ForeignLanguageLearner.xcodeproj -scheme ForeignLanguageLearner -configuration Release -destination 'generic/platform=iOS' -archivePath build/release/App.xcarchive MARKETING_VERSION=X.Y.Z CURRENT_PROJECT_VERSION=N`
+4. `xcodebuild -exportArchive -archivePath build/release/App.xcarchive -exportOptionsPlist <plist> -exportPath build/release/ipa -allowProvisioningUpdates`
+   with `method` `app-store-connect`, `signingStyle` `automatic`, the `teamID`, `manageAppVersionAndBuildNumber` `false` and `destination`
+   `export`. Check the version and the signature of the `.ipa`, then repeat with `destination` `upload`.
+
+The tests the workflow runs first do not run here: run those that cover the changes before the upload.
 6. For App Store, the lane uploads a binary and prepares the version without submitting for review or releasing it. Finish the listing and select/submit the build in App Store Connect.
 
 Download IPA/dSYM artifacts within seven days; preserve dSYMs in long-term release storage for production crash symbolication. Test results are retained for fourteen days. A successful upload does not guarantee Apple processing or review acceptance.

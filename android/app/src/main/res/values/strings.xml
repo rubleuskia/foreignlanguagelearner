@@ -440,6 +440,7 @@
     <string name="free">Бесплатно</string>
     <string name="free_books">Бесплатные книги</string>
     <string name="free_limits_used">Использовано бесплатно</string>
+    <string name="free_plan_limits">Лимиты бесплатного плана</string>
     <string name="free_requests_d_of_d">Бесплатные запросы: %1$d из %2$d</string>
     <string name="full_text">Полный текст</string>
     <string name="future_day">Будущий день</string>
@@ -621,6 +622,7 @@
     <string name="new_entries">Новые записи</string>
     <string name="new_phrase_remember_it">Новая фраза · запомните</string>
     <string name="new_reading_words">Новые слова в чтении</string>
+    <string name="new_requests_and_hours_start_on">Новые запросы и часы появятся %1$s.</string>
     <string name="new_studied_words">Новые изученные слова</string>
     <string name="new_unique_word_forms_d">Новых уникальных словоформ: %1$d</string>
     <string name="new_words">Новые слова</string>
@@ -759,6 +761,7 @@
     <string name="premium_and_free_books">Premium и бесплатные книги</string>
     <string name="premium_is_active">Premium активен</string>
     <string name="premium_is_not_on_sale_yet">Premium пока не продаётся.</string>
+    <string name="premium_limits">Лимиты Premium</string>
     <string name="premium_synchronizes_up_to_d_hours_of_audio_a_month">С Premium синхронизируется до %1$d часов аудио в месяц.</string>
     <string name="prepared_zip_1f_mb">Готовый ZIP: %1$.1f МБ</string>
     <string name="preparing_audio_and_text">Подготовка аудио и текста</string>
