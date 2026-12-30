@@ -38,6 +38,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerThem
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
@@ -102,8 +103,16 @@ class BuiltinDownloadTest {
         )
     }
 
+    private val viewModels = mutableListOf<BuiltinLibraryViewModel>()
+
+    /** The view models end first: their state goes on reading the database for a while after its last collector. */
     @After
-    fun close() = profiles.close()
+    fun close() {
+        val scopes = viewModels.map { it.viewModelScope.coroutineContext.job }
+        scopes.forEach { it.cancel() }
+        await("the view models end") { scopes.all { it.isCompleted } }
+        profiles.close()
+    }
 
     /** The list of the free shelf without a server. */
     private val service by lazy {
@@ -128,7 +137,7 @@ class BuiltinDownloadTest {
                 override fun libraryRepository(): LibraryRepository = profile.libraryRepository()
             }
         },
-    )
+    ).also { viewModels += it }
 
     /** A screen as the navigation leaves it: its view model is cleared. */
     private fun leaveDuringTheDownload() = runBlocking {

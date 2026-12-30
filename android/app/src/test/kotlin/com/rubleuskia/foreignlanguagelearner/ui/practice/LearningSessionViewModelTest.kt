@@ -160,10 +160,12 @@ class LearningSessionViewModelTest {
         assertFalse(afterRight.revealed)
 
         viewModel.undo()
-        val restored = viewModel.await { it.pendingUndo == null }
+        // The round is back at once, the level of the phrase with the next answer of the database.
+        val restored = viewModel.await("the level is back") {
+            it.pendingUndo == null && it.current?.learningLevel == firstShown.learningLevel
+        }
         assertEquals(0, restored.round!!.rightAttemptCount)
         assertEquals(firstShown.id, restored.current!!.id)
-        assertEquals(firstShown.learningLevel, restored.current!!.learningLevel)
 
         now = now.plusSeconds(90)
         viewModel.reveal()
