@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -86,9 +87,9 @@ class LegacyImportScreenTest {
                 compose.waitForIdle()
                 viewModel.state.value.vocabularyError != null
             }
-            compose.waitForIdle()
             val message = Localize.message(compose.activity, checkNotNull(viewModel.state.value.vocabularyError))
-            compose.onNodeWithText(message).assertIsDisplayed()
+            // The state changes on a background thread, before the screen draws the message and scrolls to it.
+            compose.waitUntil(TIMEOUT_MILLIS) { compose.onNodeWithText(message).isDisplayed() }
             // The next file is chosen at the top again.
             compose.onNodeWithTag("import.media").performScrollTo()
         }
