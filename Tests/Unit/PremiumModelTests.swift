@@ -43,8 +43,7 @@ import XCTest
         init(_ account: UUID) { self.account = account }
 
         var allowance: LibraryAllowance {
-            LibraryAllowance(premium: premium, premiumExpiresAt: premium ? 2_000_000_000 : nil, catalogBooks: .init(limit: 3, used: 3, remaining: 0),
-                personalBooks: .init(limit: 3, used: 3, remaining: 0),
+            LibraryAllowance(premium: premium, premiumExpiresAt: premium ? 2_000_000_000 : nil,
                 purchases: onSale ? .init(appAccountToken: account, products: [PremiumProduct.monthly, PremiumProduct.yearly]) : nil)
         }
         var client: PremiumBackend {
@@ -56,7 +55,7 @@ import XCTest
             })
         }
         var gate: PersonalBookGate {
-            PersonalBookGate(signedIn: { true }, allowance: { self.allowance }, take: { _ in if !self.premium { throw LibraryLimit.personalBooks } })
+            PersonalBookGate(signedIn: { true }, allowance: { self.allowance })
         }
     }
 
@@ -93,7 +92,7 @@ import XCTest
 
     func testFreeAccountReachesTheLimitAndAPurchaseLiftsIt() async throws {
         let (store, backend, model) = make()
-        let blocked = await backend.gate.obstacle(), unsynchronized = await backend.gate.alignmentObstacle()
+        let blocked = await backend.gate.obstacle(), unsynchronized = await backend.gate.obstacle(.synchronization)
         XCTAssertEqual(blocked, .personalBooks)
         XCTAssertEqual(unsynchronized, .premiumRequired)
         await model.load()
@@ -106,10 +105,10 @@ import XCTest
         XCTAssertNil(model.message)
         XCTAssertEqual(store.boughtFor, [account])
         XCTAssertEqual(store.finished, ["jws"])
-        let obstacle = await backend.gate.obstacle(), synchronized = await backend.gate.alignmentObstacle()
+        let obstacle = await backend.gate.obstacle(), synchronized = await backend.gate.obstacle(.synchronization)
         XCTAssertNil(obstacle)
         XCTAssertNil(synchronized)
-        try await backend.gate.claim(UUID())
+        try await backend.gate.claim()
 
         // An active subscription cannot be bought twice.
         await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))
@@ -285,6 +284,57 @@ import XCTest
         XCTAssertEqual(model.plans, [])
         await model.buy(PremiumPlan(id: PremiumProduct.monthly, period: .month, price: ""))
         XCTAssertEqual(store.boughtFor, [])
+    }
+
+    /// Every number of a plan the screens show is the backend's: of this launch, else of the last answer kept on the device.
+    /// A guest who was never online has none, and the screens then name none.
+    func testTheNumbersOfThePlansComeFromTheBackendOrItsLastAnswer() async {
+        let answered = PlanLimits(trialRequests: 150, premiumRequests: 6000, questionsPerDay: 40, pageSentencesPerRequest: 4,
+                                  alignmentHours: 25, alignmentsPerDay: 12, storageGigabytes: 15, downloadGigabytesPerDay: 6)
+        let kept = PlanLimits(trialRequests: 100, premiumRequests: 5000, questionsPerDay: 30, pageSentencesPerRequest: 3,
+                              alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5)
+        var stored: PlanLimits?
+        let backend = PremiumBackend(signedIn: { true }, allowance: {
+            LibraryAllowance(premium: false, premiumExpiresAt: nil, limits: answered)
+        }, activate: { _ in throw URLError(.badServerResponse) })
+        let model = PremiumModel(store: Store(), backend: backend, storedLimits: { stored })
+        XCTAssertNil(model.limits, "Never online: no numbers")
+        stored = kept
+        XCTAssertEqual(model.limits, kept, "Without a connection the last answer stands")
+        await model.load()
+        XCTAssertEqual(model.limits, answered)
+        model.forgetAccount()
+        XCTAssertEqual(model.limits, kept)
+    }
+
+    func testWhatIsUsedOfTheHoursAndTheStorageIsAskedForASignedInAccount() async {
+        let usage = AlignmentUsage(audioSeconds: .init(limit: 72_000, used: 3_600), jobsToday: .init(limit: 10, used: 1),
+                                   storageBytes: .init(limit: 10_000_000_000, used: 500_000_000), hoursResetAt: 2_000_000_000)
+        let world = Backend(account)
+        final class Answers: @unchecked Sendable { var value: AlignmentUsage?; var asked = 0 }
+        let answers = Answers()
+        var backend = world.client
+        backend.usage = { answers.asked += 1; guard let value = answers.value else { throw URLError(.timedOut) }; return value }
+        let model = PremiumModel(store: Store(), backend: backend, storedLimits: { nil })
+        await model.loadUsage()
+        XCTAssertEqual(answers.asked, 0, "Nothing is asked before the account has answered")
+        await model.load()
+        await model.loadUsage()
+        XCTAssertNil(model.usage, "Without an answer the page shows no rows")
+        answers.value = usage
+        await model.loadUsage()
+        XCTAssertEqual(model.usage, usage)
+        answers.value = nil
+        await model.loadUsage()
+        XCTAssertEqual(model.usage, usage, "A failed answer keeps what was shown")
+        model.forgetAccount()
+        XCTAssertNil(model.usage, "It belonged to the account that was open before")
+
+        world.signedIn = false
+        await model.load()
+        let asked = answers.asked
+        await model.loadUsage()
+        XCTAssertEqual(answers.asked, asked, "A guest has nothing in the cloud")
     }
 }
 

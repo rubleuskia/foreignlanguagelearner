@@ -179,7 +179,7 @@ private fun ContextFailure(status: ContextualTranslationStatus.Failed, actions: 
         color = AnswerColors.negative,
         style = MaterialTheme.typography.bodySmall,
     )
-    if (status.needsPremium) PremiumOfferButton("learn.premium", actions.translateContext)
+    if (status.needsPremium) PremiumOfferButton("learn.premium", onRetry = actions.translateContext)
 }
 
 @Composable

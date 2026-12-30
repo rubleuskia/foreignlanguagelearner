@@ -1,19 +1,19 @@
 package com.rubleuskia.foreignlanguagelearner.premium
 
-import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryAllowance
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
-import java.util.UUID
+import kotlinx.coroutines.flow.first
 import javax.inject.Inject
 import javax.inject.Qualifier
 
-/** The account backend as the free places and Premium need it. */
+/** The account backend as Premium needs it. */
 interface PremiumBackend {
     /** The open account with a live cloud session (`hasCatalogAccess` on iOS); null for a guest and an ended session. */
     suspend fun account(): String?
@@ -24,14 +24,8 @@ interface PremiumBackend {
     /** Reports a purchase and returns the allowance it gives. */
     suspend fun activate(purchaseToken: String): LibraryAllowance
 
-    /** Takes a free place for an own book; repeating the same id costs nothing. */
-    suspend fun claimPersonalBook(id: UUID)
-
-    /**
-     * Takes a free place for a catalog book that is already in the library, so that it stays open without Premium.
-     * Nothing is downloaded: the request is the one that adds a book from the catalog.
-     */
-    suspend fun claimCatalogBook(id: String)
+    /** What the account has used of the synchronization hours and of its cloud storage. */
+    suspend fun usage(): CloudAlignmentUsage
 }
 
 /** The backend of the build type, before its answers about Premium are kept for the open profile. */
@@ -55,45 +49,41 @@ class AccountPremiumBackend @Inject constructor(
         } catch (@Suppress("SwallowedException") error: AccountSessionException) {
             null
         } ?: return null
-        val signedIn = AccountProfile.google(credentials.subject, credentials.email, credentials.name)
-        return profile.id.takeIf { it == signedIn.id }
+        return profile.id.takeIf { it == credentials.profile.id }
     }
 
     override suspend fun allowance(): LibraryAllowance? = client.libraryAllowance()
 
     override suspend fun activate(purchaseToken: String): LibraryAllowance = client.activatePurchase(purchaseToken)
 
-    override suspend fun claimPersonalBook(id: UUID) = client.claimPersonalBook(id)
-
-    override suspend fun claimCatalogBook(id: String) {
-        client.importCatalogBook(id)
-    }
+    override suspend fun usage(): CloudAlignmentUsage = client.usage()
 }
 
 /**
- * Asks the account backend before an own book enters the library, and before own audio and text are sent to be
- * synchronized. Replacing the files of an existing book, YouTube videos, the built-in free book and restoring a backup
- * are not new books and do not come here.
+ * Own files are part of Premium: a new book, the files of a book in the library, and audio and text to be synchronized.
+ * The result of a synchronization the service prepared, YouTube videos, the free books and restoring a backup do not
+ * come here (`PersonalBookGate` on iOS).
  */
-class PersonalBookGate @Inject constructor(private val backend: PremiumBackend) {
-    /**
-     * The reason to stop before the learner picks files; null also when the backend cannot be reached, because [claim]
-     * decides anyway.
-     */
-    suspend fun obstacle(): LibraryLimit? = obstacle { allowance ->
-        LibraryLimit.PERSONAL_BOOKS.takeIf { !allowance.premium && allowance.personalBooks.remaining == 0 }
+class PersonalBookGate @Inject constructor(private val backend: PremiumBackend, private val known: KnownPremium) {
+    /** What the own files are for, which the Premium page names. */
+    enum class Purpose(val limit: LibraryLimit) {
+        BOOK(LibraryLimit.PERSONAL_BOOKS),
+        SYNCHRONIZATION(LibraryLimit.PREMIUM_REQUIRED),
     }
 
     /**
-     * The reason to stop before the learner picks files to synchronize, which only Premium gives and which takes no free
-     * place. Null also for an operator and when the backend cannot be reached: the server refuses the request anyway.
+     * The reason to show the Premium page instead of the import, from what the device knows without asking anybody. Null
+     * also when it knows nothing: the import opens and asks [obstacle] itself.
      */
-    suspend fun alignmentObstacle(): LibraryLimit? = obstacle { allowance ->
-        LibraryLimit.PREMIUM_REQUIRED.takeIf { !allowance.premium }
-    }
+    suspend fun knownObstacle(purpose: Purpose): LibraryLimit? =
+        purpose.limit.takeIf { backend.account() == null || known.states().first() == false }
 
-    private suspend fun obstacle(limit: (LibraryAllowance) -> LibraryLimit?): LibraryLimit? {
-        if (backend.account() == null) return LibraryLimit.SIGN_IN_REQUIRED
+    /**
+     * The reason to stop before the learner picks files. Null also for an operator and when the backend cannot be
+     * reached: [claim] and the server decide anyway.
+     */
+    suspend fun obstacle(purpose: Purpose): LibraryLimit? {
+        if (backend.account() == null) return purpose.limit
         val allowance = try {
             backend.allowance()
         } catch (error: CancellationException) {
@@ -101,13 +91,22 @@ class PersonalBookGate @Inject constructor(private val backend: PremiumBackend) 
         } catch (@Suppress("TooGenericExceptionCaught", "SwallowedException") error: Exception) {
             null
         }
-        return allowance?.let(limit)
+        return purpose.limit.takeIf { allowance != null && !allowance.premium }
     }
 
     suspend fun signedIn(): Boolean = backend.account() != null
 
-    suspend fun claim(id: UUID) {
-        if (backend.account() == null) throw LibraryLimitException(LibraryLimit.SIGN_IN_REQUIRED)
-        backend.claimPersonalBook(id)
+    /** The last check before own files enter the library. Without a connection the last known Premium is enough. */
+    suspend fun claim() {
+        if (backend.account() == null) throw LibraryLimitException(LibraryLimit.PERSONAL_BOOKS)
+        val allowance = try {
+            backend.allowance()
+        } catch (error: CancellationException) {
+            throw error
+        } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
+            if (known.states().first() == true) return
+            throw error
+        }
+        if (allowance != null && !allowance.premium) throw LibraryLimitException(LibraryLimit.PERSONAL_BOOKS)
     }
 }

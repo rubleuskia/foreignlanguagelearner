@@ -40,6 +40,31 @@ a single sentence outside the automatic translation still uses `POST /v1/context
 `GET /v1/me` shows requests left. The page shows one line in place of the missing translations, with "Get Premium" for a used-up trial
 (while Premium is on sale) and a plain text for the month and the day. Prefetched pages stop silently.
 
+**How the iOS app does it** (`BookAutoTranslationCoordinator`, `PageTranslationRequest`, `AccountTranslationClient.translatePage`):
+
+- The worker takes the sentences at the head of its queue that belong to one page (the visible page, or one page ahead) and fit a request.
+  A sentence that is on the device already is shown without being sent, and the same sentence twice on a page is sent once. Each sentence
+  goes on one line (`BookText.inOneLine`), as it did alone.
+- A page that does not fit one request is cut at a whole number of units (`library.limits.page_sentences_per_request`), so the cut costs
+  nothing: with three sentences a unit, seven that fit 2000 units and more to follow are sent as six.
+- A sentence longer than 1400 UTF-16 units cannot go into a page request and is refused on the device with "This sentence is too long for
+  automatic translation.", as before. A translation that comes back empty or too long fails its sentence only.
+- A failed page request fails all its visible sentences with one error strip; "Retry" sends them again as one page.
+- The page request does not use the queue of single requests (`ContextAnalysisService`), so a tap on a sentence is answered beside it.
+- After a refusal for used-up requests the worker sends nothing more for this book: what is on the device is still shown, visible sentences
+  without a translation make the line appear (`limitReached`), sentences ahead are dropped. The coordinator then asks `GET /v1/me` once.
+  When that answer, or a later one (a purchase, the next month), shows more requests left than the answer that last let it go on, it
+  continues, and its next page is no longer than what those requests pay for; so the last requests of a trial are used for a shorter
+  page, and a refusal the answer does not explain is not repeated in a circle. The attempts of a day are not in that answer: that stop
+  lasts until the book is opened again. Closing the reader forgets the stop.
+- The line is `reader.translation-limit`; its "Get Premium" (`reader.translation-limit.premium`) opens the Premium page only on a tap,
+  never by itself, because the learner did not ask for this translation.
+
+On Android (`BookAutoTranslationCoordinator`) the line has no "Retry", and the queue starts again when a newer stored answer of
+`GET /v1/me` shows requests left; the app asks when it comes to the foreground, at most once in 10 minutes, and after a purchase. A page
+request that is refused is not sent again sentence by sentence. A sentence longer than 1400 UTF‑16 units cannot go into a page request
+and is not translated automatically ("This sentence is too long for automatic translation."), as before.
+
 Learning semantics are unchanged: a sentence translated while it is visible marks its new words
 learnt (`ReadingVocabularyStore.learnTranslated`). Sentences without new words (option off) change no
 vocabulary.

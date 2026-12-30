@@ -14,14 +14,21 @@ import com.rubleuskia.foreignlanguagelearner.data.dictionary.NoOpLevelChangeSink
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextAnalysisGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.DictionaryTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageAvailability
+import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageModelDownloads
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.TranslationUnavailable
 import com.rubleuskia.foreignlanguagelearner.data.translation.UnavailableWordExplanationGateway
+import com.rubleuskia.foreignlanguagelearner.reader.MissingTranslation
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ExplanationState
+import com.rubleuskia.foreignlanguagelearner.ui.reader.awaitUntil
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.After
@@ -56,15 +63,22 @@ class SelectionDictionaryActionsTest {
         sourceLanguageCode = "pl",
     )
 
+    private var availability = LanguageAvailability.INSTALLED
+    private var downloadFailure: TranslationUnavailable? = null
+    private val arrived = ArrayList<String>()
+
     private val translator = object : OnDeviceTranslator {
         override suspend fun availability(
             sourceLanguage: String,
             targetLanguage: String,
-        ) = LanguageAvailability.INSTALLED
+        ) = availability
 
         override suspend fun translate(text: String, sourceLanguage: String, targetLanguage: String) = "$text (ru)"
 
-        override suspend fun downloadModel(sourceLanguage: String, targetLanguage: String, allowCellular: Boolean) = Unit
+        override suspend fun downloadModel(sourceLanguage: String, targetLanguage: String, allowCellular: Boolean) {
+            downloadFailure?.let { throw it }
+            availability = LanguageAvailability.INSTALLED
+        }
     }
 
     @Before
@@ -83,6 +97,11 @@ class SelectionDictionaryActionsTest {
         val services = object : SelectionDictionaryServices {
             override val store: DictionaryStore get() = this@SelectionDictionaryActionsTest.store
             override val selections: SelectionTranslationCache = selections
+            override val downloads = LanguageModelDownloads(translator, scope)
+
+            override suspend fun languagePackInstalled(sourceLanguage: String, targetLanguage: String) {
+                arrived += "$sourceLanguage>$targetLanguage"
+            }
         }
         actions = SelectionDictionaryActions(services, translator, UnavailableWordExplanationGateway, scope)
         kotlinx.coroutines.runBlocking { database.learningItems().upsert(item) }
@@ -146,10 +165,37 @@ class SelectionDictionaryActionsTest {
 
     @Test
     fun quickTranslationIsTheSavedOneThenTheDeviceThenTheCloud() = runTest(dispatcher) {
-        assertEquals("dom (ru)", actions.quickTranslation(preview()).first())
+        assertEquals(QuickTranslation("dom (ru)"), actions.quickTranslation(preview()).first())
         actions.addFromSelection(preview())
         testScheduler.advanceUntilIdle()
-        assertEquals("дом", actions.quickTranslation(preview()).first())
+        assertEquals(QuickTranslation("дом"), actions.quickTranslation(preview()).first())
+    }
+
+    /** The dock says why there is no translation, and shows it as soon as the languages arrive. */
+    @Test
+    fun aMissingQuickTranslationNamesItsReasonAndFollowsTheDownload() = runTest(dispatcher) {
+        availability = LanguageAvailability.UNSUPPORTED
+        assertEquals(
+            QuickTranslation(missing = MissingTranslation.UNAVAILABLE),
+            actions.quickTranslation(preview()).first(),
+        )
+        availability = LanguageAvailability.SUPPORTED
+        val shown = ArrayList<QuickTranslation>()
+        val watching = launch { actions.quickTranslation(preview()).toList(shown) }
+        // The dictionary is read on Room's own thread, outside the virtual clock.
+        awaitUntil(dispatcher) { shown.isNotEmpty() }
+        assertEquals(listOf(QuickTranslation(missing = MissingTranslation.LANGUAGES)), shown)
+
+        downloadFailure = TranslationUnavailable(TranslationUnavailable.Reason.NETWORK)
+        actions.downloadLanguages(preview())
+        awaitUntil(dispatcher) { shown.last() == QuickTranslation(missing = MissingTranslation.DOWNLOAD_FAILED) }
+        assertEquals(emptyList<String>(), arrived)
+
+        downloadFailure = null
+        actions.downloadLanguages(preview())
+        awaitUntil(dispatcher) { shown.last() == QuickTranslation("dom (ru)") }
+        assertEquals(listOf("pl>ru"), arrived)
+        watching.cancel()
     }
 
     @Test

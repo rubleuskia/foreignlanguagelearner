@@ -17,6 +17,7 @@ import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate.Purpose
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -31,7 +32,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
-import java.util.UUID
 import javax.inject.Inject
 
 /** The download and import of a finished alignment (`CloudAlignmentStatus` on iOS). */
@@ -40,8 +40,6 @@ data class ResultImport(
     val error: LocalizableMessage? = null,
     /** The book that just went into the library: the screen opens it once. */
     val imported: LearningItemEntity? = null,
-    /** The place the book takes; kept so that a retry does not use another one. */
-    val claimId: UUID = UUID.randomUUID(),
     val limit: LibraryLimit? = null,
 )
 
@@ -76,9 +74,9 @@ class CloudAlignmentViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            obstacle = gate.alignmentObstacle()
+            obstacle = gate.obstacle(Purpose.SYNCHRONIZATION)
             // A book already sent is followed and imported without Premium: only new files need it.
-            if (model.state.value.draft.job == null) model.showLimit(obstacle)
+            if (!model.state.value.hasRequests) model.showLimit(obstacle)
         }
     }
 
@@ -86,7 +84,7 @@ class CloudAlignmentViewModel @Inject constructor(
         model.showLimit(null)
         result.update { it.copy(limit = null) }
         // Premium may have been bought on the limits page.
-        if (obstacle != null) viewModelScope.launch { obstacle = gate.alignmentObstacle() }
+        if (obstacle != null) viewModelScope.launch { obstacle = gate.obstacle(Purpose.SYNCHRONIZATION) }
     }
 
     /**
@@ -179,8 +177,9 @@ internal suspend fun importAlignment(
     result.update { it.copy(downloading = true, error = null) }
     var file: File? = null
     try {
+        // The service prepared this book while the account had Premium.
+        if (job.personalBookId == null) gate.claim()
         file = model.download(job.id)
-        gate.claim(job.personalBookId?.let(UUID::fromString) ?: result.value.claimId)
         val item = importer.import(file, job.language)
         result.update { it.copy(downloading = false, imported = item) }
     } catch (error: CancellationException) {

@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.translation
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
@@ -66,7 +67,7 @@ class WordExplanationServiceTest {
             server.url(
                 "/",
             ).toString(),
-            "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
+            SignInProvider.GOOGLE, "s", null, null, true, "access", "refresh", System.currentTimeMillis() + 900_000,
         )
         val session = AccountTestSupport.session(
             server,

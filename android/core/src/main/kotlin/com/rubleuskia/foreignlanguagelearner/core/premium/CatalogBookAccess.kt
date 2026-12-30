@@ -5,19 +5,26 @@ import kotlinx.serialization.Serializable
 
 /**
  * What the account backend last said about Premium, kept on the device per profile so that catalog books close when
- * Premium has ended, also without a connection. A guest and an operator have none. All times are unix seconds.
+ * Premium has ended, also without a connection, and so that the numbers of the plans and the requests left are known
+ * without asking. A guest and an operator have none. All times are unix seconds.
  */
 @Serializable
 data class PremiumSnapshot(
     val premium: Boolean,
     /** Until when Premium is paid; null without Premium. */
     @SerialName("premium_expires_at") val premiumExpiresAt: Long? = null,
-    /** The catalog books kept without Premium: those holding a free place and the books free for everyone. */
+    /** The catalog books free for everyone, which stay open without Premium. */
     @SerialName("free_catalog_books") val freeCatalogBooks: List<String>,
     /** When the backend gave this answer, by the device's clock. */
     @SerialName("checked_at") val checkedAt: Long,
     /** The latest time the device's clock has shown since: a clock set back does not move it. */
     val clock: Long,
+    /** The numbers of the plans; null when the answer had none. */
+    val limits: PlanLimits? = null,
+    /** The model requests used and left at the time of the answer. */
+    @SerialName("model_requests") val modelRequests: ModelRequests? = null,
+    /** Whether the store of this device sold Premium to the account at the time of the answer. */
+    @SerialName("on_sale") val onSale: Boolean = false,
 ) {
     /** The same answer after the clock was read again at [now]. */
     fun seenAt(now: Long): PremiumSnapshot = if (now > clock) copy(clock = now) else this
@@ -25,7 +32,7 @@ data class PremiumSnapshot(
 
 /**
  * Whether a catalog book in the library may be opened (`CatalogBookAccess` on iOS, the same rule). Books added with
- * Premium close when it ends; own books, YouTube videos and the books that hold a free place never do.
+ * Premium close when it ends; own books, YouTube videos and the books free for everyone never do.
  */
 object CatalogBookAccess {
     enum class State {
@@ -48,9 +55,23 @@ object CatalogBookAccess {
     fun state(catalogId: String?, snapshot: PremiumSnapshot?, now: Long): State {
         if (catalogId == null || snapshot == null || catalogId in snapshot.freeCatalogBooks) return State.OPEN
         if (!snapshot.premium) return State.PREMIUM_ENDED
+        return if (isPaid(snapshot, now)) State.OPEN else State.NEEDS_CHECK
+    }
+
+    /**
+     * Whether the person has Premium, as far as the device knows without asking; null for a guest, an operator, an
+     * account the backend has not answered about, and when the answer is too old to rely on.
+     */
+    fun knownPremium(snapshot: PremiumSnapshot?, now: Long): Boolean? = when {
+        snapshot == null -> null
+        !snapshot.premium -> false
+        else -> true.takeIf { isPaid(snapshot, now) }
+    }
+
+    private fun isPaid(snapshot: PremiumSnapshot, now: Long): Boolean {
         // A clock set back does not reopen books.
         val time = maxOf(now, snapshot.clock)
         val end = snapshot.premiumExpiresAt ?: snapshot.checkedAt
-        return if (time <= end + GRACE_SECONDS) State.OPEN else State.NEEDS_CHECK
+        return time <= end + GRACE_SECONDS
     }
 }

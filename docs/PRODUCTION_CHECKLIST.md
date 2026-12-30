@@ -24,6 +24,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   decision of 2026-12-21 in `knowledgebase/DECISIONS.md`.
 - [x] **Add Sign in with Apple next to Google in the code.** App Store Review Guideline 4.8 requires an equivalent privacy-focused login
   when a third-party login is offered. Done 2026-12-24 for the iOS app, the CDK stack and Cloud Control. See [accounts](ACCOUNTS.md#sign-in).
+- [ ] **Sign in with Apple on a real Android device against the live pool:** sign in with an Apple Account that already has an account
+  from the iPhone (the same books of the cloud and the same Premium must appear), once with "Hide My Email", sign out, sign in again,
+  use "Switch account", and delete a test account (the notice must say how to stop using Apple with the app). Why: the Android button
+  (2026-12-30) uses the same app client and callback as iOS and is tested with stand-ins only; Apple's page in a Chrome Custom Tab and
+  the return through `fll://operator/callback` were not tried.
 - [x] **Turn on Sign in with Apple before the App Store build.** Create the App ID capability, the Services ID and the key in the Apple Developer
   portal, put the key in Secrets Manager, set the four `appleSignIn…` settings and deploy `OperatorStack`:
   [the operator guide](OPERATOR_CLOUD.md#sign-in-with-apple-for-the-operator-pool). Then sign in on a device with a real Apple Account, once with
@@ -100,11 +105,15 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
 - [ ] **Deploy `OperatorAlignment` with the open catalog before an app build that shows the catalog to guests.** Cloud Control must be started from the
   same version: an older one refuses the two routes without a sign-in. Then open `GET /v1/catalog/public-books` without a token, and the Catalog tab as
   a guest. Why: until the deploy a guest sees an error above the free books. See [CATALOG.md](CATALOG.md).
-- [ ] **Publish *Katarynka* in the built-in library and deploy `OperatorStack` with the three free books.** The list is already in the code
-  (`DefaultFreeLibraryBooks`); *Alicja* and *Robinson Crusoe* are in the library. Take the prepared package of the catalog book `wl-katarynka-3dab91e1`, put it
-  with the other packages as `katarynka/katarynka.book.zip` and publish as in [BOOK_LIBRARY.md](BOOK_LIBRARY.md); `catalog.json` must keep the other nine.
-  Then open the Catalog tab as a guest and download each of the three. Why:
+- [x] **Publish *Katarynka* in the built-in library and deploy `OperatorStack` with the three free books.** Done 2026-12-26: `v0.0.1-backend.575` already had
+  the list, the package of `wl-katarynka-3dab91e1` was added to the library, and `catalog.json` keeps the other nine. Without a token the API lists the three
+  books and gives a working download link for each. Details: [BOOK_LIBRARY.md](BOOK_LIBRARY.md#katarynka-2026-12-26). Why:
   [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md).
+- [ ] **As a guest, download each of the three free books in the app, and listen to *Katarynka* against its text.** Why: only the API was checked after the
+  publication, and the package is marked `review-required`: nobody has confirmed its synchronization by ear.
+- [ ] **Look at the covers of the three free books on a device** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library after
+  adding them, on iOS and Android. They come from the catalog of Wolne Lektury, whose metadata declares the three pictures public domain. Why: they are
+  the first books a guest sees.
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
@@ -234,6 +243,10 @@ See [purchases](PURCHASES.md).
   [the table](PURCHASES.md#limits); a page of parallel text of 4..6 sentences takes 2 from `model_requests`; `GET /v1/book-alignments/usage`
   answers; a book deleted from the cloud is gone from `GET /v1/book-alignments` and from the bucket (`books/user-…/{id}/` has no versions
   left). Why: these rules are tested with DynamoDB Local and stand-ins only.
+- [ ] **Add the links to the Terms of Use and the Privacy Policy to the Premium page of the Android app** once the pages have addresses
+  (see "Publish the privacy policy, terms and support pages" above). Why: the page shows the terms of the plan before the purchase
+  buttons but no links, because the code base had no addresses on 2026-12-30; Google Play asks for the terms next to a subscription offer
+  ([purchases](PURCHASES.md#when-premium-ends)).
 - [ ] **Subscribe to the alarms `TrialUnitsAlarm` and `PremiumUnitsAlarm`** (the SNS topic of the operator stack, like the other alarms)
   and, when one fires, raise `trialDailyLimit` or `premiumDailyLimit` in Cloud Control. Why: at 100% every user of that plan gets
   `429 ADMISSION_UNAVAILABLE` until the next UTC day; 25,000 a day is sized for 150 subscribers.
@@ -262,7 +275,9 @@ See [purchases](PURCHASES.md).
 - [ ] **Buy, renew, cancel, refund, restore and use Ask to Buy with a Sandbox account on a real device.** Why: all tests so far replace Apple.
   Check also buying from a second Google account with the same Apple Account.
 - [ ] **Link the privacy policy and terms of use on the Premium screen** and in the App Store description. Why: App Review requires both next
-  to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet.
+  to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet. The iOS page (2026-12-29) has the other disclosures
+  before the plans (what closes when Premium ends, the daily limits, the cost of a page of parallel text) and no links: the app holds no
+  address of either page, so the two links are added to `PremiumView` together with the addresses ([purchases](PURCHASES.md)).
 - [ ] **Keep notifications apart from the API limits.** The public notification routes of both stores share 2 requests per second and 2 Lambda executions with
   the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
 - [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying, since 2026-12-25

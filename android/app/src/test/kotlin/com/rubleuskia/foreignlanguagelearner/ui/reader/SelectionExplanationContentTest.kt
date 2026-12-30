@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 
 import android.content.ClipboardManager
 import android.content.Context
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertTextEquals
@@ -17,9 +18,11 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextWordRows
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
+import com.rubleuskia.foreignlanguagelearner.premium.PremiumTerms
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanationState
 import com.rubleuskia.foreignlanguagelearner.ui.common.WordExplanations
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LocalPremiumTerms
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOffer
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
@@ -49,6 +52,7 @@ class SelectionExplanationContentTest {
         onListen = { events.add("listen") },
         onRate = { events.add("rate ${it.title}") },
         onOpenTranslationHelp = { events.add("help") },
+        onSignIn = { events.add("sign-in") },
         onToggleWord = { events.add("word ${it.sourceWord}") },
     )
     private val ready = ExplanationState(
@@ -66,9 +70,17 @@ class SelectionExplanationContentTest {
         failureCode = error,
     )
 
-    private fun show(state: ExplanationState, audio: DockAudioState? = DockAudioState(isPlaying = false)) {
+    private fun show(
+        state: ExplanationState,
+        audio: DockAudioState? = DockAudioState(isPlaying = false),
+        onSale: Boolean = true,
+    ) {
         compose.setContent {
-            ForeignLanguageLearnerTheme { SelectionExplanationContent(state, audio, PlaybackRate.NORMAL, callbacks) }
+            ForeignLanguageLearnerTheme {
+                CompositionLocalProvider(LocalPremiumTerms provides PremiumTerms(onSale = onSale)) {
+                    SelectionExplanationContent(state, audio, PlaybackRate.NORMAL, callbacks)
+                }
+            }
         }
     }
 
@@ -153,8 +165,19 @@ class SelectionExplanationContentTest {
             ),
         )
         compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.sign-in").assertDoesNotExist()
         compose.onNodeWithTag("preview.translation-settings").performClick()
         assertEquals(listOf("help"), events)
+    }
+
+    /** A guest can sign in right there; without the setting alone an account would not help. */
+    @Test
+    fun aGuestIsOfferedToSignIn() {
+        show(failed(ContextAnalysisError.UNAUTHORIZED))
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.translation-settings").assertExists()
+        compose.onNodeWithTag("preview.sign-in").performClick()
+        assertEquals(listOf("sign-in"), events)
     }
 
     /** Another attempt cannot help: only Premium gives more requests. */
@@ -166,6 +189,21 @@ class SelectionExplanationContentTest {
         compose.onNodeWithTag("preview.premium").assertExists()
         compose.onNodeWithTag("preview.retry").assertDoesNotExist()
         compose.onNodeWithTag("preview.translation-settings").assertDoesNotExist()
+    }
+
+    /** Premium is offered only while the backend sells it to the account (`library.google_purchases`). */
+    @Test
+    fun aUsedUpTrialOffersNothingWhilePremiumIsNotOnSale() {
+        show(failed(ContextAnalysisError.TRIAL_EXHAUSTED), onSale = false)
+        compose.onNodeWithTag("preview.premium").assertDoesNotExist()
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+    }
+
+    @Test
+    fun theAttemptsOfTheDayAreALimitWithoutRetry() {
+        show(failed(ContextAnalysisError.DAILY_ATTEMPTS_REACHED))
+        compose.onNodeWithTag("preview.retry").assertDoesNotExist()
+        compose.onNodeWithTag("preview.premium").assertDoesNotExist()
     }
 
     /** The limit of the month starts anew on the 1st; Premium is already active. */

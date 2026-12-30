@@ -48,7 +48,7 @@ internal sealed record BookJobView
     [JsonPropertyName("error_code"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? ErrorCode { get; init; }
     [JsonPropertyName("attempts")] public required int Attempts { get; init; }
     [JsonPropertyName("requires_review"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public bool? RequiresReview { get; init; }
-    /// <summary>Own files only: the id the app claims when it imports the result.</summary>
+    /// <summary>Own files only: the id the app gave the book, which tells it that the result was prepared here.</summary>
     [JsonPropertyName("personal_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? PersonalBookId { get; init; }
     /// <summary>Own files that failed with <c>CATALOG_BOOK</c>: the prepared catalog book they are.</summary>
     [JsonPropertyName("catalog_book_id"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? CatalogBookId { get; init; }

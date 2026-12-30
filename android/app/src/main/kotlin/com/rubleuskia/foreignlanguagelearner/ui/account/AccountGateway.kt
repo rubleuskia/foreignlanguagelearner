@@ -1,10 +1,11 @@
 package com.rubleuskia.foreignlanguagelearner.ui.account
 
 import android.content.Context
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountIdentity
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
 import com.rubleuskia.foreignlanguagelearner.network.account.CognitoLoginFlow
-import com.rubleuskia.foreignlanguagelearner.network.account.GoogleIdentity
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -13,8 +14,8 @@ import javax.inject.Singleton
  * session on this device. Tests replace it with a fake; the app binds [CognitoAccountGateway].
  */
 interface AccountGateway {
-    /** Opens the hosted sign-in from [context] (an activity) and exchanges the code; the verified Google identity. */
-    suspend fun signIn(context: Context): GoogleIdentity
+    /** Opens the hosted sign-in of [provider] from [context] (an activity) and exchanges the code; the verified identity. */
+    suspend fun signIn(context: Context, provider: SignInProvider): AccountIdentity
 
     /** Ends the cloud session: clears the stored tokens, then revokes the refresh token. */
     suspend fun signOut()
@@ -38,8 +39,8 @@ class CognitoAccountGateway @Inject constructor(
     private val flow: CognitoLoginFlow,
     private val session: AccountSession,
 ) : AccountGateway {
-    override suspend fun signIn(context: Context): GoogleIdentity {
-        val authorization = flow.signIn(context)
+    override suspend fun signIn(context: Context, provider: SignInProvider): AccountIdentity {
+        val authorization = flow.signIn(context, provider)
         return session.signIn(authorization.code, authorization.verifier)
     }
 

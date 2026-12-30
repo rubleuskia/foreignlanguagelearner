@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
 import com.rubleuskia.foreignlanguagelearner.core.context.ListeningChoices
 import com.rubleuskia.foreignlanguagelearner.core.context.MarkdownText
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.QuestionQuota
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionAnswer
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionLimits
@@ -81,6 +82,9 @@ class AccountTranslationClient(
     @Serializable
     private data class ListeningValue(val distractors: List<String>)
 
+    @Serializable
+    private data class PageValue(val translations: List<String>)
+
     private val client = client.withCallTimeout(REQUEST_TIMEOUT_SECONDS)
 
     @Throws(ContextAnalysisException::class)
@@ -121,6 +125,26 @@ class AccountTranslationClient(
             run("v1/listening-choices", encode(ListeningPayload.serializer(), payload), ListeningValue.serializer())
         // The dictionary translation stays the correct answer whatever the model returned.
         return ListeningChoices(input.dictionaryTranslation, reply.result.distractors).validated()
+    }
+
+    /**
+     * `POST /v1/page-translations` (`docs/PARALLEL_TEXT.md` §6): the sentences of one page translated together, one
+     * translation for each in the same order. A request costs one unit for every few sentences begun, where a sentence
+     * sent alone costs a whole one.
+     */
+    @Throws(ContextAnalysisException::class)
+    suspend fun translatePage(request: PageTranslationRequest): List<String> {
+        val payload = PageTranslationPayload(request)
+        payload.validate()
+        val reply =
+            run("v1/page-translations", encode(PageTranslationPayload.serializer(), payload), PageValue.serializer())
+        val translations = reply.result.translations
+        if (translations.size != request.sentences.size) {
+            throw ContextAnalysisException(
+                ContextAnalysisError.INVALID_OUTPUT,
+            )
+        }
+        return translations
     }
 
     /** `POST /v1/sentence-questions` (`docs/PARALLEL_TEXT.md` §4): the answer and the day's remaining quota. */
@@ -287,6 +311,7 @@ class AccountTranslationClient(
         private const val INVALID_LANGUAGE = "INVALID_LANGUAGE"
         private const val QUESTION_LIMIT_REACHED = "QUESTION_LIMIT_REACHED"
         private const val MONTHLY_LIMIT_REACHED = "MONTHLY_LIMIT_REACHED"
+        private const val DAILY_ATTEMPTS_REACHED = "DAILY_ATTEMPTS_REACHED"
         private const val HTTP_OK = 200
         private const val HTTP_ACCEPTED = 202
         private const val HTTP_BAD_REQUEST = 400
@@ -325,12 +350,13 @@ class AccountTranslationClient(
         }
 
         /**
-         * The daily question quota of `v1/sentence-questions`, the calendar month of Premium, else the daily model limit
-         * (ADMISSION_UNAVAILABLE) or API Gateway throttling.
+         * The daily question quota of `v1/sentence-questions`, the calendar month of Premium, the person's attempts of
+         * the day, else the daily model limit (ADMISSION_UNAVAILABLE) or API Gateway throttling.
          */
         private fun usedUp(code: String?): ContextAnalysisError = when (code) {
             QUESTION_LIMIT_REACHED -> ContextAnalysisError.QUESTION_LIMIT_REACHED
             MONTHLY_LIMIT_REACHED -> ContextAnalysisError.MONTHLY_LIMIT_REACHED
+            DAILY_ATTEMPTS_REACHED -> ContextAnalysisError.DAILY_ATTEMPTS_REACHED
             else -> ContextAnalysisError.RATE_LIMITED
         }
 

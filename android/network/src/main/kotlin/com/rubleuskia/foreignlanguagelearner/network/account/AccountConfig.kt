@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.BuildConfig
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -16,9 +17,9 @@ data class AccountConfig(
     val apiUrl: HttpUrl,
     val callbackUrl: String = CALLBACK_URL,
 ) {
-    /** The hosted sign-in that goes straight to Google's account chooser. */
-    val login: CognitoLogin
-        get() = CognitoLogin(loginUrl, clientID, callbackUrl, identityProvider = "Google", scope = SCOPE)
+    /** The hosted sign-in that goes straight to the provider's own page: Google's account chooser or Apple's sign-in. */
+    fun login(provider: SignInProvider): CognitoLogin =
+        CognitoLogin(loginUrl, clientID, callbackUrl, identityProvider = provider.cognitoName, scope = SCOPE)
 
     companion object {
         const val DEFAULT_CLIENT_ID = "6lsol40jf4jq189v89ar5o73cu"

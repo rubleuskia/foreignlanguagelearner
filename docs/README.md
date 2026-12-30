@@ -63,6 +63,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [LANGUAGE_LEARNING_MARKET_RESEARCH.md](LANGUAGE_LEARNING_MARKET_RESEARCH.md) — the market of listening and vocabulary tools (RU, 2026-09-17).
 - [SUBTITLE_CONVERSION_REPORT.md](SUBTITLE_CONVERSION_REPORT.md) — the subtitle utility and the Latarnik conversion (2026-09).
 - [LALKA_SUBTITLE_PREPARATION.md](LALKA_SUBTITLE_PREPARATION.md) — preparing the 32-hour Lalka audiobook from EPUB and 39 tracks.
+- [IOS_QA_NOTES_2026-12-26.md](IOS_QA_NOTES_2026-12-26.md) — the owner's walkthrough of the iOS app on 2026-12-26: 23 remarks and what became of each (RU).
 - [QA_REPORT_2026-12-23.md](QA_REPORT_2026-12-23.md) — the device QA of iOS and Android on 2026-12-23: defects, parity gaps, what was fixed (RU); the four agent reports and the parity audit are in [qa-2026-12-23/](qa-2026-12-23/).
 - [QA_REPORT_2026-12-24.md](QA_REPORT_2026-12-24.md) — the second QA run, after the fixes of the first: what was confirmed, 45 new defects and what was fixed (RU); the agent reports are in [qa-2026-12-24/](qa-2026-12-24/).
 - [QA_REPORT_2026-12-24_RUN4.md](QA_REPORT_2026-12-24_RUN4.md) — the fourth QA run and the first live check of the model features: the new defects, what was fixed and what is left (RU); the agent reports are in [qa-2026-12-24-run4/](qa-2026-12-24-run4/).

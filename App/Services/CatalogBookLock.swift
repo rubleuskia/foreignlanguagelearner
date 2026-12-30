@@ -85,17 +85,16 @@ final class CatalogBookLock {
         await refresh()
     }
 
-    /// A catalog book has just taken a place (`POST /v1/catalog/books/{id}/import`), so the next answer names it among the
-    /// free ones. Without that answer the new book would look closed in the library until the app comes to the front again.
-    func placeTaken() async {
-        let profile = ProfileStorage.currentID
-        guard await whose() == profile else { return }
-        asked[profile] = now()
-        await refresh()
+    /// Whether the open profile has Premium by the last answer; `nil` without one, and when Premium was to end by now: it may
+    /// have been renewed.
+    var knownPremium: Bool? {
+        guard let value = snapshot() else { return nil }
+        guard value.premium else { return false }
+        return value.premiumExpiresAt.map { max(now(), value.clock) <= $0 + CatalogBookAccess.grace } == false ? nil : true
     }
 
     /// Decides whether a book opens now. A book that would stay closed asks the backend first, for at most `timeout`:
-    /// Premium may have been renewed, or the place may have become free. Without an answer the stored decision stands.
+    /// Premium may have been renewed. Without an answer the stored decision stands.
     func admit(_ catalogID: String?) async -> CatalogBookAccess {
         guard catalogID != nil else { return .open }
         let profile = ProfileStorage.currentID

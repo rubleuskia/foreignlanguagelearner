@@ -31,6 +31,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
@@ -87,6 +88,7 @@ class CatalogViewModelTest {
             directory = folder.root,
             scope = profile,
             catalogAccess = { true },
+            knownPremium = flowOf(null),
             keeper = RecordingKeeper(),
         )
 

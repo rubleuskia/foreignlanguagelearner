@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.ui.reader
 
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -8,7 +9,9 @@ import com.rubleuskia.foreignlanguagelearner.core.audio.SelectionTranslationPrev
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionKind
 import com.rubleuskia.foreignlanguagelearner.core.text.Utf16Range
+import com.rubleuskia.foreignlanguagelearner.premium.PremiumTerms
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LocalPremiumTerms
 import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumOffer
 import com.rubleuskia.foreignlanguagelearner.ui.theme.ForeignLanguageLearnerTheme
 import org.junit.Assert.assertEquals
@@ -44,10 +47,12 @@ class SentenceQuestionAnswerTest {
         status = SentenceQuestionActions.Status.FAILED,
     )
 
-    private fun show(state: SentenceQuestionActions.State) {
+    private fun show(state: SentenceQuestionActions.State, onSale: Boolean = true) {
         compose.setContent {
             ForeignLanguageLearnerTheme {
-                Answer(state, onRetry = { events.add("retry") }, onOpenTranslationHelp = { events.add("help") })
+                CompositionLocalProvider(LocalPremiumTerms provides PremiumTerms(onSale = onSale)) {
+                    Answer(state, onRetry = { events.add("retry") }, onOpenTranslationHelp = { events.add("help") })
+                }
             }
         }
     }
@@ -88,6 +93,28 @@ class SentenceQuestionAnswerTest {
         show(failed.copy(failureMessage = error.userMessage, failureCode = error))
         compose.onNodeWithTag("ask.premium").assertExists()
         compose.onNodeWithTag("ask.retry").assertDoesNotExist()
+    }
+
+    /** While Premium is not sold to the account there is nothing to offer, and a retry still cannot help. */
+    @Test
+    fun aUsedUpTrialOffersNothingWhilePremiumIsNotOnSale() {
+        PremiumOffer.shown = false
+        val error = ContextAnalysisError.TRIAL_EXHAUSTED
+        show(failed.copy(failureMessage = error.userMessage, failureCode = error), onSale = false)
+        compose.onNodeWithTag("ask.error").assertExists()
+        compose.onNodeWithTag("ask.premium").assertDoesNotExist()
+        compose.onNodeWithTag("ask.retry").assertDoesNotExist()
+        compose.onNodeWithTag("premium.screen").assertDoesNotExist()
+        assertEquals("The page did not open by itself", false, PremiumOffer.shown)
+    }
+
+    @Test
+    fun theAttemptsOfTheDayAreALimitWithoutRetry() {
+        val error = ContextAnalysisError.DAILY_ATTEMPTS_REACHED
+        show(failed.copy(failureMessage = error.userMessage, failureCode = error))
+        compose.onNodeWithTag("ask.error").assertExists()
+        compose.onNodeWithTag("ask.retry").assertDoesNotExist()
+        compose.onNodeWithTag("ask.premium").assertDoesNotExist()
     }
 
     /** "Answered by the app server" stood under an empty sheet and under a failure too. */

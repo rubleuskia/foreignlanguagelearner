@@ -15,6 +15,7 @@
     <string name="reader_current_chapter">Bieżący rozdział</string>
     <string name="reader_default_text_size">Domyślny rozmiar tekstu</string>
     <string name="reader_done">Gotowe</string>
+    <string name="reader_download_languages">Pobierz języki</string>
     <string name="reader_explain">Objaśnij</string>
     <string name="reader_extend_hint">Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć.</string>
     <string name="reader_follow_audio">Podążaj za audio</string>
@@ -24,6 +25,7 @@
     <string name="reader_listen">Słuchaj</string>
     <string name="reader_new_words">Nowe słowa</string>
     <string name="reader_next_page">Następna strona</string>
+    <string name="reader_no_quick_translation">Nie ma tu szybkiego tłumaczenia. Przycisk „Objaśnij” przetłumaczy z uwzględnieniem kontekstu.</string>
     <string name="reader_not_read_yet">Jeszcze nieprzeczytane</string>
     <string name="reader_only_new_words">Tylko zdania z nowymi słowami</string>
     <string name="reader_parallel_columns">Dwie kolumny</string>
@@ -44,6 +46,7 @@
     <string name="reader_translate_ahead">Tłumacz z wyprzedzeniem</string>
     <string name="reader_translate_ahead_hint">Następne 3 strony, tylko przez Wi‑Fi</string>
     <string name="reader_translate_in_context">Przetłumacz w kontekście</string>
+    <string name="reader_translation_languages_missing">Aby widzieć tu szybkie tłumaczenie, pobierz języki na to urządzenie.</string>
     <string name="reader_translation_not_set_up">Tłumaczenie kontekstowe nie jest skonfigurowane.</string>
     <string name="reader_undo">Cofnij</string>
     <string name="reader_vertical_scrolling">Przewijanie pionowe</string>

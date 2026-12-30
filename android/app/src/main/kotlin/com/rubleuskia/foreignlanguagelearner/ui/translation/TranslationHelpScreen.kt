@@ -30,6 +30,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.AccountUiState
 import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
 import com.rubleuskia.foreignlanguagelearner.ui.common.SwitchRow
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.LocalPremiumTerms
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsViewModel
 
 /**
@@ -99,6 +100,14 @@ fun TranslationHelpContent(
             stringResource(R.string.contextual_translation_with_notes_on_grammar_and_word_use),
             style = MaterialTheme.typography.bodyMedium,
         )
+        // The number of free requests is the server's; unknown (a guest, never online), the line is left out.
+        LocalPremiumTerms.current.limits?.let {
+            Text(
+                stringResource(R.string.the_first_d_requests_are_free, it.trialRequests),
+                style = MaterialTheme.typography.bodyMedium,
+                modifier = Modifier.testTag("translation-help.free-requests"),
+            )
+        }
         if (!account.profile.isGuest) {
             SwitchRow(
                 label = stringResource(R.string.enable_cloud_analysis),

@@ -110,6 +110,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
     val selecting = selection != null
     var dockOverText by remember { mutableStateOf(0.dp) }
     val openTranslationHelp = { navController.openPage(Route.TranslationHelp) }
+    val openAccount = { navController.openPage(Route.Account) }
 
     ReaderTourHost(isTutorialBook = isTutorialBook, hasSelection = selecting) {
         Scaffold(
@@ -141,6 +142,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
                             state,
                             viewModel,
                             openTranslationHelp,
+                            openAccount,
                             Modifier.weight(1f).fillMaxWidth(),
                             hostsDock = false,
                         )
@@ -171,6 +173,7 @@ fun ReaderScreen(navController: NavController, viewModel: ReaderViewModel = hilt
                         state,
                         viewModel,
                         openTranslationHelp,
+                        openAccount,
                         Modifier.weight(1f).fillMaxWidth(),
                         hostsDock = !state.hasAudio,
                         coveredBottom = dockOverText,
@@ -329,6 +332,7 @@ private fun ReaderBody(
     state: ReaderUiState,
     viewModel: ReaderViewModel,
     openTranslationHelp: () -> Unit,
+    openAccount: () -> Unit,
     modifier: Modifier,
     /** Whether the dock overlays the bottom of the text here; with a player it takes the player's slot instead. */
     hostsDock: Boolean,
@@ -400,7 +404,7 @@ private fun ReaderBody(
             }
         }
     }
-    SelectionExplanationSheet(viewModel.selection, onOpenTranslationHelp = openTranslationHelp)
+    SelectionExplanationSheet(viewModel.selection, onOpenTranslationHelp = openTranslationHelp, onSignIn = openAccount)
     SentenceQuestionSheet(viewModel.questions, onOpenTranslationHelp = openTranslationHelp)
 }
 

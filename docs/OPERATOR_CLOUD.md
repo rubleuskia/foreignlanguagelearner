@@ -27,7 +27,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 
 | Role | Who | Routes |
 | --- | --- | --- |
-| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog and its imports, and alignment of own files, within the free book places (below) |
+| `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog; its imports and alignment of own files need Premium (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
 Without a sign-in only the free books ([BOOK_LIBRARY.md](BOOK_LIBRARY.md)), the metadata of the prepared catalog books ([CATALOG.md](CATALOG.md))

@@ -23,14 +23,16 @@ import androidx.navigation.NavController
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.rememberOwnBookEntry
 
 /**
  * The trailing toolbar of the Library tab: built-in library, backup, add menu (Settings is the shell's). The add
- * menu is the iOS `Menu`: "Audio and text" (cloud synchronization), "Add book", open to everyone
- * (the synchronization screen itself asks for the account). The legacy SRT / VTT import is reached from the wizard.
+ * menu is the iOS `Menu`: "Audio and text" (cloud synchronization), "Add book", both part of Premium. The legacy
+ * SRT / VTT import is reached from the wizard.
  */
 @Composable
 fun LibraryTopBarActions(navController: NavController) {
+    val ownBooks = rememberOwnBookEntry(navController)
     IconButton(
         onClick = { navController.openPage(Route.BuiltinLibrary()) },
         modifier = Modifier.testTag("library.builtin"),
@@ -50,7 +52,7 @@ fun LibraryTopBarActions(navController: NavController) {
                 leadingIcon = { Icon(Icons.Filled.Subtitles, contentDescription = null) },
                 onClick = {
                     adding = false
-                    navController.openPage(Route.CloudAlignment)
+                    ownBooks.open(Route.CloudAlignment)
                 },
                 modifier = Modifier.testTag("library.cloud-alignment"),
             )
@@ -59,7 +61,7 @@ fun LibraryTopBarActions(navController: NavController) {
                 leadingIcon = { Icon(Icons.Filled.MenuBook, contentDescription = null) },
                 onClick = {
                     adding = false
-                    navController.openPage(Route.ImportWizard())
+                    ownBooks.open(Route.ImportWizard())
                 },
                 modifier = Modifier.testTag("library.add-book"),
             )

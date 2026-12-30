@@ -1,5 +1,7 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
+import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableFailure
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.secrets.SessionSecrets
@@ -9,17 +11,24 @@ import kotlinx.serialization.json.Json
 import java.io.IOException
 import java.security.GeneralSecurityException
 
-/** The Google account the learner signed in with. The subject is Google's stable user ID, so a profile keeps its local data. */
-data class GoogleIdentity(val subject: String, val email: String?, val name: String?)
+/**
+ * The Google or Apple account the learner signed in with. The subject is the provider's stable user ID, so a profile keeps
+ * its local data across sign-ins.
+ */
+data class AccountIdentity(val provider: SignInProvider, val subject: String, val email: String?, val name: String?) {
+    val profile: AccountProfile get() = AccountProfile.account(provider, subject, email, name)
+}
 
 /**
- * The cloud session of the signed-in Google account. `isOperator` only picks which library routes the app calls; the
+ * The cloud session of the signed-in account. `isOperator` only picks which library routes the app calls; the
  * backend checks the `operator` group on every request. `expiresAt` is epoch milliseconds.
  */
 @Serializable
 data class AccountCredentials(
     val clientID: String,
     val apiURL: String,
+    /** Whose [subject] it is; the profile of the account is found by both. */
+    val provider: SignInProvider,
     val subject: String,
     val email: String?,
     val name: String?,
@@ -27,7 +36,10 @@ data class AccountCredentials(
     val accessToken: String,
     val refreshToken: String,
     val expiresAt: Long,
-)
+) {
+    /** The profile of the account this session belongs to. */
+    val profile: AccountProfile get() = AccountProfile.account(provider, subject, email, name)
+}
 
 interface AccountCredentialStore {
     @Throws(AccountSessionException::class)

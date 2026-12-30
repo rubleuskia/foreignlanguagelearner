@@ -23,6 +23,30 @@ class AccountProfileTest {
         assertTrue(Regex("google-[0-9a-f]{32}").matches(account.id), account.id)
     }
 
+    /**
+     * An Apple account made on an iPhone must be found on Android: `AccountProfile.account(.apple, …)` on iOS gives
+     * "apple-" and the first 16 bytes of SHA-256("apple|subject").
+     */
+    @Test
+    fun `apple identifier is the one iOS gives the same account`() {
+        val account = AccountProfile.account(SignInProvider.APPLE, subject = "123", email = null, name = null)
+        assertEquals("apple-856da324f4d8bc611ad437c4f027f49c", account.id)
+        assertEquals(AccountProfile.Provider.APPLE, account.provider)
+        assertEquals(SignInProvider.APPLE, account.signInProvider)
+        assertFalse(account.isGuest)
+        // The same subject at Google is another account with its own data.
+        val google = AccountProfile.google(subject = "123", email = null, name = null)
+        assertEquals("google-444cbe5428ee346a2f291aba06886091", google.id)
+        assertEquals(SignInProvider.GOOGLE, google.signInProvider)
+        assertEquals(null, AccountProfile.guest.signInProvider)
+    }
+
+    @Test
+    fun `the providers carry the names of the pool`() {
+        assertEquals(listOf("Google", "SignInWithApple"), SignInProvider.entries.map { it.cognitoName })
+        assertEquals(listOf("google", "apple"), SignInProvider.entries.map { it.key })
+    }
+
     @Test
     fun `guest is the fixed profile`() {
         assertTrue(AccountProfile.guest.isGuest)

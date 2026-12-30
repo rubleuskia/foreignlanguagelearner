@@ -3,11 +3,13 @@ package com.rubleuskia.foreignlanguagelearner.di
 import android.content.Context
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
 import com.rubleuskia.foreignlanguagelearner.premium.CatalogBookGate
+import com.rubleuskia.foreignlanguagelearner.premium.KnownPremium
 import com.rubleuskia.foreignlanguagelearner.premium.PlayPurchaseStore
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PremiumModel
 import com.rubleuskia.foreignlanguagelearner.premium.PurchaseStore
 import com.rubleuskia.foreignlanguagelearner.premium.RecordingPremiumBackend
+import com.rubleuskia.foreignlanguagelearner.premium.StoredPremium
 import com.rubleuskia.foreignlanguagelearner.premium.Unrecorded
 import dagger.Module
 import dagger.Provides
@@ -39,6 +41,10 @@ object PremiumModule {
     @Singleton
     fun catalogBookGate(backend: PremiumBackend, profiles: ProfileScopeManager): CatalogBookGate =
         CatalogBookGate(backend, profiles)
+
+    @Provides
+    @Singleton
+    fun knownPremium(profiles: ProfileScopeManager): KnownPremium = StoredPremium(profiles)
 
     @Provides
     @Singleton

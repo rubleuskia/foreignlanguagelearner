@@ -6,8 +6,10 @@ import com.rubleuskia.foreignlanguagelearner.data.cloud.CloudAlignmentFiles
 import com.rubleuskia.foreignlanguagelearner.data.importing.ImportSource
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentException
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentStatus
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import kotlinx.coroutines.CancellationException
@@ -47,6 +49,12 @@ interface CloudAlignmentRemote {
 
     /** The prepared catalog book that audio files with these SHA-256 are, or null. */
     suspend fun recognize(audioSha256: List<String>): CatalogBook?
+
+    /** What the person has used of the hours, the books of the day and the cloud storage. */
+    suspend fun usage(): CloudAlignmentUsage
+
+    /** Removes the job and its files from the cloud. */
+    suspend fun delete(id: String)
 }
 
 class ClientCloudAlignmentRemote(private val client: CloudAlignmentClient) : CloudAlignmentRemote {
@@ -66,6 +74,10 @@ class ClientCloudAlignmentRemote(private val client: CloudAlignmentClient) : Clo
     override suspend fun download(id: String): File = client.download(id)
 
     override suspend fun recognize(audioSha256: List<String>): CatalogBook? = client.recognize(audioSha256)
+
+    override suspend fun usage(): CloudAlignmentUsage = client.usage()
+
+    override suspend fun delete(id: String) = client.delete(id)
 }
 
 /** The wizard's draft, saved as `draft.json` after every step so a restart resumes where the learner stopped. */
@@ -103,10 +115,18 @@ data class CloudAlignmentState(
     val statusError: LocalizableMessage? = null,
     /** Set when the account has no Premium or no hours left; the screen shows the limits. */
     val limit: LibraryLimit? = null,
+    /**
+     * The request was refused because the person's cloud storage is full ([error] says so): the screen offers the
+     * books in the cloud, and the upload can be repeated once one of them is deleted.
+     */
+    val storageFull: Boolean = false,
     val jobs: List<CloudAlignmentJob> = emptyList(),
 ) {
     /** The files are frozen once the package was built or the request created. */
     val locked: Boolean get() = draft.packageSHA256 != null || draft.job != null
+
+    /** A book was already sent: its status and result are open without Premium. */
+    val hasRequests: Boolean get() = draft.job != null || jobs.isNotEmpty()
 
     val canUpload: Boolean
         get() = draft.audio != null && draft.text != null && draft.catalogBook == null &&
@@ -293,7 +313,7 @@ class CloudAlignmentModel(
     fun reset(): Job? {
         if (working.isLocked) return null
         val previous = _state.value.draft
-        _state.update { it.copy(draft = CloudAlignmentDraft(), error = null) }
+        _state.update { it.copy(draft = CloudAlignmentDraft(), error = null, storageFull = false) }
         return scope.launch { clear(previous) }
     }
 
@@ -321,17 +341,59 @@ class CloudAlignmentModel(
     /** Reaches the server even when the page that asked for it is left. */
     suspend fun remoteStart(jobId: String): CloudAlignmentJob = scope.async { remote.start(jobId) }.await()
 
+    /** The person's books in the cloud, the one that holds the most storage first. */
+    suspend fun stored(): List<CloudAlignmentJob> =
+        remote.jobs().sortedWith(compareByDescending<CloudAlignmentJob> { it.storedBytes ?: 0L }.thenBy { it.title })
+
+    suspend fun usage(): CloudAlignmentUsage = remote.usage()
+
+    /**
+     * Deletes a book from the cloud, which frees its storage; the book on this device is not touched. Reaches the
+     * server even when the page that asked for it is left. The wizard's own request is not deleted in the middle of a
+     * step of it; once it is deleted, the chosen files stay and can be sent again as a new request.
+     */
+    suspend fun deleteFromCloud(jobId: String) {
+        if (working.isLocked && _state.value.draft.job?.id == jobId) {
+            throw CloudAlignmentException(
+                CloudAlignmentClient.ALIGNMENT_IN_PROGRESS,
+                CloudAlignmentClient.DELETE_IN_PROGRESS,
+            )
+        }
+        scope.async {
+            remote.delete(jobId)
+            forget(jobId)
+        }.await()
+    }
+
+    private suspend fun forget(jobId: String) {
+        val own = _state.value.draft.job?.id == jobId
+        _state.update { state ->
+            state.copy(
+                // A new key: the old one would answer with the request that is gone.
+                draft = if (own) state.draft.copy(job = null, key = CloudAlignmentDraft().key) else state.draft,
+                jobs = state.jobs.filter { it.id != jobId },
+                // There is room again: the refused upload can be repeated.
+                error = state.error.takeIf { !state.storageFull },
+                storageFull = false,
+            )
+        }
+        if (own) saveQuietly()
+    }
+
     /** One step at a time: `working` with its activity text, the error cleared before and set on failure. */
     private suspend fun step(activity: String, allowLocked: Boolean = true, block: suspend () -> Unit) {
         if (!working.tryLock()) return
         try {
             if (!allowLocked && _state.value.locked) return
-            _state.update { it.copy(working = true, activity = activity, error = null) }
+            _state.update { it.copy(working = true, activity = activity, error = null, storageFull = false) }
             block()
         } catch (error: CancellationException) {
             throw error
         } catch (error: LibraryLimitException) {
             _state.update { it.copy(limit = error.limit) }
+        } catch (error: CloudAlignmentException) {
+            val full = error.code == CloudAlignmentClient.STORAGE_LIMIT_REACHED
+            _state.update { it.copy(error = error.localizableMessage, storageFull = full) }
         } catch (@Suppress("TooGenericExceptionCaught") error: Exception) {
             _state.update { it.copy(error = error.localizableMessage) }
         } finally {

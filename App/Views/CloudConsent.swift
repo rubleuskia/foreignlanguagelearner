@@ -55,21 +55,33 @@ struct TranslationSetupButton: View {
     let retry: () -> Void
     @State private var showsHelp = false
     @State private var asksConsent = false
+    @State private var signsIn = false
 
-    var body: some View {
+    @ViewBuilder var body: some View {
         if error?.needsConsent == true {
             Button("Turn on contextual translation", systemImage: "text.bubble") { asksConsent = true }
                 .accessibilityIdentifier("\(identifier).consent")
                 .cloudConsentAlert($asksConsent, onConsent: retry)
-        } else {
-            Button("How to get translations", systemImage: "questionmark.circle") { showsHelp = true }
-                .accessibilityIdentifier(identifier)
-                .sheet(isPresented: $showsHelp, onDismiss: retry) {
-                    NavigationStack {
-                        TranslationHelpView()
-                            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showsHelp = false } } }
-                    }
+        } else if AccountModel.shared.profile.isGuest {
+            Button("Sign in", systemImage: "person.crop.circle") { signsIn = true }
+                .nativePrimaryAction()
+                .accessibilityIdentifier("\(identifier).sign-in")
+                .sheet(isPresented: $signsIn, onDismiss: retry) {
+                    SignInSheet(title: "Sign in to get translations with context",
+                                message: "Contextual translation with notes on grammar and word use.", namesFreeRequests: true)
                 }
-        }
+            help
+        } else { help }
+    }
+
+    private var help: some View {
+        Button("How to get translations", systemImage: "questionmark.circle") { showsHelp = true }
+            .accessibilityIdentifier(identifier)
+            .sheet(isPresented: $showsHelp, onDismiss: retry) {
+                NavigationStack {
+                    TranslationHelpView()
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showsHelp = false } } }
+                }
+            }
     }
 }

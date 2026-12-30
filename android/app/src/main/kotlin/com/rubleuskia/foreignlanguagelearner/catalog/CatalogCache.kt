@@ -16,11 +16,12 @@ import java.time.Instant
 
 /** What the catalog model asks of the network: the two catalogs, the import routes and the downloads. */
 interface CatalogBrowsing {
-    suspend fun page(cursor: String?): CatalogPage
+    /** A page of the account's catalog, or of the open one for a guest. */
+    suspend fun page(cursor: String?, signedIn: Boolean): CatalogPage
 
     suspend fun readyBooks(): List<LibraryBook>
 
-    suspend fun detail(id: String): CatalogBook
+    suspend fun detail(id: String, signedIn: Boolean): CatalogBook
 
     suspend fun startImport(id: String): CloudAlignmentJob
 
@@ -33,16 +34,18 @@ interface CatalogBrowsing {
     suspend fun downloadReady(book: LibraryBook): File
 }
 
-/** `CatalogBrowser`: the account routes through [CloudAlignmentClient], the ready shelf through [BuiltinLibraryService]. */
+/** `CatalogBrowser`: the account and the open routes through [CloudAlignmentClient], the ready shelf through [BuiltinLibraryService]. */
 class CatalogBrowser(
     private val service: CloudAlignmentClient,
     private val library: BuiltinLibraryService,
 ) : CatalogBrowsing {
-    override suspend fun page(cursor: String?): CatalogPage = service.catalogPage(cursor)
+    override suspend fun page(cursor: String?, signedIn: Boolean): CatalogPage =
+        if (signedIn) service.catalogPage(cursor) else service.publicCatalogPage(cursor)
 
     override suspend fun readyBooks(): List<LibraryBook> = library.books()
 
-    override suspend fun detail(id: String): CatalogBook = service.catalogDetail(id)
+    override suspend fun detail(id: String, signedIn: Boolean): CatalogBook =
+        if (signedIn) service.catalogDetail(id) else service.publicCatalogDetail(id)
 
     override suspend fun startImport(id: String): CloudAlignmentJob = service.importCatalogBook(id)
 
@@ -60,6 +63,8 @@ data class CatalogSnapshot(
     val ready: List<LibraryBook> = emptyList(),
     @Serializable(with = SecondsSince2001Serializer::class) val catalogDate: Instant? = null,
     @Serializable(with = SecondsSince2001Serializer::class) val readyDate: Instant? = null,
+    /** Whose [catalog] it is: an account's, or the open one that a guest sees. */
+    val catalogSignedIn: Boolean? = null,
 ) {
     companion object {
         const val FRESH_MILLIS = 3_600_000L

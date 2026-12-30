@@ -3,6 +3,7 @@ package com.rubleuskia.foreignlanguagelearner.ui.reader
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
+import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.library.TrackAlignmentStatus
 import com.rubleuskia.foreignlanguagelearner.core.reader.ParallelTextMode
@@ -18,6 +19,7 @@ import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportSource
 import com.rubleuskia.foreignlanguagelearner.playback.book.BookPlaybackController
 import com.rubleuskia.foreignlanguagelearner.reader.ChapterPickerSnapshot
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderText
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextLayout
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderVocabulary
@@ -30,7 +32,7 @@ enum class ReadingMode { TRACK, FULL }
 /** What the dock shows for the current selection besides the text itself. */
 data class DockState(
     val inDictionary: Boolean = false,
-    val quickTranslation: String? = null,
+    val quickTranslation: QuickTranslation = QuickTranslation(),
     val canAdd: Boolean = true,
     val audio: DockAudioState? = null,
 )
@@ -64,6 +66,11 @@ data class AutoTranslationUiState(
      * vocabulary could not load while the mode waits for it; the screen localizes it.
      */
     val errorMessage: LocalizableMessage? = null,
+    /**
+     * The account has no requests left and sentences of this page wait for a translation: the reason is shown in
+     * their place, without "Retry", which could not help.
+     */
+    val limit: ContextAnalysisError? = null,
     /** The mode is on but no sentence can be queued until the reading vocabulary is ready. */
     val waitingForVocabulary: Boolean = false,
     /** A manual page turn was refused while translations of the page are pending ("Translations in progress"). */

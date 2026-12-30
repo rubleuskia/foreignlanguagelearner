@@ -144,15 +144,4 @@ final class BuiltinLibraryTests: XCTestCase {
         XCTAssertEqual(listed.metadata.coverURL?.host, "example.com", "the listing overrides the bundled value")
         XCTAssertNil(CatalogBook.ready(listed).trustedCoverURL)
     }
-
-    @MainActor func testACoverThatFailedToLoadIsAskedForAgain() async throws {
-        let url = try XCTUnwrap(URL(string: "https://wolnelektury.pl/media/book/cover/\(UUID()).jpg"))
-        let picture = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }
-        var requests = 0
-        let load: (URL) async -> Data? = { _ in requests += 1; return requests < 3 ? nil : picture }
-        let loaded = await CatalogCoverLoader.image(url, pauses: [.zero, .zero, .zero], load: load)
-        XCTAssertNotNil(loaded); XCTAssertEqual(requests, 3)
-        _ = await CatalogCoverLoader.image(url, pauses: [], load: load)
-        XCTAssertEqual(requests, 3, "the second card takes it from memory")
-    }
 }

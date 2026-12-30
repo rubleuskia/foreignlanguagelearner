@@ -59,8 +59,16 @@ struct SignInWelcomeView: View {
 struct SignInSheet: View {
     let title: String
     let message: String
+    /// The message is about model requests: the number of free ones follows it when the backend has given it to this device.
+    var namesFreeRequests = false
     @Environment(\.dismiss) private var dismiss
     @State private var account = AccountModel.shared
+    @State private var premium = PremiumModel.shared
+
+    private var text: String {
+        guard namesFreeRequests, let free = premium.limits?.trialRequests else { return AppLanguage.text(message) }
+        return AppLanguage.text(message) + " " + AppLanguage.format("The first %d requests are free.", free)
+    }
 
     var body: some View {
         NavigationStack {
@@ -69,7 +77,7 @@ struct SignInSheet: View {
                     Image(systemName: "person.crop.circle").font(.system(size: 48)).foregroundStyle(Theme.accent).accessibilityHidden(true)
                     WholeWords(AppLanguage.text(title)).font(Theme.serif(.title2)).foregroundStyle(Theme.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary)
+                    Text(text).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("sign-in.message")
                     SignInButtons { provider in
                         // Another account rebuilds the app; the same one after an ended session only closes the sheet.
                         Task { await account.signIn(with: provider); if await account.hasCatalogAccess() { dismiss() } }
@@ -91,7 +99,7 @@ struct SignInSheet: View {
         }
         .tint(Theme.accent)
         .guestTransferQuestion()
-        .presentationDetents([.medium, .large])
+        .answerSheet()
     }
 }
 

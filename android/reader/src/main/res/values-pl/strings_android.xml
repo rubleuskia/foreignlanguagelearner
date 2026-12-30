@@ -5,4 +5,6 @@
     <string name="reader_page_of">%1$d / %2$d</string>
     <string name="reader_handle_previous_word">Poprzednie słowo</string>
     <string name="reader_handle_next_word">Następne słowo</string>
+    <string name="reader_downloading_languages">Pobieranie języków przez Wi‑Fi…</string>
+    <string name="reader_languages_not_downloaded">Nie udało się pobrać języków. Sprawdź połączenie i spróbuj ponownie.</string>
 </resources>

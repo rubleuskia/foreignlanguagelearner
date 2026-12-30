@@ -7,16 +7,20 @@
 - Without signing in everything belongs to the **guest** profile.
 - On iOS the page of a catalog book, **Ask** in the reader and "How to get translations" offer a guest the same sign-in (`SignInSheet`). After a
   sign-in on the page of a book the catalog opens on that book again (`CatalogModel.bookToReturnTo`): a change of account rebuilds every screen.
-- Settings → **Account** → **Sign in with Google**, and on iOS also **Sign in with Apple**, opens the provider's page in a
-  system sheet. After sign-in the app reloads on that account's own data. There is no separate library or operator login.
+- Settings → **Account** → **Sign in with Google** or **Sign in with Apple** opens the provider's page in a system sheet (iOS) or a
+  Chrome Custom Tab (Android). After sign-in the app reloads on that account's own data. There is no separate library or operator login.
+  On Android both buttons stand wherever the app offers a sign-in: the account page, Settings, "How to get translations", feedback and the
+  Premium page.
 - A Google and an Apple account of one person are two accounts, each with its own data, free requests and Premium. They are never
-  joined by email: Apple may give a private relay address. Android has no Apple sign-in, so an Apple account works on iOS only.
+  joined by email: Apple may give a private relay address. The same Apple or Google account is the same account in both apps, so
+  Premium bought on an iPhone with an Apple account works on Android after **Sign in with Apple**.
 - An account in the Cognito group `operator` also sees the whole built-in library and can use the operator
   backend (exams, sync reports); everyone else, signed in or not, gets the free books.
 - When the cloud session ends (revoked, or 365 days after sign-in, however often the app is used), the account
   stays on screen with its data and
   the section offers **Sign in again**.
-- **Switch account** (Android: **Switch Google account**) signs in with another account; **Sign out** returns to guest data.
+- **Switch account** (Android: **Switch Google account** for a Google account) signs in with another account; **Sign out** returns to
+  guest data. On Android the switch signs in with the provider of the open account; the other provider is reached through **Sign out**.
   Account data is never deleted by signing out: it reappears on the next sign-in with the same account.
 
 ## What is isolated
@@ -82,6 +86,9 @@ This is how the existing test phone moves its pre-account data into a Google acc
   with another account's session.
 - Sign-in is refused while a catalog download is running, so a download cannot land in the wrong profile.
 - The app itself needs no Apple Developer Program membership; a free Personal Team build works. The Apple provider of the pool does.
+- Android uses the same app client, callback and scopes (`AccountConfig`, `CognitoLoginFlow`) and only changes `identity_provider`, so it
+  needs no setting of its own in Cognito or at Apple. The session kept on the device names its provider (`AccountCredentials.provider`),
+  and the profile is `google-…` or `apple-…` by the same rule as on iOS (`AccountProfile.account`).
 
 ### Google client
 
@@ -108,7 +115,8 @@ Then it ends the session, opens the guest and removes the account's local profil
 4. the Cognito user, with the person's own access token. It goes last, so a failed deletion can be repeated.
 
 The link between the app and a person's Apple Account stays: Cognito keeps no Apple token, so the backend cannot call Apple's
-`/auth/revoke`. For this case Apple's TN3194 asks to delete the data and direct the person to unlink the app; iOS shows how after the deletion.
+`/auth/revoke`. For this case Apple's TN3194 asks to delete the data and direct the person to unlink the app; both apps show how after
+the deletion (iOS: Settings of the device; Android: account.apple.com → Sign-In and Security → Sign in with Apple).
 
 What stays, and why:
 
@@ -125,6 +133,5 @@ account from the group first. The route belongs to the `OperatorAlignment` stack
 
 ## Not done yet
 
-- Sign in with Apple on Android.
 - Server-side accounts and sync: data stays on the device; a profile is not backed up or synced anywhere.
 - Deleting only the local data of an account on iOS, keeping the account (Android has it).

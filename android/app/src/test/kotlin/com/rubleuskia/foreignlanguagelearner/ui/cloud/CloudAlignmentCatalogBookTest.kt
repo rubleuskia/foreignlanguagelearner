@@ -32,8 +32,8 @@ import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogPage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
-import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
-import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
+import com.rubleuskia.foreignlanguagelearner.premium.premiumGate
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogDetailScreen
 import com.rubleuskia.foreignlanguagelearner.ui.catalog.CatalogViewModel
@@ -43,6 +43,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.job
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -88,6 +89,9 @@ class CloudAlignmentCatalogBookTest {
         override suspend fun download(id: String): File = error("unused")
         override suspend fun recognize(audioSha256: List<String>): CatalogBook? =
             lalka.takeIf { audioSha256 == listOf(ABC_SHA256) }
+
+        override suspend fun usage(): CloudAlignmentUsage = error("unused")
+        override suspend fun delete(id: String) = error("unused")
     }
     private val model by lazy { CloudAlignmentModel(remote, folder.root, profile) }
 
@@ -105,6 +109,7 @@ class CloudAlignmentCatalogBookTest {
             directory = folder.newFolder("catalog"),
             scope = profile,
             catalogAccess = { true },
+            knownPremium = flowOf(null),
             keeper = RecordingKeeper(),
         )
     }
@@ -119,7 +124,7 @@ class CloudAlignmentCatalogBookTest {
             override fun libraryRepository(): LibraryRepository = library.libraryRepository()
         }
     }
-    private val gate = PersonalBookGate(FakePremiumBackend().apply { premium = true })
+    private val gate = premiumGate()
     private val wizard by lazy { CloudAlignmentViewModel(services, compose.activity.application, gate) }
 
     @After

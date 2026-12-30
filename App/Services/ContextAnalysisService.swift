@@ -2,6 +2,25 @@ import SwiftUI
 
 protocol ContextAnalysisServing: Sendable {
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult
+    /// The sentences of one page translated by one request: one translation for each sentence, in the same order.
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String]
+}
+
+extension ContextAnalysisServing {
+    /// For the stand-ins of tests and fixtures, which answer sentence by sentence: a page is its sentences one after another. The
+    /// service of the app sends one request (`ContextAnalysisService.translatePage`).
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
+        var translations: [String] = []
+        for sentence in request.sentences {
+            var single = try ContextAnalysisRequestBuilder.build(.init(
+                subject: .preview(UUID()), revision: 1, expectedSelectedText: sentence,
+                context: .init(text: sentence, selection: NSRange(location: 0, length: sentence.utf16.count)),
+                sourceLanguage: request.sourceLanguage, targetLanguage: request.targetLanguage, translationOnly: true))
+            single.translationOnly = true
+            translations.append(try await analyze(single).directTranslation.trimmingCharacters(in: .whitespacesAndNewlines))
+        }
+        return translations
+    }
 }
 
 actor ContextAnalysisService: ContextAnalysisServing {
@@ -27,6 +46,21 @@ actor ContextAnalysisService: ContextAnalysisServing {
             if code != .cancelled, !(error is CancellationError) {
                 await DiagnosticLog.shared.record(.init(event: "context_analysis_failed", error: code,
                                                         requestID: request.requestID))
+            }
+            throw error
+        }
+    }
+
+    /// A page does not wait in the queue of the single requests: the reader sends one page at a time, and a tap on a sentence
+    /// meanwhile is answered beside it.
+    nonisolated func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
+        do {
+            try await ContextAnalysisSettings.requireCloudAnalysis()
+            return try await AccountTranslationClient.shared.translatePage(request)
+        } catch {
+            let code = (error as? ContextAnalysisError) ?? .unknown
+            if code != .cancelled, !(error is CancellationError) {
+                await DiagnosticLog.shared.record(.init(event: "page_translation_failed", error: code))
             }
             throw error
         }

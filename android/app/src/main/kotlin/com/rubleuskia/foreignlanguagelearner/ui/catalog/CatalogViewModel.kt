@@ -23,7 +23,7 @@ import javax.inject.Inject
 
 /** The shelves of `CatalogView.shelves`, in display order. */
 enum class CatalogShelf(val id: String, @StringRes val title: Int) {
-    READY("ready", R.string.ready_to_download),
+    READY("ready", R.string.free_books),
     NOVELS("novels", R.string.novels),
     CRIME("crime", R.string.crime),
     ADVENTURE("adventure", R.string.adventure),
@@ -65,6 +65,13 @@ data class CatalogUiState(
                 query.matches("${book.title} ${book.author}") && (genre == null || genre in book.shelves)
             }
         }
+
+    /** A guest's free books stand above the catalog in a grid of their own; a genre without free books has none. */
+    val showsFreeShelf: Boolean
+        get() = !catalog.hasCatalogAccess && query.isEmpty && (genre == null || filtered.any { it.prepared != null })
+
+    val shelves: List<CatalogShelf>
+        get() = CatalogShelf.entries.filter { catalog.hasCatalogAccess || it != CatalogShelf.READY }
 
     fun shelf(shelf: CatalogShelf): List<CatalogBook> = filtered.filter { shelf.id in it.shelves }
 

@@ -274,6 +274,8 @@ final class AccountModel {
 
     private func switchProfile(to target: AccountProfile, moveGuest: Bool) async {
         CatalogModel.shared.suspendAutomaticDownloads()
+        // The Premium page belongs to the profile that is leaving; the screens of the new one would open it again.
+        CatalogModel.shared.limit = nil
         let previous = profile
         let released = await closeSession()
         var captured = false

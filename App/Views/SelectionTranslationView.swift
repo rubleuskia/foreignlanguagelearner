@@ -80,7 +80,7 @@ struct SelectionTranslationView: View {
             )) { Button("OK") {} } message: { Text(AppLanguage.text(coordinator.errorMessage ?? playback.errorMessage ?? "")) }
         }
         // At the accessibility sizes half the screen holds the phrase alone.
-        .presentationDetents(typeSize.isAccessibilitySize ? [.large] : [.medium, .large])
+        .answerSheet(page: true, wholeAtOnce: typeSize.isAccessibilitySize)
     }
 
     /// Pinned under the form so it is reachable at the medium detent.

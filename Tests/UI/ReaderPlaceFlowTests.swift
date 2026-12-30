@@ -202,16 +202,19 @@ final class ReaderPlaceFlowTests: XCTestCase {
         XCTAssertGreaterThan(dock.frame.minY, app.navigationBars.firstMatch.frame.maxY, "The dock leaves the text on the screen")
     }
 
-    /// R3-IOS2-02: the hint of the dock is a sentence and a half in Polish; one line cut it off ("…uchwyt, ab…").
+    /// R3-IOS2-02: the caption of the dock is a sentence and a half in Polish; one line cut it off ("…uchwyt, ab…"). Where the
+    /// device has no quick translation the caption is the note that says so, otherwise the hint about extending the selection.
     @MainActor func testPolishSelectionHintIsShownWhole() {
         let app = launch(["--test-russian-ui", "-interface.language.v1", "pl"])
         app.textViews["reader.transcript"].firstMatch.coordinate(withNormalizedOffset: CGVector(dx: 0.12, dy: 0.1)).tap()
-        let hint = app.staticTexts["Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć."]
         let title = app.staticTexts["reader.selection.text"]
-        XCTAssertTrue(hint.waitForExistence(timeout: 5))
+        XCTAssertTrue(title.waitForExistence(timeout: 5))
+        let note = app.staticTexts["reader.selection.no-translation"]
+        let caption = note.waitForExistence(timeout: 3) ? note : app.staticTexts["Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć."]
+        XCTAssertTrue(caption.waitForExistence(timeout: 5))
         capture(app, "Polish selection dock")
         // The caption is smaller than the headline above it, so only two of its lines are clearly taller.
-        XCTAssertGreaterThan(hint.frame.height, title.frame.height * 1.3, "The hint takes two lines")
+        XCTAssertGreaterThan(caption.frame.height, title.frame.height * 1.3, "The caption takes two lines")
     }
 
     /// R3-IOS2-07: two columns need 600 pt, which a phone has only on its side.

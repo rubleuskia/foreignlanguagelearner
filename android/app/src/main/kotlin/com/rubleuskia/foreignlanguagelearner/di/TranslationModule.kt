@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextualPhraseResult
+import com.rubleuskia.foreignlanguagelearner.core.context.PageTranslationRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionAnswer
 import com.rubleuskia.foreignlanguagelearner.core.context.SentenceQuestionRequest
 import com.rubleuskia.foreignlanguagelearner.core.context.WordExplanation
@@ -23,6 +24,7 @@ import com.rubleuskia.foreignlanguagelearner.data.library.LibraryPaths
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.data.settings.ProfileSettings
 import com.rubleuskia.foreignlanguagelearner.data.translation.BookAutoTranslationCoordinator
+import com.rubleuskia.foreignlanguagelearner.data.translation.BookTranslationGateways
 import com.rubleuskia.foreignlanguagelearner.data.translation.CachingSentenceQuestionGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.ConnectivityNetworkMeter
 import com.rubleuskia.foreignlanguagelearner.data.translation.ContextAnalysisGateway
@@ -32,6 +34,7 @@ import com.rubleuskia.foreignlanguagelearner.data.translation.LanguageModelDownl
 import com.rubleuskia.foreignlanguagelearner.data.translation.MlKitTranslator
 import com.rubleuskia.foreignlanguagelearner.data.translation.NetworkMeter
 import com.rubleuskia.foreignlanguagelearner.data.translation.OnDeviceTranslator
+import com.rubleuskia.foreignlanguagelearner.data.translation.PageTranslationGateway
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCache
 import com.rubleuskia.foreignlanguagelearner.data.translation.SelectionTranslationCoordinator
 import com.rubleuskia.foreignlanguagelearner.data.translation.SentenceQuestionGateway
@@ -93,6 +96,22 @@ class AccountSentenceQuestionGateway(
     }
 }
 
+/**
+ * The page requests of the parallel text over the account client, gated like the other cloud calls: the worker of the
+ * book is serial itself, so they do not wait in the queue of the single requests.
+ */
+class AccountPageTranslationGateway(
+    private val delegate: PageTranslationGateway,
+    private val availability: CloudAnalysisAvailability,
+    private val presence: AccountPresence,
+) : PageTranslationGateway {
+    override suspend fun translate(request: PageTranslationRequest): List<String> {
+        if (!availability.isEnabled()) throw ContextAnalysisException(ContextAnalysisError.MISSING_CONFIGURATION)
+        requireAccount(availability, presence)
+        return delegate.translate(request)
+    }
+}
+
 private fun requireAccount(availability: CloudAnalysisAvailability, presence: AccountPresence) {
     if (availability.isEnabled() && !presence.isSignedIn()) {
         throw ContextAnalysisException(
@@ -137,6 +156,14 @@ object TranslationModule {
         presence: AccountPresence,
     ): SentenceQuestionGateway =
         CachingSentenceQuestionGateway(AccountSentenceQuestionGateway(client::askSentence, availability, presence))
+
+    @Provides
+    @Singleton
+    fun pageTranslationGateway(
+        client: AccountTranslationClient,
+        availability: CloudAnalysisAvailability,
+        presence: AccountPresence,
+    ): PageTranslationGateway = AccountPageTranslationGateway(client::translatePage, availability, presence)
 
     /** "Translate ahead" prefetches on unmetered networks only. */
     @Provides
@@ -191,12 +218,22 @@ object ProfileTranslationModule {
     fun bookAutoTranslation(
         database: ProfileDatabase,
         vocabulary: ReadingVocabularyStore,
-        gateway: ContextAnalysisGateway,
+        pages: PageTranslationGateway,
+        sentences: ContextAnalysisGateway,
         settings: DeviceSettings,
+        profile: ProfileSettings,
         network: NetworkMeter,
         scope: CoroutineScope,
-    ): BookAutoTranslationCoordinator =
-        BookAutoTranslationCoordinator(database, vocabulary, gateway, settings, network, scope)
+    ): BookAutoTranslationCoordinator = BookAutoTranslationCoordinator(
+        database,
+        vocabulary,
+        BookTranslationGateways(pages, sentences),
+        settings,
+        network,
+        scope,
+        // A newer answer about the account with requests left starts a stopped book again.
+        allowance = profile.premiumSnapshot,
+    )
 
     @Provides
     @ProfileScoped

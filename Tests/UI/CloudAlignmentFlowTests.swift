@@ -13,18 +13,14 @@ final class CloudAlignmentFlowTests: XCTestCase {
         let limit = app.descendants(matching: .any)["premium.limit"].firstMatch
         XCTAssertTrue(limit.waitForExistence(timeout: 10))
         XCTAssertEqual(app.staticTexts["premium.limit"].label, "Synchronizing your own audio and text is part of Premium.")
-        app.buttons["premium.done"].tap()
-        XCTAssertTrue(limit.waitForNonExistence(timeout: 5))
-        app.buttons["alignment.audio"].tap()
-        XCTAssertTrue(limit.waitForExistence(timeout: 5), "Files cannot be chosen without Premium")
-        let yearly = app.buttons["premium.buy.yearly"]
-        XCTAssertTrue(yearly.waitForExistence(timeout: 5))
-        if !yearly.isHittable { app.swipeUp() }
+        let yearly = app.premiumPlan()
+        XCTAssertTrue(yearly.isHittable)
         yearly.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["premium.active"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.showsActivePremium())
         app.buttons["premium.done"].tap()
-        XCTAssertTrue(app.navigationBars["Premium"].waitForNonExistence(timeout: 5))
-        app.buttons["alignment.text"].tap()
+        let text = app.buttons["alignment.text"]
+        XCTAssertTrue(text.waitForExistence(timeout: 10), "The window that was asked for opens after the purchase")
+        text.tap()
         XCTAssertFalse(app.navigationBars["Premium"].waitForExistence(timeout: 3), "With Premium the files can be chosen")
     }
 

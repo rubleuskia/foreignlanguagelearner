@@ -997,7 +997,7 @@ private struct LearningTranslationEditor: View {
                 set: { if !$0 { errorMessage = nil } }
             )) { Button("OK") {} } message: { Text(AppLanguage.text(errorMessage ?? "")) }
         }
-        .presentationDetents([.medium, .large])
+        .answerSheet()
     }
 }
 

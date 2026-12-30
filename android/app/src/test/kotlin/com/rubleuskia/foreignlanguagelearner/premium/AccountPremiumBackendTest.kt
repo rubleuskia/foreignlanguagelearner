@@ -2,6 +2,7 @@ package com.rubleuskia.foreignlanguagelearner.premium
 
 import android.app.Application
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountConfig
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
@@ -31,6 +32,7 @@ class AccountPremiumBackendTest {
     private fun credentials(subject: String) = AccountCredentials(
         clientID = config.clientID,
         apiURL = config.apiUrl.toString(),
+        provider = SignInProvider.GOOGLE,
         subject = subject,
         email = null,
         name = null,

@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import com.rubleuskia.foreignlanguagelearner.R
 import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.util.LocalizableMessage
 import com.rubleuskia.foreignlanguagelearner.core.util.localizableMessage
 import com.rubleuskia.foreignlanguagelearner.data.profile.GuestTransfer
@@ -12,9 +13,9 @@ import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorage
 import com.rubleuskia.foreignlanguagelearner.data.profile.ProfileStorageException
 import com.rubleuskia.foreignlanguagelearner.data.settings.DeviceSettings
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountCredentials
+import com.rubleuskia.foreignlanguagelearner.network.account.AccountIdentity
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionError
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSessionException
-import com.rubleuskia.foreignlanguagelearner.network.account.GoogleIdentity
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -64,7 +65,12 @@ class AccountModelTest {
     private val screens = FakeProfileScreens()
     private var catalogBusy = false
 
-    private val identity = GoogleIdentity(subject = "107", email = "a@example.com", name = "Anna B")
+    private val identity = AccountIdentity(
+        SignInProvider.GOOGLE,
+        subject = "107",
+        email = "a@example.com",
+        name = "Anna B",
+    )
     private val account = AccountProfile.google(subject = "107", email = "a@example.com", name = "Anna B")
 
     @Before
@@ -100,6 +106,7 @@ class AccountModelTest {
     private fun credentials(isOperator: Boolean = false) = AccountCredentials(
         clientID = "client",
         apiURL = "https://api.example.com/",
+        provider = identity.provider,
         subject = identity.subject,
         email = identity.email,
         name = identity.name,
@@ -178,7 +185,7 @@ class AccountModelTest {
         gateway.identity = identity
         gateway.stored = credentials()
 
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
 
         assertEquals(account, model.profile)
@@ -197,7 +204,7 @@ class AccountModelTest {
         model.restore()
         gateway.failure = AccountSessionException(AccountSessionError.DENIED)
 
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
 
         assertEquals(AccountProfile.guest, model.profile)
@@ -215,7 +222,7 @@ class AccountModelTest {
         val model = model()
         model.restore()
         gateway.hold = CompletableDeferred()
-        val attempt = launch { model.signInNow(context) }
+        val attempt = launch { model.signInNow(context, SignInProvider.GOOGLE) }
         advanceUntilIdle()
         assertEquals(AccountStatus.SigningIn, model.state.value.status)
         assertTrue(gateway.signInStarted)
@@ -237,7 +244,7 @@ class AccountModelTest {
         val model = model()
         model.restore()
         advanceUntilIdle()
-        val other = GoogleIdentity(subject = "108", email = "b@example.com", name = null)
+        val other = AccountIdentity(SignInProvider.GOOGLE, subject = "108", email = "b@example.com", name = null)
         gateway.identity = other
 
         model.switchAccount(context)
@@ -248,6 +255,100 @@ class AccountModelTest {
 
         assertEquals(AccountProfile.google("108", "b@example.com", null), model.profile)
         assertEquals(listOf(account, model.profile), profiles.opened)
+    }
+
+    // Sign in with Apple: the account an iPhone user made with Apple is reached on Android too.
+
+    private val appleIdentity = AccountIdentity(SignInProvider.APPLE, subject = "001.apple", email = null, name = null)
+    private val appleAccount = AccountProfile.account(SignInProvider.APPLE, "001.apple", email = null, name = null)
+
+    @Test
+    fun signInWithAppleOpensTheProfileOfTheAppleAccount() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        gateway.identity = appleIdentity
+        gateway.stored = credentials().copy(provider = SignInProvider.APPLE, subject = "001.apple", email = null, name = null)
+
+        model.signInNow(context, SignInProvider.APPLE)
+        advanceUntilIdle()
+
+        assertEquals(listOf(SignInProvider.APPLE), gateway.asked)
+        assertEquals(appleAccount, model.profile)
+        assertTrue(model.profile.id.startsWith("apple-"))
+        assertEquals(appleAccount, settings.activeProfile.first())
+        assertTrue(model.state.value.cloudSession)
+        assertEquals("Apple", model.profile.displayName)
+    }
+
+    /** The same person's Google account is another account: nothing joins them by e-mail. */
+    @Test
+    fun theSameSubjectAtGoogleAndAtAppleAreTwoAccounts() = runTest(dispatcher) {
+        val google = AccountIdentity(SignInProvider.GOOGLE, subject = "1", email = "a@example.com", name = null)
+        val apple = google.copy(provider = SignInProvider.APPLE)
+        assertFalse(google.profile.id == apple.profile.id)
+        assertEquals(AccountProfile.Provider.APPLE, apple.profile.provider)
+    }
+
+    @Test
+    fun aKeptAppleSessionOpensItsProfileAtLaunch() = runTest(dispatcher) {
+        gateway.stored = credentials().copy(provider = SignInProvider.APPLE, subject = "001.apple", email = null, name = null)
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        assertEquals(appleAccount, model.profile)
+        assertEquals(listOf(appleAccount), profiles.opened)
+    }
+
+    @Test
+    fun switchingAnAppleAccountSignsInWithAppleAgain() = runTest(dispatcher) {
+        settings.setActiveProfile(appleAccount)
+        gateway.stored = credentials().copy(provider = SignInProvider.APPLE, subject = "001.apple", email = null, name = null)
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+        gateway.identity = appleIdentity.copy(subject = "002.apple")
+
+        model.switchAccount(context)
+        assertEquals(1, gateway.browserSignOuts)
+        model.onResumed(context)
+        advanceUntilIdle()
+
+        assertEquals(listOf(SignInProvider.APPLE), gateway.asked)
+        assertEquals(AccountProfile.account(SignInProvider.APPLE, "002.apple", null, null), model.profile)
+    }
+
+    @Test
+    fun retryAfterAFailedSignInAsksTheSameProvider() = runTest(dispatcher) {
+        val model = model()
+        model.restore()
+        gateway.failure = AccountSessionException(AccountSessionError.UNAVAILABLE)
+        model.signInNow(context, SignInProvider.APPLE)
+        advanceUntilIdle()
+        assertEquals(AccountProfile.guest, model.profile)
+
+        gateway.failure = null
+        gateway.identity = appleIdentity
+        model.retrySignIn(context)
+        advanceUntilIdle()
+        assertEquals(listOf(SignInProvider.APPLE, SignInProvider.APPLE), gateway.asked)
+        assertEquals(appleAccount, model.profile)
+    }
+
+    /** The backend cannot end the link at Apple, so the person is told how to do it (Apple's TN3194). */
+    @Test
+    fun deletingAnAppleAccountSaysHowToStopUsingAppleWithTheApp() = runTest(dispatcher) {
+        settings.setActiveProfile(appleAccount)
+        gateway.stored = credentials().copy(provider = SignInProvider.APPLE, subject = "001.apple", email = null, name = null)
+        val model = model()
+        model.restore()
+        advanceUntilIdle()
+
+        model.deleteAccountNow()
+        advanceUntilIdle()
+
+        assertEquals(AccountProfile.guest, model.profile)
+        assertNull(model.state.value.message)
+        assertEquals(R.string.android_apple_account_deleted, model.state.value.notice)
     }
 
     @Test
@@ -281,7 +382,7 @@ class AccountModelTest {
         gateway.identity = identity
         gateway.stored = credentials()
 
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
         assertEquals("the question is asked before any switch", AccountProfile.guest, model.profile)
         assertEquals(account, model.state.value.transferOffer)
@@ -301,7 +402,7 @@ class AccountModelTest {
         model.signOutNow()
         advanceUntilIdle()
         profiles.learningData = true
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
         assertNull(model.state.value.transferOffer)
         assertEquals(account, model.profile)
@@ -314,7 +415,7 @@ class AccountModelTest {
         profiles.learningData = true
         gateway.identity = identity
         gateway.stored = credentials()
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
 
         model.resolveTransferNow(account, move = false)
@@ -332,7 +433,7 @@ class AccountModelTest {
         profiles.learningData = true
         gateway.identity = identity
         gateway.stored = credentials()
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
 
         model.cancelSignInNow()
@@ -382,7 +483,7 @@ class AccountModelTest {
         gateway.stored = credentials()
         catalogBusy = true
 
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
 
         assertFalse(gateway.signInStarted)
@@ -426,14 +527,14 @@ class AccountModelTest {
         assertFalse(settings.isCloudAnalysisEnabled.first())
 
         gateway.identity = identity
-        model.signIn(context)
+        model.signIn(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
         assertEquals(account, model.profile)
         assertTrue("a returning learner is not asked again", settings.isCloudAnalysisEnabled.first())
 
         model.deleteAccountNow()
         advanceUntilIdle()
-        model.signIn(context)
+        model.signIn(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
         assertEquals(account, model.profile)
         assertFalse("the consent is deleted with the account", settings.isCloudAnalysisEnabled.first())
@@ -552,7 +653,7 @@ class AccountModelTest {
         stuck.parentFile?.setWritable(true)
 
         gateway.identity = identity
-        model.signInNow(context)
+        model.signInNow(context, SignInProvider.GOOGLE)
         advanceUntilIdle()
         assertEquals(account, model.profile)
         assertNull("the next action clears the notice", model.state.value.notice)
@@ -649,7 +750,10 @@ class AccountModelTest {
 
     /** The cloud as a script: what the next sign-in returns, what is stored, whether a tab is waiting. */
     private class FakeGateway : AccountGateway {
-        var identity: GoogleIdentity? = null
+        var identity: AccountIdentity? = null
+
+        /** The providers the sign-ins were asked for, in order. */
+        val asked = ArrayList<SignInProvider>()
         var failure: Exception? = null
         var signOutFailure: Exception? = null
         var deletionFailure: Exception? = null
@@ -659,8 +763,9 @@ class AccountModelTest {
         var signedOut = false
         var browserSignOuts = 0
 
-        override suspend fun signIn(context: Context): GoogleIdentity {
+        override suspend fun signIn(context: Context, provider: SignInProvider): AccountIdentity {
             signInStarted = true
+            asked += provider
             hold?.await()
             failure?.let { throw it }
             return checkNotNull(identity) { "No identity scripted" }

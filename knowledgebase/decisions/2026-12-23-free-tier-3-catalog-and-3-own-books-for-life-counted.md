@@ -2,7 +2,7 @@
 title: "Free tier: 3 catalog and 3 own books for life, counted by the server"
 date: 2026-12-23
 status: superseded
-superseded_by: 2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md
+superseded_by: 2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md
 ---
 
 # Free tier: 3 catalog and 3 own books for life, counted by the server

@@ -18,8 +18,8 @@ struct BookImportView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
     @Environment(ReadingVocabularyStore.self) private var vocabulary
-    /// A synchronized book prepared by the service, and the id the service gave it: its place is asked for under that id, so
-    /// importing the result again is the same book.
+    /// A synchronized book prepared by the service, and the id the service gave it: it was made with Premium and is not
+    /// asked about again.
     var suppliedArchive: URL? = nil
     var personalBookID: UUID? = nil
     var libraryBook: LibraryBook? = nil
@@ -46,14 +46,13 @@ struct BookImportView: View {
     @State private var working = false
     @State private var error: String?
     @State private var work: Task<Void, Never>?
-    /// Names this new book to the account backend; kept for the whole wizard so a retry does not use another free place.
-    @State private var claimID = UUID()
     @State private var limit: LibraryLimit?
     /// Why an own book cannot be added now; asked for again when the Premium page closes.
     @State private var obstacle: LibraryLimit?
     private let gate = PersonalBookGate.live
     @Environment(\.openImportedBook) private var openImportedBook
-    private var addsPersonalBook: Bool { item == nil && libraryBook == nil }
+    /// The learner's own files, for a new book or in place of those of an existing one.
+    private var addsOwnFiles: Bool { libraryBook == nil && personalBookID == nil }
     @State private var result: LearningItem?
     @State private var alreadyImported = false
     @State private var confirming = false
@@ -265,9 +264,9 @@ struct BookImportView: View {
             .sheet(isPresented: $legacyImport) { ImportItemView { result = $0 } }
             .sheet(isPresented: $aligning) { CloudAlignmentView() }
             .libraryLimitSheet($limit)
-            .task { if addsPersonalBook, personalBookID == nil { limit = await gate.obstacle() } }
+            .task { if addsOwnFiles { limit = await gate.obstacle() } }
             .onChange(of: limit) { _, shown in
-                if let shown { obstacle = shown } else { Task { obstacle = await gate.obstacle() } }
+                if let shown { obstacle = shown } else if addsOwnFiles { Task { obstacle = await gate.obstacle() } }
             }
             .task(id: previewKey) { await countWords() }
             .onAppear {
@@ -319,7 +318,7 @@ struct BookImportView: View {
         Button(AppLanguage.text(label)) { unlessStopped { self.choice = choice; picking = true } }
     }
 
-    /// Files are chosen only when the book has a place; otherwise the Premium page says why not.
+    /// Files are chosen only with Premium; otherwise the Premium page says why not.
     private func unlessStopped(_ action: () -> Void) {
         if let obstacle { limit = obstacle } else { action() }
     }
@@ -381,6 +380,7 @@ struct BookImportView: View {
                     useArchiveCover: item != nil || coverSelection == "archive")
                 let stagedWords = try await service.vocabularyPreview(prepared)
                 guard stagedWords.fingerprint == reviewed.fingerprint else { throw ReadingVocabularyError.changed }
+                if addsOwnFiles { try await gate.claim() }
                 try Task.checkCancellation()
                 if let item, let action {
                     if action == .synchronization {
@@ -395,7 +395,6 @@ struct BookImportView: View {
                 } else {
                     let segments = prepared.tracks.isEmpty ? try TranscriptParser.parse(
                         String(contentsOf: prepared.stagedBookDirectory.appending(path: prepared.transcriptFilename), encoding: .utf8), extension: "txt").segments : []
-                    if addsPersonalBook { try await gate.claim(personalBookID ?? claimID); try Task.checkCancellation() }
                     try await service.movePreparedToLibrary(prepared)
                     pending = prepared
                     try Task.checkCancellation()

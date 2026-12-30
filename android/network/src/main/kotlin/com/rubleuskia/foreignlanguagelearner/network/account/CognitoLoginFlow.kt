@@ -4,6 +4,7 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabsIntent
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisError
 import com.rubleuskia.foreignlanguagelearner.core.context.ContextAnalysisException
 import kotlinx.coroutines.CompletableDeferred
@@ -36,8 +37,8 @@ class CognitoLoginFlow @Inject constructor(private val config: AccountConfig) {
      * another sign-in is open, `AccountSessionException(UNAVAILABLE)` without a browser, [CognitoLoginException] for a
      * refused or malformed callback and `CancellationException` after [cancel].
      */
-    suspend fun signIn(context: Context, pkce: CognitoPKCE = CognitoPKCE()): Authorization {
-        val login = config.login
+    suspend fun signIn(context: Context, provider: SignInProvider, pkce: CognitoPKCE = CognitoPKCE()): Authorization {
+        val login = config.login(provider)
         val deferred = CompletableDeferred<String>()
         mutex.withLock {
             if (pending != null) throw ContextAnalysisException(ContextAnalysisError.BUSY)
@@ -53,7 +54,7 @@ class CognitoLoginFlow @Inject constructor(private val config: AccountConfig) {
     }
 
     /** Ends the Cognito hosted-UI session in the browser ("switch account"); the redirect lands on the callback and is ignored. */
-    fun signOutOfBrowser(context: Context) = open(context, config.login.logoutUrl.toString())
+    fun signOutOfBrowser(context: Context) = open(context, config.login(SignInProvider.GOOGLE).logoutUrl.toString())
 
     /** The user came back without a callback: the waiting [signIn] ends with `CancellationException`. */
     fun cancel() {

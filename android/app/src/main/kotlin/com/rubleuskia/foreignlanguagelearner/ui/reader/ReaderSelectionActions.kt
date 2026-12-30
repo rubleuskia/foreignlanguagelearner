@@ -14,6 +14,7 @@ import com.rubleuskia.foreignlanguagelearner.data.playback.TrackTranscriptLoader
 import com.rubleuskia.foreignlanguagelearner.playback.PlaybackRate
 import com.rubleuskia.foreignlanguagelearner.playback.phrase.PhraseAudioPlayer
 import com.rubleuskia.foreignlanguagelearner.reader.DockAudioState
+import com.rubleuskia.foreignlanguagelearner.reader.QuickTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSelectionModel
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderSentenceTranslation
 import com.rubleuskia.foreignlanguagelearner.reader.ReaderTextSelection
@@ -112,16 +113,16 @@ class ReaderSelectionActions(
         audioSource = null
         sentenceSource = null
         mutableDock.update {
-            it.copy(inDictionary = false, quickTranslation = null, audio = null)
+            it.copy(inDictionary = false, quickTranslation = QuickTranslation(), audio = null)
         }
         val current = selection ?: return
         val context = source() ?: return
         val preview = preview(current, context, report = false) ?: return
         lookupJob = scope.launch {
             val inDictionary = runCatching { dictionary.isInDictionary(preview) }.getOrDefault(false)
-            val resolved = withContext(Dispatchers.IO) { resolveAudio(current, context) }
+            val resolved = withContext(Dispatchers.IO) { audioEnvironment.audio(preview, context) }
             audioSource = resolved
-            sentenceSource = withContext(Dispatchers.IO) { resolveAudio(current, context, sentence = true) }
+            sentenceSource = withContext(Dispatchers.IO) { audioEnvironment.audio(preview, context, sentence = true) }
             mutableDock.update { it.copy(inDictionary = inDictionary, audio = resolved?.let { DockAudioState(false) }) }
             launch {
                 combine(dictionary.quickTranslation(preview), audioState(resolved)) { translation, audio ->
@@ -129,6 +130,13 @@ class ReaderSelectionActions(
                 }.collect { (translation, audio) -> mutableDock.update { it.copy(quickTranslation = translation, audio = audio) } }
             }
         }
+    }
+
+    /** "Download languages" on the dock, in place of the quick translation that needs them. */
+    fun downloadLanguages() {
+        val selection = model.selection ?: return
+        val context = source() ?: return
+        dictionary.downloadLanguages(preview(selection, context) ?: return)
     }
 
     fun clear() {
@@ -255,26 +263,6 @@ class ReaderSelectionActions(
         }.collect { emit(it) }
     }
 
-    private fun resolveAudio(
-        selection: ReaderTextSelection,
-        context: SelectionSource,
-        sentence: Boolean = false,
-    ): PhraseAudioSource? {
-        var preview = preview(selection, context, report = false) ?: return null
-        if (sentence) preview = preview.copy(audioRange = preview.phraseAudioRange ?: return null)
-        val item = context.item
-        val snapshot = PhraseAudioSourceResolver.ItemSnapshot.of(
-            id = item.id,
-            title = item.title,
-            mediaFilename = item.mediaFilename,
-            duration = item.duration,
-            segments = item.segments,
-            resourceRevision = item.resourceRevision,
-            tracks = item.tracks,
-        )
-        return PhraseAudioSourceResolver.resolve(preview, listOf(snapshot), audioEnvironment)
-    }
-
     /** `BookReaderView.preview(for:)`: built at action time; a stale selection is rejected, not misaligned. */
     private fun preview(
         selection: ReaderTextSelection,
@@ -303,4 +291,24 @@ class ReaderSelectionActions(
             segmentIndex = if (context.timed) selection.segment else null,
         )
     }
+}
+
+/** The audio of what the [preview] selects in the book of [context], or of the whole sentence around it. */
+private fun PhraseAudioEnvironment.audio(
+    preview: SelectionTranslationPreview,
+    context: SelectionSource,
+    sentence: Boolean = false,
+): PhraseAudioSource? {
+    val chosen = if (sentence) preview.copy(audioRange = preview.phraseAudioRange ?: return null) else preview
+    val item = context.item
+    val snapshot = PhraseAudioSourceResolver.ItemSnapshot.of(
+        id = item.id,
+        title = item.title,
+        mediaFilename = item.mediaFilename,
+        duration = item.duration,
+        segments = item.segments,
+        resourceRevision = item.resourceRevision,
+        tracks = item.tracks,
+    )
+    return PhraseAudioSourceResolver.resolve(chosen, listOf(snapshot), this)
 }

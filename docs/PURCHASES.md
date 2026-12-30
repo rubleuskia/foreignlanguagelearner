@@ -6,14 +6,15 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 
 The rules below were approved by the owner on 2026-12-29
 ([decision](../knowledgebase/decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)).
-The backend follows them; the apps still show the free places of the earlier plan until their own changes land.
+The backend and both apps follow the three free books since the owner's walkthrough of 2026-12-26
+([decision](../knowledgebase/decisions/2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md)).
 
 ## What Premium changes
 
 | | Free | Premium |
 | --- | --- | --- |
 | Catalog books | the three books free for everyone (`freeLibraryBooks`), also for a guest | the whole catalog |
-| Own books | not included: adding one opens the Premium page | no limit on their number |
+| Own books, new files for a book | not included: adding one opens the Premium page | no limit on their number |
 | Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC), 10 books a day, one at a time |
 | Own books kept in the cloud | — | 10 GB; a new upload that does not fit asks to delete a book from the cloud first |
 | Cloud translations, explanations, questions | 100 requests for life | 5000 a calendar month (UTC) |
@@ -32,6 +33,12 @@ What each of these costs and how the prices hold against it is in [the economics
 Every number above is a setting of the backend (CDK context, also accepted by Cloud Control) and reaches the apps in
 `GET /v1/me` as `library.limits`, so a limit changes with a deployment and without a new version of an app. The apps show these numbers
 on the Premium page and never numbers of their own.
+
+**In the iOS app** the numbers are `PlanLimits`, read from `library.limits` and kept with the stored answer of the profile
+(`PremiumSnapshot.limits`), so the texts have them without a connection too; `PremiumModel.limits` is the one place the screens read. A
+guest who has never signed in on the device has no numbers, and every text then leaves them out: the Premium page says "The whole catalog
+and your own books", the note under the files of a synchronization and the sign-in sheets end before the sentence with the number. No
+user-visible text holds a number of a plan.
 
 | Setting | Default | `library.limits` | What it bounds |
 | --- | --- | --- | --- |
@@ -82,17 +89,44 @@ Google Play: one subscription `premium` with a monthly and a yearly base plan. T
 gets it from the backend and recognizes the plans by their billing period (`P1M`, `P1Y`), so base plan ids and offers can be changed in Play
 Console without a release.
 
+The used-up month (`429 MONTHLY_LIMIT_REACHED`) and the used-up attempts of a day (`429 DAILY_ATTEMPTS_REACHED`, "Too many requests today.
+Try again tomorrow.") are plain messages without "Retry" in every model feature: Premium does not lift them.
+
 When the free model requests are used up (`403 TRIAL_EXHAUSTED`), "Get Premium" stands in both apps where "Retry" is for other failures: under a translation, a
 question, the explanation of a word, and in practice and on the page of a phrase. The first such failure after the app starts opens the Premium page by itself
 (on iOS not on the page of a phrase, whose failure is an alert); if Premium is active when the page closes, the request is sent again. Saving a phrase never opens it.
+On Android the line of the reader that replaces the automatic translations ([parallel text](PARALLEL_TEXT.md#1-parallel-text-modes)) has the
+button too but never opens the page by itself, because the reader asked for nothing; and while Premium is not on sale the button is absent
+everywhere and nothing opens.
 
-Adding an own book and synchronizing own audio and text need Premium: the apps lead a learner without it to the Premium page before files are
-chosen. Books imported on the device never reach the backend, so this is checked by the apps against `library.premium`; synchronizing is
-checked by the backend too. Replacing files of a book, the three free books and restoring a backup need no Premium.
+Adding an own book, synchronizing own audio and text, and new files for a book need Premium. A guest and an account known to have no Premium
+get the Premium page at once, in place of the import; after a purchase the import that was asked for opens. Before the files enter the library
+the app asks `GET /v1/me` again; without a connection the last known Premium is enough. The built-in books, YouTube, restoring a backup and the
+result of a synchronization that was already made are free of this check. Books imported on the device never reach the backend, so this is
+checked by the apps against `library.premium`; synchronizing is checked by the backend too.
 
-Before a purchase the Premium page says that catalog books close when Premium ends, that downloads are limited to 5 GB a day and questions to
-30 a day, and links the Terms of Use and the Privacy Policy. "Get Premium" is shown only while the backend sells Premium for the store of
-the app (`library.purchases` on iOS, `library.google_purchases` on Android).
+Before a purchase the Premium page says that catalog books close when Premium ends and own books stay open, how many questions and
+gigabytes of downloads a day there are, and that a page of parallel text uses one request for every three sentences (the numbers from
+`library.limits`). The links to the Terms of Use and the Privacy Policy belong there too; neither app shows them yet, because the
+pages have no address ([checklist](PRODUCTION_CHECKLIST.md#premium-purchases)). "Get Premium" is shown only while the backend sells Premium
+for the store of the app (`library.purchases` on iOS, `library.google_purchases` on Android): on iOS that holds for the plans of the
+Premium page, the row in Settings, the button beside a failed translation, question or explanation, the alert on the page of a phrase,
+the line in the reader, and the page that opens by itself after the first such failure. While Premium is not on sale the message of the
+failure stands alone.
+
+**What the Premium page shows of the use (iOS).** Without Premium: "Free requests: 40 of 100" (`library.model_requests`). With Premium:
+"Requests this month: … of …", "Synchronization hours this month: 3.5 of 20" and "Your books in the cloud: 1.75 GB of 10 GB" with the row
+"Manage cloud storage" (`GET /v1/book-alignments/usage`; sizes in units of 1000, as the backend counts gigabytes). An account without
+Premium that still has books in the cloud sees the storage row and "Manage cloud storage" as well. The rows of the hours and the storage
+are asked for after the page has its plans and are left out while that answer is missing. "Manage cloud storage" opens
+[the books in the cloud](CLOUD_BOOK_ALIGNMENT.md#books-in-the-cloud-in-the-app).
+
+The Android app keeps `limits`, `model_requests` and whether Premium is on sale with the stored answer of the profile, so the numbers and
+the offer are the same offline; a guest and an account that was never online see the texts without numbers. The Premium page shows
+"Free requests: N of M" without Premium and "Requests this month: N of M" with it, and with Premium the synchronization hours and the
+cloud storage from `GET /v1/book-alignments/usage`, with "Manage cloud storage" ([storage](CLOUD_BOOK_ALIGNMENT.md#limits)). Without
+Premium the storage line and the button appear only while the cloud still holds books of the person. Where each part lives:
+[the Android README](../android/README.md#premium-and-the-limits-of-the-server).
 
 ## App Store flow
 
@@ -207,10 +241,13 @@ Premium. Stubs exist only in test projects and Debug builds.
 | `FakeGooglePlay` (.NET tests) | Google's network and signing keys | the API client, token signature checks, state rules, DynamoDB Local |
 | `PremiumModelTest`, `PlayPlansTest` (Android) | Google Play and backend | purchase, restore and recovery logic, the choice of plans |
 | `PremiumFlowTest` (Android, JVM with Robolectric) | Google Play and backend | the import wizard, the Premium screen and the library: limit, purchase, added book |
+| `PremiumTermsTest` (Android, JVM with Robolectric) | Google Play and backend | the numbers of the server on the screens, what is used, no offer while not on sale, the books in the cloud |
 | fixtures `premium` and `book-limit` (Android Debug build, [how to start](../android/README.md#build-test-run)) | Google Play and backend | the whole app with the own-book limit |
 | scheme **Premium StoreKit** | App Store by `Tests/StoreKit/Premium.storekit`, and the backend | the system purchase sheet |
 
-`--book-limit-fixture` shows the same limit with Premium not on sale.
+`--book-limit-fixture` shows the same limit with Premium not on sale. The stub backend of both gives the numbers of the plans
+(`PremiumUIFixture.limits`), so the screens under test show numbers from an answer, as in production; `--cloud-storage-fixture` adds two
+own books kept in the cloud for the Premium page and the sheet "Books in the cloud".
 
 On Android the stand-ins live in `app/src/debug`; `app/src/release` binds only the real Google Play and backend. `PlayPurchaseStore`, the
 client of the Billing Library itself, has no automated test: Google offers no local store, so it is checked with licence testers.

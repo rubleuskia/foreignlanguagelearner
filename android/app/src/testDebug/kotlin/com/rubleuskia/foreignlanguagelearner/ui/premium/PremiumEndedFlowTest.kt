@@ -67,8 +67,8 @@ import org.robolectric.annotation.GraphicsMode
 
 /**
  * The `premium-ended` fixture (`testACatalogBookClosesWhenPremiumEnds` on iOS) from the shelf to the reader's route: a catalog book that was added with Premium carries
- * a lock, opening it shows why it is closed, and buying Premium from the stand-in Google Play, or keeping the book for
- * free, opens it. The shelf, the gate at the reader's route, the limits page and the fixtures are the app's own; the
+ * a lock, opening it shows why it is closed, and buying Premium from the stand-in Google Play opens
+ * it. The shelf, the gate at the reader's route, the limits page and the fixtures are the app's own; the
  * reader is a stand-in.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -158,7 +158,7 @@ class PremiumEndedFlowTest {
                                 }
                             },
                         ),
-                        sheet = { limit, catalogBook -> LimitSheet(limit, catalogBook, close) },
+                        sheet = { limit -> LimitSheet(limit, close) },
                     ) { Text(book.title, Modifier.testTag("reader.open")) }
                 }
             }
@@ -167,7 +167,7 @@ class PremiumEndedFlowTest {
 
     /** `LibraryLimitSheet` with the fixtures instead of the Hilt view model. */
     @Composable
-    private fun LimitSheet(limit: LibraryLimit, catalogBook: String?, dismiss: () -> Unit) {
+    private fun LimitSheet(limit: LibraryLimit, dismiss: () -> Unit) {
         LibraryLimitSheet(dismiss) {
             val state by model.state.collectAsStateWithLifecycle()
             LaunchedEffect(Unit) { model.load() }
@@ -178,7 +178,6 @@ class PremiumEndedFlowTest {
                 restore = model::restore,
                 retry = model::retry,
                 manage = {},
-                keepBook = catalogBook?.let { id -> { model.keepCatalogBook(id) } },
             )
             PremiumContent(state, limit, actions)
         }
@@ -218,16 +217,6 @@ class PremiumEndedFlowTest {
         await("library.continue")
         awaitGone("library.locked.${book.id}")
         compose.onNodeWithTag("library.recent.locked", useUnmergedTree = true).assertDoesNotExist()
-    }
-
-    @Test
-    fun keepingTheBookForFreeOpensItWithoutPremium() {
-        openTheClosedBook()
-        await("premium.keep")
-        compose.onNodeWithTag("premium.keep").performScrollTo().performClick()
-        await("reader.open")
-        assertEquals(false, snapshot()?.premium)
-        assertTrue(UiTestFixtures.PREMIUM_ENDED_BOOK in snapshot()!!.freeCatalogBooks)
     }
 
     @Test

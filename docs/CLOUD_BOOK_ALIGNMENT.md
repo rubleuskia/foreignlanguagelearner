@@ -36,7 +36,8 @@ ranges, so a large book on a slow connection starts again after every break. Sta
 | every account | `downloadDailyGigabytes` (5) GB of results and catalog books per UTC day | `429 DOWNLOAD_LIMIT_REACHED` at `…/result` |
 
 The operator has no limits. An account without Premium is refused when the draft is created, before anything is uploaded. The job
-returns the request's idempotency key as `personal_book_id`, the id of the book in the app.
+returns the request's idempotency key as `personal_book_id`, the id of the book in the app; the app imports such a result without asking
+for Premium again.
 
 **Storage.** Files are never removed by age ([decision](../knowledgebase/decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)), so the
 cloud storage of one person is limited instead ([decision](../knowledgebase/decisions/2026-12-29-own-books-in-the-cloud-are-limited-to-10-gb-a-person.md)).
@@ -51,6 +52,24 @@ and the place among the books of the day stay used (kept in the account table as
 `GET /v1/book-alignments/usage` answers `{audio_seconds: {limit, used}, jobs_today: {limit, used}, storage_bytes: {limit, used},
 hours_reset_at}` for the Premium page; without Premium the limits are those Premium gives, and the storage is what the cloud still holds.
 When an upload does not fit, the apps list the books in the cloud by size and offer to delete one.
+On Android this is the page "Books in the cloud" (`CloudStorageSheet`): it opens from "Manage cloud storage" on the Premium page and under
+the error "Your cloud storage is full…" of this screen, and asks before every deletion; after one the learner presses the same button of the
+screen again and the same request is sent. Deleting the request the screen is working on keeps the chosen files and starts a new request
+with a new key.
+
+### Books in the cloud in the app
+
+The sheet "Books in the cloud" (iOS: `CloudStorageView`, `CloudStorageModel`) lists the person's jobs from `GET /v1/book-alignments`,
+largest `stored_bytes` first, with what is used of the storage above the list. Each book has "Delete from cloud"; the confirmation
+"Delete this book from the cloud?" says that the book stays on this device, can no longer be downloaded to another one and that its hours
+are not returned. A book that waits or is being synchronized answers "A book that is being synchronized cannot be deleted yet." and
+stays in the list. Deleting never touches the library on the device. The sheet opens from "Manage cloud storage" on the Premium page,
+with and without Premium, and from the screen "Audio and text" when the storage is full.
+
+When creating a book answers `403 STORAGE_LIMIT_REACHED`, the screen "Audio and text" shows "Your cloud storage is full. Delete a book
+from the cloud to upload a new one." with "Manage cloud storage" under it; the chosen files and the packed ZIP stay staged, so after a
+deletion "Create synchronized book" sends the same request again. If the deleted job was the one of the open draft, the draft keeps its
+files and becomes a new request.
 
 **Hours are strict.** Audio length is known only after the worker decodes the files, so a job is queued with the seconds left in the
 person's month (`audio_seconds_limit`), and the worker fails a longer book with `ALIGNMENT_HOURS_LIMIT` right after decoding, before

@@ -13,6 +13,7 @@ import com.rubleuskia.foreignlanguagelearner.di.CatalogEntryPoint
 import com.rubleuskia.foreignlanguagelearner.di.CatalogServices
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CatalogBook
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentJob
+import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentUsage
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.premium.FakePremiumBackend
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
@@ -57,6 +58,8 @@ class CloudAlignmentPremiumGateTest {
         override suspend fun start(id: String): CloudAlignmentJob = error("unused")
         override suspend fun download(id: String): File = error("unused")
         override suspend fun recognize(audioSha256: List<String>): CatalogBook? = error("unused")
+        override suspend fun usage(): CloudAlignmentUsage = error("unused")
+        override suspend fun delete(id: String) = error("unused")
     }
     private val model by lazy { CloudAlignmentModel(remote, folder.root, profile) }
 
@@ -74,7 +77,7 @@ class CloudAlignmentPremiumGateTest {
     private fun screen() = CloudAlignmentViewModel(
         services,
         ApplicationProvider.getApplicationContext<Application>(),
-        PersonalBookGate(backend),
+        PersonalBookGate(backend, backend),
     )
 
     private val limit: LibraryLimit? get() = model.state.value.limit
@@ -129,10 +132,10 @@ class CloudAlignmentPremiumGateTest {
     }
 
     @Test
-    fun aGuestIsAskedToSignIn() {
+    fun aGuestIsLedToPremium() {
         backend.signedIn = false
         val screen = screen()
-        assertEquals(LibraryLimit.SIGN_IN_REQUIRED, limit)
+        assertEquals(LibraryLimit.PREMIUM_REQUIRED, limit)
         screen.dismissLimit()
         assertFalse(screen.mayChooseFiles())
     }
@@ -147,5 +150,6 @@ class CloudAlignmentPremiumGateTest {
         screen()
         assertNull(limit)
         assertEquals("succeeded", model.state.value.draft.job?.status)
+        assertTrue(model.state.value.hasRequests)
     }
 }

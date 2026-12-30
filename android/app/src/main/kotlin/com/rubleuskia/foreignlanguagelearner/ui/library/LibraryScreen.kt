@@ -38,6 +38,8 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.ReadingVocabularyStatus
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
 import com.rubleuskia.foreignlanguagelearner.ui.common.splitsLibrary
 import com.rubleuskia.foreignlanguagelearner.ui.openPage
+import com.rubleuskia.foreignlanguagelearner.ui.premium.OwnBookEntry
+import com.rubleuskia.foreignlanguagelearner.ui.premium.rememberOwnBookEntry
 
 /**
  * The Library tab: the empty state of `ContentView.library` or the shelf. When [splitsLibrary] allows it, the
@@ -47,6 +49,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.openPage
 @Composable
 fun LibraryScreen(navController: NavController, viewModel: LibraryViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val ownBooks = rememberOwnBookEntry(navController)
     BoxWithConstraints(Modifier.fillMaxSize().testTag("library.screen")) {
         val wide = splitsLibrary(maxWidth, maxHeight)
         Column(Modifier.fillMaxSize()) {
@@ -55,10 +58,10 @@ fun LibraryScreen(navController: NavController, viewModel: LibraryViewModel = hi
                 !state.loaded -> Box(Modifier.fillMaxSize())
                 state.isEmpty -> EmptyLibrary(
                     onOpenLibrary = { navController.openPage(Route.BuiltinLibrary(featured = true)) },
-                    onAddBook = { navController.openPage(Route.ImportWizard()) },
+                    onAddBook = { ownBooks.open(Route.ImportWizard()) },
                 )
-                wide -> TwoColumnLibrary(state, viewModel, navController)
-                else -> Shelf(state, viewModel, navController) {
+                wide -> TwoColumnLibrary(state, viewModel, navController, ownBooks)
+                else -> Shelf(state, viewModel, navController, ownBooks) {
                     navController.openPage(Route.BookDetail(it.id.toString()))
                 }
             }
@@ -72,6 +75,7 @@ private fun Shelf(
     state: LibraryUiState,
     viewModel: LibraryViewModel,
     navController: NavController,
+    ownBooks: OwnBookEntry,
     onOpenBook: (LearningItemEntity) -> Unit,
 ) {
     LibraryShelf(
@@ -80,20 +84,25 @@ private fun Shelf(
         onOpenBook = onOpenBook,
         onResume = { navController.openPage(Route.reader(it)) },
         onUpdate = { item, action ->
-            navController.openPage(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
+            ownBooks.open(Route.ImportWizard(itemID = item.id.toString(), action = action.raw))
         },
         onFiles = { navController.openPage(Route.BookFiles(it.id.toString())) },
     )
 }
 
 @Composable
-private fun TwoColumnLibrary(state: LibraryUiState, viewModel: LibraryViewModel, navController: NavController) {
+private fun TwoColumnLibrary(
+    state: LibraryUiState,
+    viewModel: LibraryViewModel,
+    navController: NavController,
+    ownBooks: OwnBookEntry,
+) {
     var selectedID by rememberSaveable { mutableStateOf<String?>(null) }
     val shown = selectedID?.takeIf { id -> state.items.any { it.id.toString() == id } }
         ?: (state.recent ?: state.filtered.firstOrNull())?.id?.toString()
     Row(Modifier.fillMaxSize().testTag("library.two-column")) {
         Box(Modifier.weight(SHELF_WEIGHT).fillMaxSize()) {
-            Shelf(state, viewModel, navController) { selectedID = it.id.toString() }
+            Shelf(state, viewModel, navController, ownBooks) { selectedID = it.id.toString() }
         }
         VerticalDivider()
         Box(Modifier.weight(DETAIL_WEIGHT).fillMaxSize().testTag("library.detail-pane")) {

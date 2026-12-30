@@ -28,6 +28,15 @@ part is repeated, and on iOS send it through a background `URLSession`: the uplo
 leaves the app. Also show the Premium hours left before files are chosen, and estimate the length of the chosen audio on the device as
 a warning, not as the limit: the server still measures.
 
+**The list of synchronizations after Premium has ended (deferred 2026-12-26).** A finished synchronization is imported without Premium, but
+"Audio and text" opens the Premium page for a person known to have none unless the app already knows of a job. Someone who starts the app
+anew after Premium ended therefore does not reach a result they paid for. Load the jobs before the decision.
+
+**Paragraphs in synchronized books (deferred 2026-12-26).** The text of a synchronized book is one block: the title page runs into the first
+sentence and there are no paragraphs (seen in *Katarynka*). `EpubReadingText` joins the sections with a space, and the package stores the text
+without line breaks. Keep the paragraph boundaries of the EPUB in the package and show them in both readers, then rebuild the packages of
+about 1,550 books. Playback and saved places depend on offsets in this text, so the format needs a version.
+
 **Count transferred bytes, not signed addresses (deferred 2026-12-25).** The daily download budget counts what `…/result` signs. An address
 can be fetched again for 15 minutes, and the three free books of a guest are not counted. Serving books through CloudFront with signed
 cookies and reading its logs would count real transfer; decide after the first month's S3 data-transfer bill.

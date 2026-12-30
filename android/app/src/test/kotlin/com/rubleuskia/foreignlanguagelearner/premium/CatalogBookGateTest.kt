@@ -6,6 +6,7 @@ import com.rubleuskia.foreignlanguagelearner.core.account.AccountProfile
 import com.rubleuskia.foreignlanguagelearner.core.library.LearningTrack
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess
 import com.rubleuskia.foreignlanguagelearner.core.premium.CatalogBookAccess.State
+import com.rubleuskia.foreignlanguagelearner.core.premium.ModelRequests
 import com.rubleuskia.foreignlanguagelearner.core.premium.PremiumSnapshot
 import com.rubleuskia.foreignlanguagelearner.data.db.LearningItemEntity
 import com.rubleuskia.foreignlanguagelearner.data.di.ProfileScopeManager
@@ -78,8 +79,16 @@ class CatalogBookGateTest {
 
     private suspend fun snapshot(profile: MemoryProfile = first) = profile.settings().premiumSnapshot.first()
 
-    private fun ended(free: List<String> = emptyList(), at: Long = NOW) =
-        PremiumSnapshot(premium = false, freeCatalogBooks = free, checkedAt = at, clock = at)
+    /** What is kept of an answer: with the numbers of the plans, the requests left and whether Premium is sold. */
+    private fun ended(free: List<String> = emptyList(), at: Long = NOW) = PremiumSnapshot(
+        premium = false,
+        freeCatalogBooks = free,
+        checkedAt = at,
+        clock = at,
+        limits = testLimits,
+        modelRequests = ModelRequests(100, 12, 88),
+        onSale = true,
+    )
 
     private fun paid(until: Long, at: Long = NOW) = PremiumSnapshot(
         premium = true,
@@ -87,6 +96,9 @@ class CatalogBookGateTest {
         freeCatalogBooks = emptyList(),
         checkedAt = at,
         clock = at,
+        limits = testLimits,
+        modelRequests = ModelRequests(5000, 40, 4960),
+        onSale = true,
     )
 
     private suspend fun book(catalogId: String?): UUID {
@@ -118,19 +130,35 @@ class CatalogBookGateTest {
     @Test
     fun everyAnswerIsKeptForTheOpenAccountAndAnotherAccountDoesNotSeeIt() = runBlocking {
         profiles
-        fake.kept += "kept"
+        fake.free += "free"
         backend.allowance()
-        assertEquals(ended(free = listOf("kept")), snapshot(first))
+        assertEquals(ended(free = listOf("free")), snapshot(first))
 
         // Another account signs in on the same device: its profile starts without a snapshot and gets its own.
         profiles.open(AccountProfile.google("2", email = null, name = null))
         assertNull(snapshot(second))
         fake.premium = true
-        fake.kept.clear()
+        fake.free.clear()
         time = NOW + 60
         backend.allowance()
         assertEquals(paid(PAID_UNTIL, at = NOW + 60), snapshot(second))
-        assertEquals(ended(free = listOf("kept")), snapshot(first))
+        assertEquals(ended(free = listOf("free")), snapshot(first))
+    }
+
+    /** The screens take the numbers of the plans and "on sale" from what the open profile kept, also offline. */
+    @Test
+    fun theTermsOfTheOpenProfileFollowItsAnswers() = runBlocking {
+        profiles
+        assertEquals(PremiumTerms(), profiles.premiumTerms().first())
+        backend.allowance()
+        assertEquals(PremiumTerms(onSale = true, limits = testLimits), profiles.premiumTerms().first())
+        // The backend stopped selling Premium to this account.
+        fake.onSale = false
+        backend.allowance()
+        assertEquals(PremiumTerms(onSale = false, limits = testLimits), profiles.premiumTerms().first())
+        // Another account on the same device has no answer yet.
+        profiles.open(AccountProfile.google("2", email = null, name = null))
+        assertEquals(PremiumTerms(), profiles.premiumTerms().first())
     }
 
     @Test
@@ -202,6 +230,20 @@ class CatalogBookGateTest {
         assertEquals(0, fake.asked)
     }
 
+    /** The same answer tells the import of own files whether Premium is active. */
+    @Test
+    fun thePremiumOfTheOpenProfileIsKnownWithoutAsking() = runBlocking {
+        val known = StoredPremium(profiles) { time }
+        suspend fun premium() = known.states().first()
+        assertNull(premium())
+        backend.allowance()
+        assertEquals(false, premium())
+        backend.activate("token")
+        assertEquals(true, premium())
+        profiles.open(AccountProfile.google("2", email = null, name = null))
+        assertNull(premium())
+    }
+
     // A closed book asks the backend first.
 
     @Test
@@ -214,13 +256,13 @@ class CatalogBookGateTest {
         assertEquals(State.OPEN, gate.checked("lalka"))
         assertEquals(paid(PAID_UNTIL), snapshot())
 
-        // It ended since, and the book holds no free place.
+        // It ended since, and the book is not free.
         fake.premium = false
         first.settings().setPremiumSnapshot(paid(until = NOW - 30 * DAY, at = NOW - 60 * DAY))
         assertEquals(State.PREMIUM_ENDED, gate.checked("lalka"))
         assertEquals(ended(), snapshot())
-        // It took a free place on another device.
-        fake.kept += "lalka"
+        // It became free for everyone.
+        fake.free += "lalka"
         assertEquals(State.OPEN, gate.checked("lalka"))
     }
 
@@ -292,8 +334,8 @@ class CatalogBookGateTest {
     @Test
     fun anOwnBookAndACatalogBookWithPremiumOpenAtOnce() = runBlocking {
         profiles
-        first.settings().setPremiumSnapshot(ended(free = listOf("kept")))
-        for (catalogId in listOf(null, "kept")) {
+        first.settings().setPremiumSnapshot(ended(free = listOf("free")))
+        for (catalogId in listOf(null, "free")) {
             assertTrue(opening(book(catalogId)).await { it.open }.open)
         }
         // A book that is gone is the reader's to report.
@@ -311,7 +353,7 @@ class CatalogBookGateTest {
         val model = PremiumModel(store, backend, scope)
         val opening = opening(book("lalka"))
         val closed = opening.await { it.limit != null }
-        assertEquals(BookGateState(limit = LibraryLimit.PREMIUM_ENDED, catalogBook = "lalka"), closed)
+        assertEquals(BookGateState(limit = LibraryLimit.PREMIUM_ENDED), closed)
         assertEquals(1, fake.asked)
 
         // The purchase on the limits page opens the book that is waiting behind it.
@@ -354,27 +396,6 @@ class CatalogBookGateTest {
         first.settings().setPremiumSnapshot(paid(until = NOW + DAY))
         choose()
         assertEquals("two", books.get(id)?.lastTrackID)
-    }
-
-    @Test
-    fun keepingTheBookForFreeOpensIt() = runBlocking {
-        profiles
-        first.settings().setPremiumSnapshot(ended())
-        fake.catalogPlaces = 1
-        val model = PremiumModel(FakePurchaseStore(), backend, scope)
-        val opening = opening(book("lalka"))
-        opening.await { it.limit == LibraryLimit.PREMIUM_ENDED }
-        model.load()
-        assertTrue(model.state.value.hasFreeCatalogPlace)
-
-        model.keepCatalogBookNow("lalka")
-        assertEquals(listOf("lalka"), fake.kept)
-        assertNull(model.state.value.message)
-        assertEquals(false, model.state.value.hasFreeCatalogPlace)
-        assertEquals(BookGateState(open = true), opening.await { it.open })
-        assertEquals(ended(free = listOf("lalka")), snapshot())
-        // The other books that Premium added stay closed.
-        assertEquals(State.PREMIUM_ENDED, gate.stored("faraon"))
     }
 
     @Test

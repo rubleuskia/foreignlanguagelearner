@@ -1,5 +1,6 @@
 package com.rubleuskia.foreignlanguagelearner.network.account
 
+import com.rubleuskia.foreignlanguagelearner.core.account.SignInProvider
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountTestSupport.idToken
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.junit.Assert.assertEquals
@@ -13,7 +14,20 @@ class CognitoLoginTest {
         clientID = "client",
         loginUrl = "https://login.example".toHttpUrl(),
         apiUrl = "https://api.example".toHttpUrl(),
-    ).login
+    ).login(SignInProvider.GOOGLE)
+
+    /** The same client, callback and scopes; only the provider of the hosted login differs. */
+    @Test fun loginWithAppleGoesStraightToApple() {
+        val config = AccountConfig("client", "https://login.example".toHttpUrl(), "https://api.example".toHttpUrl())
+        val pkce = CognitoPKCE()
+        val apple = pkce.loginUrl(config.login(SignInProvider.APPLE))
+        assertEquals("SignInWithApple", apple.queryParameter("identity_provider"))
+        val google = pkce.loginUrl(login)
+        for (name in google.queryParameterNames - "identity_provider") {
+            assertEquals(name, google.queryParameter(name), apple.queryParameter(name))
+        }
+        assertEquals(login.logoutUrl, config.login(SignInProvider.APPLE).logoutUrl)
+    }
 
     @Test fun loginGoesStraightToGoogleWithPKCE() {
         val pkce = CognitoPKCE()
@@ -84,13 +98,17 @@ class CognitoLoginTest {
         assertEquals("operator@example.com", claims.email)
         assertEquals("Op", claims.name)
         assertEquals(listOf("operator", "beta"), claims.groups)
-        assertEquals("107", claims.googleSubject)
-        assertNull(AccountSession.Claims.decode(idToken(identities = false))!!.googleSubject)
+        assertEquals(AccountSession.Claims.Identity("107", "Google"), claims.identity)
+        assertNull(AccountSession.Claims.decode(idToken(identities = false))!!.identity)
+        // Apple's subject is found the same way; a provider the app does not know is no identity.
+        val apple = AccountSession.Claims.decode(idToken(provider = "SignInWithApple"))!!
+        assertEquals(AccountSession.Claims.Identity("107", "SignInWithApple"), apple.identity)
+        assertNull(AccountSession.Claims.decode(idToken(provider = "Facebook"))!!.identity)
         assertNull(AccountSession.Claims.decode("not.a-jwt"))
         assertNull(AccountSession.Claims.decode("a.!!!.c"))
         val minimal = AccountSession.Claims.decode("e30." + Base64Url.encode("{}".toByteArray()) + ".sig")!!
         assertTrue(minimal.groups.isEmpty())
-        assertNull(minimal.googleSubject)
+        assertNull(minimal.identity)
     }
 
     @Test fun buildConfigDefaultsAreTheIOSValues() {

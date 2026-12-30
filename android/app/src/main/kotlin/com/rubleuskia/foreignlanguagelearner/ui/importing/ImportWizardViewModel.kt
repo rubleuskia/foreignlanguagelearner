@@ -23,6 +23,7 @@ import com.rubleuskia.foreignlanguagelearner.fixtures.UiTestFixtures
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimit
 import com.rubleuskia.foreignlanguagelearner.network.cloud.LibraryLimitException
 import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate
+import com.rubleuskia.foreignlanguagelearner.premium.PersonalBookGate.Purpose
 import com.rubleuskia.foreignlanguagelearner.ui.Route
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -71,7 +72,7 @@ data class ImportWizardUiState(
     val error: LocalizableMessage? = null,
     val result: LearningItemEntity? = null,
     val alreadyImported: Boolean = false,
-    /** Set when the account has no place for a new own book; the screen shows the limits. */
+    /** Set when own files need Premium; the screen shows its page. */
     val limit: LibraryLimit? = null,
 ) {
     val isUpdate: Boolean get() = update != null
@@ -169,11 +170,8 @@ class ImportWizardViewModel @Inject constructor(
     val state: StateFlow<ImportWizardUiState> = local
     private var vocabularyJob: Job? = null
 
-    /** Why an own book cannot be added now, as the gate last said; asked again when the limits page closes. */
+    /** Why own files cannot be added now, as the gate last said; asked again when the limits page closes. */
     private var obstacle: LibraryLimit? = null
-
-    /** Names this new book to the account backend; kept for the whole wizard so a retry does not use another place. */
-    private val claimId = UUID.randomUUID()
 
     init {
         viewModelScope.launch {
@@ -190,10 +188,8 @@ class ImportWizardViewModel @Inject constructor(
                 )
                 opened.copy(kind = opened.kinds.first())
             }
-            if (item == null) {
-                obstacle = gate.obstacle()
-                local.update { it.copy(limit = obstacle) }
-            }
+            obstacle = gate.obstacle(Purpose.BOOK)
+            local.update { it.copy(limit = obstacle) }
             UiTestFixtures.coverImportExample()?.takeIf { ImportSourceKind.TEXT in local.value.kinds }?.let { example ->
                 local.update { it.copy(kind = ImportSourceKind.TEXT, text = example) }
                 check()
@@ -279,10 +275,10 @@ class ImportWizardViewModel @Inject constructor(
     fun dismissLimit() {
         local.update { it.copy(limit = null) }
         // Premium may have been bought on the limits page.
-        if (obstacle != null) viewModelScope.launch { obstacle = gate.obstacle() }
+        if (obstacle != null) viewModelScope.launch { obstacle = gate.obstacle(Purpose.BOOK) }
     }
 
-    /** Asked before files are chosen. False, with the limits page shown again, while the book has no place. */
+    /** Asked before files are chosen. False, with the Premium page shown again, while own files need it. */
     fun mayChooseFiles(): Boolean {
         val current = obstacle ?: return true
         local.update { it.copy(limit = current) }
@@ -334,11 +330,11 @@ class ImportWizardViewModel @Inject constructor(
                 val importer = services.entry.importer()
                 val update = current.update
                 val action = current.action
+                gate.claim()
                 val (item, already) = if (update != null && action != null) {
                     importer.commitUpdate(decision, update.id, action, update.resourceRevision, current.hasText) to false
                 } else {
                     services.entry.settings().setNewBookLanguage(current.language)
-                    gate.claim(claimId)
                     val outcome = importer.commitNew(decision, current.hasText)
                     outcome.item to outcome.alreadyImported
                 }

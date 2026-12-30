@@ -8,14 +8,15 @@ import javax.xml.parsers.DocumentBuilderFactory
 /**
  * The Android app shows no Apple wording where the platform differs: the iOS strings are the source of the
  * resources, so a screen must pick an Android-only string when the iOS one names Apple's language packs. Apple is
- * named legitimately only in the Premium texts (App Store subscriptions).
+ * named legitimately only where the account is Apple's: "Sign in with Apple" and what to do at Apple after such an
+ * account is deleted.
  */
 class AndroidWordingTest {
     private val sources = File("src/main/kotlin")
     private val resources = File("src/main/res")
 
-    @Test fun noScreenShowsAppleWordingOutsideThePremiumTexts() {
-        val offending = usedTexts().filter { (name, text) -> name !in PREMIUM && text.contains("Apple") }
+    @Test fun noScreenShowsAppleWordingOutsideTheAppleAccount() {
+        val offending = usedTexts().filter { (name, text) -> name !in APPLE_ACCOUNT && text.contains("Apple") }
         assertEquals(emptyList<Pair<String, String>>(), offending)
     }
 
@@ -65,7 +66,7 @@ class AndroidWordingTest {
         val CYRILLIC = Regex("[а-яё]", RegexOption.IGNORE_CASE)
         val USAGE = Regex("""R\.string\.(\w+)""")
 
-        /** Premium is sold through the stores; its texts name the App Store on iOS and Google Play here. */
-        val PREMIUM = setOf<String>()
+        /** The texts of the sign-in with Apple, which Android offers next to Google. */
+        val APPLE_ACCOUNT = setOf("sign_in_with_apple", "android_apple_account_deleted")
     }
 }

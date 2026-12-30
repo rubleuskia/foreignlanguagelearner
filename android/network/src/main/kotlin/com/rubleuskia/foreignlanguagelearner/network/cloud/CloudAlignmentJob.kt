@@ -49,6 +49,8 @@ data class CloudAlignmentJob(
     @SerialName("workers_busy") val workersBusy: Boolean? = null,
     /** Jobs owed processing: the server's estimate of the seconds until the result, waiting included. */
     @SerialName("remaining_seconds") val remainingSeconds: Long? = null,
+    /** Own files only: the bytes the upload and the result of this job hold of the person's cloud storage. */
+    @SerialName("stored_bytes") val storedBytes: Long? = null,
 ) {
     val id: String get() = jobId
     val state: CloudAlignmentStatus get() = CloudAlignmentStatus.from(status)
@@ -95,3 +97,23 @@ data class CloudAlignmentJobs(val jobs: List<CloudAlignmentJob>, val cursor: Str
 /** What `POST …/{id}/upload` returns: the presigned PUT and the headers the signature covers. */
 @Serializable
 data class CloudAlignmentUpload(val url: String, val headers: Map<String, String>)
+
+/**
+ * What the person has used of the limits on own books (`GET /v1/book-alignments/usage`). Without Premium the limits
+ * are those Premium gives, and the storage is what the cloud still holds.
+ */
+@Serializable
+data class CloudAlignmentUsage(
+    /** Seconds of audio synchronized this month, of the hours of Premium. */
+    @SerialName("audio_seconds") val audioSeconds: Used,
+    /** Own books sent for synchronization today. */
+    @SerialName("jobs_today") val jobsToday: Used,
+    /** Bytes of uploads and results in the cloud. */
+    @SerialName("storage_bytes") val storageBytes: Used,
+    /** Unix seconds of the start of the next month, when the hours start anew. */
+    @SerialName("hours_reset_at") val hoursResetAt: Long,
+) {
+    /** A limit and what is used of it; [used] may pass [limit]. */
+    @Serializable
+    data class Used(val limit: Long, val used: Long)
+}
