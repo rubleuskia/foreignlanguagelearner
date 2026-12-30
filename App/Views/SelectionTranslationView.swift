@@ -65,7 +65,7 @@ struct SelectionTranslationView: View {
                 ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } }
             }
             .safeAreaInset(edge: .bottom) { addButton }
-            .task { coordinator.start(service: contextAnalysisService) }
+            .task { coordinator.start(service: contextAnalysisService, context: context) }
             .cloudConsentQuestion(when: coordinator.failureCode?.needsConsent == true) { coordinator.retry(service: contextAnalysisService) }
             .onDisappear {
                 coordinator.dismiss()

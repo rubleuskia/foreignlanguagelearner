@@ -63,6 +63,51 @@ final class ReaderPlaceFlowTests: XCTestCase {
         expectPage(1, in: app, "Chapter 1 was chosen again after page 3")
     }
 
+    /// The number of the page request that translated the first sentence on the screen.
+    @MainActor private func expectRequest(_ number: Int, in app: XCUIApplication, _ reason: String,
+                                          file: StaticString = #filePath, line: UInt = #line) {
+        XCTAssertTrue(app.activityIndicators["Translating page…"].waitForNonExistence(timeout: 10), file: file, line: line)
+        app.textViews["reader.transcript"].firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 36, dy: 37)).tap()
+        let sentence = app.buttons["reader.selection.sentence"]
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5), file: file, line: line)
+        sentence.tap()
+        let translation = app.staticTexts["preview.translation"]
+        XCTAssertTrue(translation.waitForExistence(timeout: 5), file: file, line: line)
+        XCTAssertEqual(translation.label, "Запрос \(number)", reason, file: file, line: line)
+        app.buttons["Close"].tap()
+        app.buttons["reader.selection.close"].tap()
+    }
+
+    /// The text of the chapter left goes back to its audio for a moment nobody sees; that page must not be paid for.
+    @MainActor func testAnotherChapterPaysOnlyForThePageItOpensAt() {
+        let app = launch(["--chapter-texts-fixture", "--auto-translation-fixture"])
+        app.buttons["Next page"].tap()
+        app.buttons["Next page"].tap()
+        expectPage(3, in: app, "Turned by hand, away from the audio at 0:00")
+        app.readerOption("reader.parallel-text.tap").tap()
+        expectRequest(1, in: app, "Page 3")
+        app.buttons["reader.choose-chapter"].tap()
+        app.buttons["reader.chapter.two"].tap()
+        expectPage(1, in: app, "The chosen chapter")
+        expectRequest(2, in: app, "The first page of chapter one was not on the screen")
+    }
+
+    /// The same when the audio is moved: the text goes to the new place, not first to the one the audio leaves.
+    @MainActor func testMovingTheAudioPaysOnlyForThePageItReaches() {
+        let app = launch(["--chapter-texts-fixture", "--auto-translation-fixture"])
+        app.buttons["Next page"].tap()
+        expectPage(2, in: app, "Turned by hand, away from the audio at 0:00")
+        app.readerOption("reader.parallel-text.tap").tap()
+        expectRequest(1, in: app, "Page 2")
+        app.buttons["Forward 10 seconds"].tap()
+        XCTAssertTrue(app.staticTexts["0:10"].waitForExistence(timeout: 5))
+        // How much text a page holds depends on the phone, so the page of 0:10 has no fixed number.
+        let page = app.staticTexts["reader.page-number"]
+        let moved = XCTNSPredicateExpectation(predicate: NSPredicate(format: "NOT label BEGINSWITH '1 /' AND NOT label BEGINSWITH '2 /'"), object: page)
+        XCTAssertEqual(XCTWaiter.wait(for: [moved], timeout: 5), .completed, page.label)
+        expectRequest(2, in: app, "Page 1, which the audio left, was not on the screen")
+    }
+
     /// IOS2-01: scrolling text reopens at the place the person left, not at the audio.
     @MainActor func testVerticalTextReopensWhereItWasLeft() {
         let app = launch([], vertical: true)

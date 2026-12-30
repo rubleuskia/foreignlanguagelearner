@@ -70,6 +70,70 @@ final class AccountTranslationClientTests: XCTestCase {
         await assertError(.invalidOutput) { _ = try await self.client(http).analyze(try self.request()) }
     }
 
+    // MARK: One charge for a request whose answer was lost
+
+    private func pending(now: @escaping @Sendable () -> Date = { .now }) -> (PendingModelRequests, UserDefaults) {
+        let defaults = UserDefaults(suiteName: "pending-\(UUID().uuidString)")!
+        return (PendingModelRequests(defaults: defaults, now: now), defaults)
+    }
+    private func client(_ http: AccountTestHTTP, pending: PendingModelRequests) -> AccountTranslationClient {
+        AccountTranslationClient(session: session(http), baseURL: api, client: http, pending: pending, sleep: { _ in })
+    }
+    private func keys(_ http: AccountTestHTTP) async -> [String?] {
+        await http.requests.map { $0.value(forHTTPHeaderField: "Idempotency-Key") }
+    }
+
+    /// The app was closed or lost the network after the backend had charged: opened again, it asks with the same key.
+    func testARequestWithoutAnOutcomeIsRepeatedWithItsKeyAfterARestart() async throws {
+        let (pending, defaults) = pending()
+        let lost = AccountTestHTTP([.failure(URLError(.networkConnectionLost)), .failure(URLError(.networkConnectionLost))])
+        await assertError(.networkUnavailable) { _ = try await self.client(lost, pending: pending).analyze(try self.request()) }
+        XCTAssertFalse(defaults.dictionaryRepresentation().values.contains { ($0 as? Data).map { String(decoding: $0, as: UTF8.self).contains("agitac") } ?? false },
+                       "The text of the learner is not written there")
+        let restarted = AccountTestHTTP([.reply(200, succeeded(context())), .reply(200, succeeded(context()))])
+        let client = client(restarted, pending: PendingModelRequests(defaults: defaults))
+        _ = try await client.analyze(try request())
+        _ = try await client.analyze(try request())
+        let first = await keys(lost), then = await keys(restarted)
+        XCTAssertEqual(first[0], first[1])
+        XCTAssertEqual(then[0], first[0])
+        XCTAssertNotEqual(then[1], first[0], "An answered request is over")
+    }
+
+    func testAnotherRequestHasItsOwnKey() async throws {
+        let (pending, _) = pending()
+        let lost = AccountTestHTTP([.failure(URLError(.timedOut)), .failure(URLError(.timedOut))])
+        await assertError(.timeout) { _ = try await self.client(lost, pending: pending).analyze(try self.request()) }
+        let http = AccountTestHTTP([.reply(403, error("TRIAL_EXHAUSTED"))])
+        await assertError(.trialExhausted) { _ = try await self.client(http, pending: pending).explain(self.word()) }
+        let first = await keys(lost), other = await keys(http)
+        XCTAssertNotEqual(first[0], other[0])
+    }
+
+    /// The backend gives a failed request back, so the learner sees the answer to a new one, not an old failure.
+    func testAnEarlierRequestThatFailedIsAskedAnew() async throws {
+        for ending in [AccountTestHTTP.Step.reply(202, state("failed")), .reply(202, state("outcome_unknown")), .reply(410, error("RESULT_EXPIRED"))] {
+            let (pending, _) = pending()
+            let lost = AccountTestHTTP([.failure(URLError(.timedOut)), .failure(URLError(.timedOut))])
+            await assertError(.timeout) { _ = try await self.client(lost, pending: pending).analyze(try self.request()) }
+            let http = AccountTestHTTP([ending, .reply(200, succeeded(context()))])
+            _ = try await client(http, pending: pending).analyze(try request())
+            let first = await keys(lost), then = await keys(http)
+            XCTAssertEqual(then[0], first[0])
+            XCTAssertNotEqual(then[1], first[0])
+        }
+    }
+
+    func testKeysAreForgottenBeforeTheBackendForgetsTheRequest() {
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        let (early, defaults) = pending { start }
+        early.remember(UUID(), for: "request")
+        XCTAssertNotNil(early.key(for: "request"))
+        XCTAssertNil(PendingModelRequests(defaults: defaults, now: { start + 24 * 3600 }).key(for: "request"))
+        for index in 0..<80 { early.remember(UUID(), for: "\(index)") }
+        XCTAssertLessThanOrEqual((0..<80).filter { early.key(for: "\($0)") != nil }.count, PendingModelRequests.limit)
+    }
+
     // MARK: Authorization, limits and retries
 
     func testRejectedTokenIsRefreshedOnceAndResentWithTheSameKey() async throws {

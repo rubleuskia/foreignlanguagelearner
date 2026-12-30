@@ -61,13 +61,15 @@ import Observation
         openTrack(location.trackID, position: location.localTime, shouldPlay: wantsToPlay)
     }
 
-    func seekLocal(_ seconds: Double) {
+    /// `then` runs when the audio has reached the place, and not at all when a later seek replaced this one.
+    func seekLocal(_ seconds: Double, then: (@MainActor @Sendable () -> Void)? = nil) {
         guard seconds.isFinite, let activeTrack else { return }
         let currentGeneration = generation
         playback.seek(to: min(max(0, seconds), activeTrack.duration)) { [weak self] valid in
             guard let self, valid, self.generation == currentGeneration else { return }
             self.refreshPosition()
             if self.wantsToPlay { self.playback.play() }
+            then?()
         }
     }
 

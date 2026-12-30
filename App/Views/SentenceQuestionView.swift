@@ -241,11 +241,11 @@ struct SentenceQuestionView: View {
     }
 
     /// The sentence goes into the Dictionary like any selection: with its audio range and the saved
-    /// translation when there is one.
-    @discardableResult private func addToDictionary() -> DictionaryEntry? {
+    /// translation when there is one; without `translates` no request is spent on it.
+    @discardableResult private func addToDictionary(translates: Bool = true) -> DictionaryEntry? {
         if let entry = existingEntry() { inDictionary = true; return entry }
         let coordinator = model.translationCache.coordinator(for: request.preview)
-        coordinator.saveToDictionary(context: context, service: contextAnalysisService, translator: translator)
+        coordinator.saveToDictionary(context: context, service: contextAnalysisService, translator: translator, requests: translates)
         guard coordinator.savedEntryID != nil else {
             saveError = coordinator.errorMessage ?? ContextAnalysisError.persistence.userMessage
             return nil
@@ -256,7 +256,7 @@ struct SentenceQuestionView: View {
 
     /// The question and answer are appended to the entry's note, so they travel with the sentence.
     private func saveAnswer() {
-        guard let answer = currentAnswer, let kind, let entry = addToDictionary() else { return }
+        guard let answer = currentAnswer, let kind, let entry = addToDictionary(translates: false) else { return }
         let asked = asked ?? AppLanguage.text(kind.title)
         let block = "Q: \(asked)\nA: \(answer)"
         let existing = entry.userNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""

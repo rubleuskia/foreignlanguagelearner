@@ -40,6 +40,8 @@ final class SelectionTranslationCoordinator {
     private var revision = 0
     /// Context of the saved entry; a late contextual result fills that entry in.
     private var saveContext: ModelContext?
+    /// Where paid answers are kept (`SelectionAnswer`).
+    private weak var answers: ModelContext?
     private weak var translator: DictionaryTranslationCoordinator?
     private(set) var savedEntryID: UUID?
     /// Why contextual translation failed, so the UI can offer the right fix.
@@ -50,10 +52,12 @@ final class SelectionTranslationCoordinator {
     /// Saving never waits for translation. The phrase is stored at once with its
     /// source sentence; a contextual result (already available, in flight, or
     /// requested now) fills it in, and on-device translation is the fallback
-    /// when contextual translation is not configured or fails.
+    /// when contextual translation is not configured or fails. With `requests` off no request is sent for the phrase:
+    /// it gets a translation the device already has, or the on-device one.
     func saveToDictionary(context: ModelContext, service: any ContextAnalysisServing,
-                          translator: DictionaryTranslationCoordinator? = nil) {
+                          translator: DictionaryTranslationCoordinator? = nil, requests: Bool = true) {
         guard savedEntryID == nil else { return }
+        answers = context
         errorMessage = nil
         let itemID = preview.sourceItemID
         let entry: DictionaryEntry
@@ -86,7 +90,7 @@ final class SelectionTranslationCoordinator {
         switch status {
         case .ready, .preparing, .translating: break
         case .failed: translateOnDevice()
-        case .idle: begin(service: service)
+        case .idle: begin(service: requests ? service : nil)
         }
     }
 
@@ -161,8 +165,9 @@ final class SelectionTranslationCoordinator {
     }
 
 
-    func start(service: any ContextAnalysisServing) {
+    func start(service: any ContextAnalysisServing, context: ModelContext? = nil) {
         guard request == nil, status == .idle else { return }
+        if let context { answers = context }
         begin(service: service)
     }
 
@@ -197,7 +202,12 @@ final class SelectionTranslationCoordinator {
                  message: ContextAnalysisError.invalidOutput.userMessage)
             return
         }
-        selectedTranslation = direct
+        if let request { keep(request.request, translation: direct, explanation: explanation) }
+        show(translation: direct, explanation: explanation)
+    }
+
+    private func show(translation: String, explanation: String) {
+        selectedTranslation = translation
         contextExplanation = explanation
         status = .ready
         task = nil
@@ -205,6 +215,14 @@ final class SelectionTranslationCoordinator {
         request = nil
         failureCode = nil
         fillSavedEntry()
+    }
+
+    /// A failure to keep the answer only means that it is asked for again.
+    private func keep(_ request: ContextAnalysisRequest, translation: String, explanation: String) {
+        guard let answers, SelectionAnswer.find(SelectionAnswer.key(for: request), in: answers) == nil else { return }
+        let answer = SelectionAnswer(request: request, translation: translation, explanation: explanation)
+        answers.insert(answer)
+        do { try answers.save() } catch { answers.delete(answer) }
     }
 
     func fail(token: UUID, previewID: UUID, message: String, code: ContextAnalysisError = .invalidOutput) {
@@ -216,7 +234,8 @@ final class SelectionTranslationCoordinator {
         reportFailure(message, code: code)
     }
 
-    private func begin(service: any ContextAnalysisServing) {
+    /// Without a service only what the device already has is used.
+    private func begin(service: (any ContextAnalysisServing)?) {
         failureCode = nil
         guard let context = preview.context else {
             contextUnavailable = true
@@ -241,6 +260,14 @@ final class SelectionTranslationCoordinator {
             return
         } catch {
             reportFailure(ContextAnalysisError.unknown.userMessage, code: .unknown)
+            return
+        }
+        if let answers, let known = SelectionAnswer.find(SelectionAnswer.key(for: analysisRequest), in: answers) {
+            show(translation: known.translation, explanation: known.explanation)
+            return
+        }
+        guard let service else {
+            translateOnDevice()
             return
         }
         let snapshot = RequestSnapshot(token: analysisRequest.requestID,

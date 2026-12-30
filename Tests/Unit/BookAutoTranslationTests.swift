@@ -58,7 +58,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         -> (ModelContainer, LearningItem, ReadingVocabularyStore) {
         let container = try ModelContainer(for: LearningItem.self, DictionaryEntry.self,
             ReadVocabularyWord.self, ReadVocabularyBatch.self, UserActivityEvent.self,
-            SentenceTranslation.self, BookSentenceTranslation.self,
+            SentenceTranslation.self, BookSentenceTranslation.self, SelectionAnswer.self,
             configurations: ModelConfiguration(isStoredInMemoryOnly: true))
         let item = LearningItem(id: UUID(), title: "Story", mediaKind: "audio", mediaFilename: "",
                                 transcriptFilename: "story.txt", duration: 0, segments: [])
@@ -412,7 +412,7 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
             legacy.mainContext.insert(item); try legacy.mainContext.save()
         }
         let schema = Schema([LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self,
-            ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self])
+            ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self, SelectionAnswer.self])
         do {
             let upgraded = try ModelContainer(for: schema, configurations: ModelConfiguration(schema: schema, url: url))
             let item = try XCTUnwrap(upgraded.mainContext.fetch(FetchDescriptor<LearningItem>()).first)

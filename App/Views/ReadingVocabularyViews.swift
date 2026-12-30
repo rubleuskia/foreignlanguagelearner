@@ -156,6 +156,8 @@ struct VocabularyTranscriptView: View {
     var onReadingPlaceChanged: ((Int) -> Void)? = nil
     var item: LearningItem? = nil
     var sourceScope = "main"
+    /// Asked when a page reports itself visible: a text about to be replaced must not have its page translated and paid for.
+    var isShown: () -> Bool = { true }
     var autoTranslation: BookAutoTranslationCoordinator? = nil
     let selection: ReaderSelectionModel
     @State private var textIndex: VocabularyTextIndex?
@@ -177,7 +179,7 @@ struct VocabularyTranscriptView: View {
                                translatedSentences: autoTranslation?.translations ?? [],
                                autoTranslation: autoTranslation,
                                onPageVisible: { range, newVisit, lookahead in
-                                   if let item {
+                                   if let item, isShown() {
                                        autoTranslation?.pageVisible(range, document: document, item: item, scope: sourceScope,
                                            vocabulary: vocabulary, context: context, service: contextAnalysisService, newVisit: newVisit,
                                            lookahead: lookahead)
