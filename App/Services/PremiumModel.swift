@@ -93,7 +93,11 @@ final class PremiumModel {
             plans = try await store.plans(offer.products).sorted { $0.period == .year && $1.period != .year }
             if plans.isEmpty { loadFailed = true; message = message ?? AppLanguage.text("The App Store is unavailable now. Try again later.") }
         } catch where error.isCancellation { }
-        catch { loadFailed = true; message = error.interfaceText }
+        catch {
+            loadFailed = true; message = error.interfaceText
+            // The backend may have ended the session with this very answer.
+            signedIn = await backend.signedIn()
+        }
     }
 
     /// Brings the account up to date for the screens that only mention them; without an answer they say nothing new.

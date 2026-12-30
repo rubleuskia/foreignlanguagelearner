@@ -7,13 +7,20 @@ struct TranslationHelpView: View {
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey) private var cloudAnalysisEnabled = false
     @State private var account = AccountModel.shared
     @State private var cloudSession = true
+    @State private var premium = PremiumModel.shared
+    @State private var premiumLimit: LibraryLimit?
     /// Opens the phrase's own translation editor, when the help is shown from a phrase.
     var onEnterManually: (() -> Void)? = nil
 
-    private enum Step { case signIn, turnOn, ready }
+    enum Step: Equatable { case signIn, turnOn, ready, usedUp(ContextAnalysisError) }
+    static func step(signedIn: Bool, cloudAnalysis: Bool, allowance: LibraryAllowance?) -> Step {
+        if !signedIn { return .signIn }
+        if !cloudAnalysis { return .turnOn }
+        guard let allowance, let requests = allowance.modelRequests, requests.remaining <= 0 else { return .ready }
+        return .usedUp(allowance.premium ? .monthlyLimitReached : .trialExhausted)
+    }
     private var step: Step {
-        if account.profile.isGuest || !cloudSession { return .signIn }
-        return cloudAnalysisEnabled ? .ready : .turnOn
+        Self.step(signedIn: !account.profile.isGuest && cloudSession, cloudAnalysis: cloudAnalysisEnabled, allowance: premium.allowance)
     }
 
     var body: some View {
@@ -33,7 +40,11 @@ struct TranslationHelpView: View {
         .nativeForm()
         .navigationTitle(AppLanguage.text("How to get translations"))
         .navigationBarTitleDisplayMode(.inline)
-        .task(id: account.profile.id) { cloudSession = await account.hasCloudSession() }
+        .task(id: account.profile.id) {
+            cloudSession = await account.hasCloudSession()
+            await premium.refresh()
+        }
+        .premiumOfferSheet($premiumLimit) { }
         .guestTransferQuestion()
     }
 
@@ -68,6 +79,16 @@ struct TranslationHelpView: View {
                 heading("Everything is ready", systemImage: "checkmark.circle.fill")
                 Text(AppLanguage.text("Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask."))
                     .accessibilityIdentifier("translation-help.ready")
+            case .usedUp(let limit):
+                heading("The requests have run out", systemImage: "gauge.with.dots.needle.100percent")
+                Text(AppLanguage.text(limit.userMessage)).accessibilityIdentifier("translation-help.used-up")
+                if limit.needsPremium, premium.offered {
+                    Button { premiumLimit = .modelRequests } label: {
+                        WholeWords(AppLanguage.text("Get Premium")).frame(maxWidth: .infinity)
+                    }
+                    .nativePrimaryAction()
+                    .accessibilityIdentifier("translation-help.premium")
+                }
             }
         }
         .padding(.vertical, 6)

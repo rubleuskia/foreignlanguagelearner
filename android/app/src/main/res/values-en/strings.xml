@@ -74,7 +74,7 @@
     <string name="answered">Answered</string>
     <string name="answered_by_the_app_server">Answered by the app server</string>
     <string name="apple_language_pack">Apple language pack</string>
-    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own.</string>
+    <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own.</string>
     <string name="apply">Apply</string>
     <string name="apply_shift">Apply shift</string>
     <string name="archive_contains_duplicate_or_case_nfc_colliding_paths">Archive contains duplicate or case/NFC-colliding paths.</string>
@@ -1062,6 +1062,7 @@
     <string name="the_request_changed_refresh_its_status">The request changed. Refresh its status.</string>
     <string name="the_request_timed_out_try_again">The request timed out. Try again.</string>
     <string name="the_request_was_cancelled">The request was cancelled.</string>
+    <string name="the_requests_have_run_out">The requests have run out</string>
     <string name="the_result_has_expired_create_a_new_alignment">The result has expired. Create a new alignment.</string>
     <string name="the_saved_source_context_is_missing_or_no_longer_matches">The saved source context is missing or no longer matches this phrase.</string>
     <string name="the_selected_text_and_the_sentences_around_it_are_sent">The selected text and the sentences around it are sent through our server to OpenAI, which writes the translation, the explanation or the answer. You can turn this off in Settings at any time.</string>

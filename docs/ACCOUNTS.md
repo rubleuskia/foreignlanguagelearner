@@ -5,7 +5,7 @@
 - The first launch of the iOS app shows a screen with **Sign in with Apple**, **Sign in with Google** and **Continue as a guest**
   (`SignInWelcomeView`). It is shown once per device; a sign-out leads to the guest's library, not back to it.
 - Without signing in everything belongs to the **guest** profile.
-- On iOS the page of a catalog book, **Ask** in the reader and "How to get translations" offer a guest the same sign-in (`SignInSheet`). After a
+- On iOS the page of a catalog book, **Ask** in the reader and "How to get translations" offer a guest the same sign-in (`SignInSheet`). An account whose session has ended is offered "Sign in again" in Settings and on the Premium page. After a
   sign-in on the page of a book the catalog opens on that book again (`CatalogModel.bookToReturnTo`): a change of account rebuilds every screen.
 - Settings → **Account** → **Sign in with Google** or **Sign in with Apple** opens the provider's page in a system sheet (iOS) or a
   Chrome Custom Tab (Android). After sign-in the app reloads on that account's own data. There is no separate library or operator login.

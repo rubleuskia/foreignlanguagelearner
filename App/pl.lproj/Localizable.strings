@@ -1063,7 +1063,7 @@
 "2. Apple language pack" = "2. Pakiet językowy Apple";
 "Type the translation yourself on the phrase page. The phrase then joins practice at once." = "Wpisz tłumaczenie samodzielnie na stronie frazy. Fraza od razu trafi do ćwiczeń.";
 "3. Your own translation" = "3. Własne tłumaczenie";
-"Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own." = "Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zaloguj się, aby uzyskać tłumaczenie kontekstowe, lub wpisz własne.";
+"Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own." = "Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zobacz, jak uzyskać tłumaczenie, lub wpisz własne.";
 "Recall the original" = "Przypomnij sobie oryginał";
 "How is this said in the book? Say it to yourself, then press Check." = "Jak to brzmi w książce? Powiedz to sobie w myślach, a potem naciśnij „Sprawdź”.";
 "Did you remember it?" = "Udało się przypomnieć?";
@@ -1307,6 +1307,7 @@
 "Sign in to get translations with context" = "Zaloguj się, aby otrzymywać tłumaczenia z kontekstem";
 "One step is left: turn on contextual translation" = "Został jeden krok: włącz tłumaczenie z kontekstem";
 "Everything is ready" = "Wszystko gotowe";
+"The requests have run out" = "Żądania się skończyły";
 "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Tłumaczenie z kontekstem jest włączone. Podczas czytania zaznacz słowo lub zwrot i dotknij „Objaśnij” lub „Zapytaj”.";
 "Sign in to ask about sentences" = "Zaloguj się, aby pytać o zdania";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "Kopia zawiera karty słownika, poznane słowa, pozycje czytania i ustawienia. Nie zawiera tekstu książek ani nagrań.";

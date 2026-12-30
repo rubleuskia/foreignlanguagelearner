@@ -286,7 +286,7 @@
 "2. Apple language pack" = "2. Apple language pack";
 "Type the translation yourself on the phrase page. The phrase then joins practice at once." = "Type the translation yourself on the phrase page. The phrase then joins practice at once.";
 "3. Your own translation" = "3. Your own translation";
-"Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own." = "Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own.";
+"Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own." = "Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own.";
 "Recall the original" = "Recall the original";
 "How is this said in the book? Say it to yourself, then press Check." = "How is this said in the book? Say it to yourself, then press Check.";
 "Did you remember it?" = "Did you remember it?";
@@ -587,6 +587,7 @@
 "Sign in to get translations with context" = "Sign in to get translations with context";
 "One step is left: turn on contextual translation" = "One step is left: turn on contextual translation";
 "Everything is ready" = "Everything is ready";
+"The requests have run out" = "The requests have run out";
 "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask.";
 "Sign in to ask about sentences" = "Sign in to ask about sentences";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings.";

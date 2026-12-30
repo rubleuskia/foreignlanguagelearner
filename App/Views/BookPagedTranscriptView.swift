@@ -240,6 +240,7 @@ struct BookPagedTranscriptView: View {
                 } catch { /* A newer document or geometry superseded this layout. */ }
             }
             .onChange(of: reader.activeSegment) { _, _ in updateReveal() }
+            .onChange(of: reader.autoTranslation?.options.audioFirst) { _, _ in updateReveal() }
             .onChange(of: reader.audioSegment) { _, _ in followAudio() }
             .onChange(of: reader.followGeneration) { _, _ in followAudio(force: true) }
             .onChange(of: reader.following) { _, value in if value { followAudio(force: true) } }

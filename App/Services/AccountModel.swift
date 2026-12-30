@@ -8,7 +8,7 @@ import SwiftData
 final class ProfileSession {
     static let schema: [any PersistentModel.Type] = [LearningItem.self, DictionaryEntry.self, ReadVocabularyWord.self,
         ReadVocabularyBatch.self, UserActivityEvent.self, SentenceTranslation.self, BookSentenceTranslation.self,
-        SelectionAnswer.self]
+        SelectionAnswer.self, SentenceAnswer.self]
     let profileID: String
     let container: ModelContainer
     let readingVocabulary: ReadingVocabularyStore
@@ -140,7 +140,11 @@ final class AccountModel {
     func signIn(with provider: SignInProvider) async {
         guard !busy, filesAreStill() else { return }
         #if DEBUG
-        if AccountUIFixture.enabled { await signIn(identity: AccountUIFixture.identity(provider)); return }
+        if AccountUIFixture.enabled {
+            await signIn(identity: AccountUIFixture.identity(provider))
+            AccountUIFixture.signIns += 1
+            return
+        }
         #endif
         busy = true; message = nil; defer { busy = false }
         do {
@@ -222,6 +226,9 @@ final class AccountModel {
     /// False when the account is signed in locally but its cloud session ended (revoked or older than the refresh token).
     func hasCloudSession() async -> Bool {
         if profile.isGuest { return true }
+        #if DEBUG
+        if AccountUIFixture.sessionIsOpen { return true }
+        #endif
         return ((try? await cloud.credentialsSnapshot()) ?? nil) != nil
     }
 
@@ -353,6 +360,9 @@ final class AccountModel {
 #if DEBUG
 enum AccountUIFixture {
     static var enabled: Bool { ProcessInfo.processInfo.arguments.contains("--account-fixture") }
+    /// The fixture has no tokens, so its account looks like one whose session has ended. `--cloud-session-fixture` gives it a session.
+    static var sessionIsOpen: Bool { enabled && ProcessInfo.processInfo.arguments.contains("--cloud-session-fixture") }
+    @MainActor static var signIns = 0
     static func identity(_ provider: SignInProvider) -> AccountIdentity {
         AccountIdentity(provider: provider, subject: "ui-fixture", email: "fixture@example.com", name: "Fixture")
     }

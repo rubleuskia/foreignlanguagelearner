@@ -14,6 +14,8 @@ import SwiftData
 ///   catalog book that came with it: it stays closed until Premium is bought. The answers of
 ///   the stub backend reach `CatalogBookLock` as those of the real one do.
 /// - `--premium-used-fixture`: with one of the others, Premium is active from the start and most of its requests are used.
+/// - `--trial-exhausted-fixture`: with one of the others, no free requests are left.
+/// - `--session-ended-fixture`: with one of the others and `--account-fixture`, the first sign-in has ended; the second one lasts.
 /// - `--cloud-storage-fixture`: with one of the others, two own books are kept in the cloud and can be deleted from it.
 final class PremiumUIFixture: @unchecked Sendable {
     static let shared = PremiumUIFixture()
@@ -41,9 +43,10 @@ final class PremiumUIFixture: @unchecked Sendable {
         let premium = expires.map { $0 > .now } ?? false
         let limits = Self.limits
         let requests = Self.used ? 4_250 : 0
+        let free = Self.has("--trial-exhausted-fixture") ? limits.trialRequests : 40
         return LibraryAllowance(premium: premium, premiumExpiresAt: premium ? expires.map { Int($0.timeIntervalSince1970) } : nil,
             modelRequests: premium ? .init(limit: limits.premiumRequests, used: requests, remaining: limits.premiumRequests - requests)
-                : .init(limit: limits.trialRequests, used: 40, remaining: limits.trialRequests - 40),
+                : .init(limit: limits.trialRequests, used: free, remaining: limits.trialRequests - free),
             limits: limits,
             purchases: Self.has("--book-limit-fixture") ? nil : .init(appAccountToken: account, products: [PremiumProduct.yearly, PremiumProduct.monthly]))
     }
@@ -57,7 +60,10 @@ final class PremiumUIFixture: @unchecked Sendable {
 
     var backend: PremiumBackend {
         // With an open catalog of a guest the account is really absent until the sign-in.
-        PremiumBackend(signedIn: { !GuestCatalogUIFixture.enabled || !AccountModel.shared.profile.isGuest }, allowance: {
+        PremiumBackend(signedIn: {
+            if Self.has("--session-ended-fixture") { return AccountUIFixture.signIns > 1 }
+            return !GuestCatalogUIFixture.enabled || !AccountModel.shared.profile.isGuest
+        }, allowance: {
             if Self.has("--slow-premium-fixture") { try await Task.sleep(for: .seconds(5)) }
             return await self.answer()
         }, activate: { signed in

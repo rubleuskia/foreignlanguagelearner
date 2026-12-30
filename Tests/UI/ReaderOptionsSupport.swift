@@ -17,6 +17,7 @@ extension XCUIApplication {
         "reader.parallel-text.tap": "On tap",
         "reader.parallel-text.under": "Under the sentence",
         "reader.parallel-text.columns": "Two columns",
+        "reader.parallel-text.audio-first": "Audio first",
         "reader.parallel-text.prefetch": "Translate ahead",
     ]
 

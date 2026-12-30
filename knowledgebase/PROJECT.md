@@ -40,8 +40,8 @@ request. The selection dock shows the sentence translation as a third line and o
 "Ask" about the sentence: four fixed questions (Why this form?, Grammar, Other meanings,
 Say it simpler) and a free one go to the account backend (`POST /v1/sentence-questions`)
 within a per-person daily quota, with "Add to Dictionary with audio" and "Save answer"
-(the question and answer are appended to the entry's note; on iOS it sends no request). On iOS the answer about a selection is
-kept on the device (`SelectionAnswer`), and a request whose answer was lost is repeated with its idempotency key
+(the question and answer are appended to the entry's note; on iOS it sends no request). On iOS the answers about a selection
+and to a question are kept on the device (`SelectionAnswer`, `SentenceAnswer`), and a request whose answer was lost is repeated with its idempotency key
 (`PendingModelRequests`), so neither is paid for twice. On iOS a guest who taps "Ask" is offered to sign in.
 Vertical layout disables automatic work while retaining access to saved translations.
 Whole sentences support up to 1400 UTF-16 units (2800 for results); the

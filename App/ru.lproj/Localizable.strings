@@ -1039,7 +1039,7 @@
 "2. Apple language pack" = "2. Языковой пакет Apple";
 "Type the translation yourself on the phrase page. The phrase then joins practice at once." = "Введите перевод сами на странице фразы. После этого фраза сразу попадёт в тренировку.";
 "3. Your own translation" = "3. Свой перевод";
-"Apple Translate has no pack for this language pair on this device. Sign in for contextual translation or enter your own." = "На этом устройстве у Apple Translate нет пакета для этой пары языков. Войдите в аккаунт для перевода с контекстом или введите свой перевод.";
+"Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own." = "На этом устройстве у Apple Translate нет пакета для этой пары языков. Посмотрите, как получить перевод, или введите свой.";
 "Recall the original" = "Вспомните оригинал";
 "How is this said in the book? Say it to yourself, then press Check." = "Как это звучит в книге? Произнесите про себя и нажмите «Проверить».";
 "Did you remember it?" = "Вспомнили?";
@@ -1283,6 +1283,7 @@
 "Sign in to get translations with context" = "Войдите, чтобы получать переводы с учётом контекста";
 "One step is left: turn on contextual translation" = "Остался один шаг: включите перевод с учётом контекста";
 "Everything is ready" = "Всё готово";
+"The requests have run out" = "Запросы закончились";
 "Contextual translation is on. Select a word or a phrase while reading and tap Explain or Ask." = "Перевод с учётом контекста включён. Выделите слово или фразу в книге и нажмите «Разбор» или «Спросить».";
 "Sign in to ask about sentences" = "Войдите, чтобы задавать вопросы о предложениях";
 "A backup keeps dictionary cards, studied words, reading positions and settings. It does not contain book text or recordings." = "Копия хранит карточки словаря, изученные слова, позиции чтения и настройки. Текста книг и записей в ней нет.";
