@@ -10,6 +10,7 @@ struct DictionaryEntryPage: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.modelContext) private var context
     @Environment(\.contextAnalysisService) private var contextAnalysisService
+    @Environment(\.sentenceQuestionService) private var sentenceQuestionService
     @Environment(DictionaryTranslationCoordinator.self) private var coordinator
     @Query private var sourceItems: [LearningItem]
     @Bindable var entry: DictionaryEntry
@@ -33,6 +34,8 @@ struct DictionaryEntryPage: View {
     @State private var errorMessage: String?
     @State private var showingTranslationHelp = false
     @State private var premiumLimit: LibraryLimit?
+    @State private var question: SentenceQuestionRequest?
+    @State private var offersSignIn = false
     @FocusState private var focusedField: Field?
 
     private enum Field { case translation, sense, note }
@@ -60,6 +63,7 @@ struct DictionaryEntryPage: View {
                 translation.padding(.top, 4)
                 quote
                 breakdown
+                questions
                 notes
                 progress.padding(.top, 24)
             }
@@ -110,6 +114,8 @@ struct DictionaryEntryPage: View {
                     .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { showingTranslationHelp = false } } }
             }
         }
+        .sheet(item: $question) { SentenceQuestionView(request: $0) }
+        .sheet(isPresented: $offersSignIn) { QuestionSignInSheet() }
         .premiumOfferSheet($premiumLimit) {
             contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
         }
@@ -292,13 +298,20 @@ struct DictionaryEntryPage: View {
     @ViewBuilder private var quote: some View {
         if let contextText = entry.contextText {
             VStack(alignment: .leading, spacing: 4) {
-                Text(highlightedContext(contextText))
-                    .font(Theme.serif(.body))
-                    .lineSpacing(5)
-                    .foregroundStyle(Theme.readingText)
-                    .textSelection(.enabled)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("dictionary.source-context")
+                HStack(alignment: .top, spacing: 12) {
+                    Text(highlightedContext(contextText))
+                        .font(Theme.serif(.body))
+                        .lineSpacing(5)
+                        .foregroundStyle(Theme.readingText)
+                        .textSelection(.enabled)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .accessibilityIdentifier("dictionary.source-context")
+                    if let sentence = ContextSentenceExtractor.sentence(for: entry)?.text,
+                       SentenceQuestionRequest.canAsk(about: sentence) {
+                        AskAboutSentenceButton(identifier: "dictionary.ask") { ask(about: sentence) }
+                    }
+                }
                 row {
                     WholeWords(entry.sourceTitle).font(.footnote).foregroundStyle(Theme.textSecondary)
                         .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -394,7 +407,44 @@ struct DictionaryEntryPage: View {
         }
     }
 
-    // MARK: Notes and progress
+    // MARK: Questions, notes and progress
+
+    @ViewBuilder private var questions: some View {
+        if !entry.questions.isEmpty {
+            let own = ContextSentenceExtractor.sentence(for: entry)?.text
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Questions and answers").themeEyebrow().accessibilityAddTraits(.isHeader)
+                ForEach(entry.questions, id: \.self) { item in
+                    VStack(alignment: .leading, spacing: 6) {
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(item.question).font(.body.weight(.semibold)).foregroundStyle(Theme.textPrimary)
+                                .textSelection(.enabled)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("dictionary.question")
+                            Menu {
+                                Button("Delete", systemImage: "trash", role: .destructive) { forget(item) }
+                            } label: {
+                                Image(systemName: "ellipsis").foregroundStyle(Theme.textSecondary)
+                                    .frame(width: 44, height: 28).contentShape(Rectangle())
+                            }
+                            .accessibilityLabel(Text("More"))
+                            .accessibilityIdentifier("dictionary.question-more")
+                        }
+                        // The same word may have been asked about in another place of the book.
+                        if item.sentence != own {
+                            Text(item.sentence).font(Theme.serif(.subheadline)).foregroundStyle(Theme.textSecondary)
+                        }
+                        Text(item.answer).foregroundStyle(Theme.readingText)
+                            .textSelection(.enabled)
+                            .accessibilityIdentifier("dictionary.answer")
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .padding(.vertical, 16)
+            .themeHairline()
+        }
+    }
 
     @ViewBuilder private var notes: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -520,6 +570,22 @@ struct DictionaryEntryPage: View {
     }
 
     // MARK: Actions
+
+    private func ask(about sentence: String) {
+        playback.close()
+        openedAudioIdentity = nil
+        guard !sentenceQuestionService.needsSignIn else { offersSignIn = true; return }
+        let entry = entry
+        question = SentenceQuestionRequest(
+            sentence: sentence, selectedText: SentenceQuestionRequest.isWhole(entry.text, of: sentence) ? nil : entry.text,
+            sourceLanguage: entry.sourceLanguageCode, targetLanguage: entry.targetLanguageCode, subject: .entry(entry),
+            audio: { PhraseAudioRequest(entry: entry, items: $0, mode: entry.phraseAudioStart == nil ? .selection : .sentence) })
+    }
+
+    private func forget(_ question: SavedQuestion) {
+        entry.questions.removeAll { $0 == question }
+        do { try context.save() } catch { context.rollback(); errorMessage = error.interfaceText }
+    }
 
     private func beginEditing() {
         playback.close()

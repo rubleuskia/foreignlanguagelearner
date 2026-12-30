@@ -86,40 +86,83 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertLessThanOrEqual(translation.frame.maxY, add.frame.minY)
     }
 
-    @MainActor func testTheAnswerIsPlainTextOnTheScreenAndInTheNote() {
-        let app = selectAWord("--sentence-question-fixture")
+    /// "Ask" stands beside the sentence in the open card.
+    @MainActor private func tapAsk(_ app: XCUIApplication) {
         let ask = app.buttons["reader.selection.ask"]
-        XCTAssertTrue(ask.waitForExistence(timeout: 5))
+        if !ask.exists { app.buttons["reader.selection.explain"].tap() }
+        XCTAssertTrue(ask.wait(for: \.isHittable, toEqual: true, timeout: 5))
+        ask.waitUntilStill()
         ask.tap()
-        XCTAssertEqual(app.staticTexts["ask.sentence"].firstMatch.label, sentence)
-        let chip = app.buttons["ask.chip.grammar"]
+    }
+
+    /// Asks about grammar and saves the answer with the phrase; returns the answer.
+    @MainActor private func askAndSave(_ app: XCUIApplication) -> String {
+        let save = app.buttons["ask.save"], chip = app.buttons["ask.chip.grammar"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.waitUntilStill()
         chip.tap()
         let answer = app.staticTexts["ask.answer"]
         for _ in 0..<4 where !answer.waitForExistence(timeout: 1) { app.swipeUp() }
-        let plain = "Здесь глагол стоит в прошедшем времени, потому что действие уже завершилось:\n• czytał — читал"
-        XCTAssertEqual(answer.label, plain)
-        // One text: two of them beside each other were two columns on a narrow screen.
-        let footer = app.staticTexts.matching(identifier: "ask.footer")
-        for _ in 0..<3 where !footer.firstMatch.exists { app.swipeUp() }
-        XCTAssertEqual(footer.count, 1)
-        XCTAssertEqual(footer.firstMatch.label, "Answered by the app server · 29 of 30 questions left today")
-        let save = app.buttons["ask.save-answer"]
+        let text = answer.label
         for _ in 0..<4 where !(save.exists && save.isHittable) { app.swipeUp() }
+        XCTAssertEqual(save.label, "Add to Dictionary with answer")
         attach(app, "Answer")
         save.waitUntilStill()
         save.tap()
-        XCTAssertTrue(app.buttons["Answer saved"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Saved in Dictionary"].waitForExistence(timeout: 5))
+        XCTAssertFalse(save.isEnabled)
+        return text
+    }
+
+    /// The answer is saved with the word it was asked about, the card under the sheet knows it at once, and the dictionary shows
+    /// the answer apart from the note and takes another question.
+    @MainActor func testAnAnswerIsSavedWithTheWordAndSeenInTheDictionary() {
+        let app = selectAWord("--sentence-question-fixture", "--selection-translation-fixture")
+        let word = app.staticTexts["reader.selection.text"].label
+        XCTAssertFalse(app.buttons["reader.selection.ask"].exists, "The closed card has no question")
+        tapAsk(app)
+        XCTAssertEqual(app.staticTexts["ask.sentence"].firstMatch.label, sentence)
+        let plain = "Здесь глагол стоит в прошедшем времени, потому что действие уже завершилось:\n• czytał — читал"
+        XCTAssertEqual(askAndSave(app), plain)
+        // One text: two of them beside each other were two columns on a narrow screen.
+        let footer = app.staticTexts.matching(identifier: "ask.footer")
+        for _ in 0..<3 where !footer.firstMatch.exists { app.swipeDown() }
+        XCTAssertEqual(footer.count, 1)
+        XCTAssertEqual(footer.firstMatch.label, "Answered by the app server · 29 of 30 questions left today")
         app.buttons["Close"].tap()
+        let add = app.buttons["reader.selection.add"]
+        XCTAssertTrue(add.wait(for: \.label, toEqual: "In Dictionary", timeout: 5))
+        XCTAssertFalse(add.isEnabled)
+        XCTAssertEqual(app.staticTexts["reader.selection.translation"].label, "Кот")
+        attach(app, "Card after saving")
+        app.buttons["reader.selection.close"].tap()
         app.navigationBars.buttons.firstMatch.tap()
         app.selectTab("Dictionary")
-        let entry = app.buttons["dictionary.entry.\(sentence)"]
+        XCTAssertFalse(app.buttons["dictionary.entry.\(sentence)"].exists, "Nobody saved the sentence")
+        let entry = app.buttons["dictionary.entry.\(word)"]
         XCTAssertTrue(entry.waitForExistence(timeout: 5))
         entry.tap()
-        let note = app.descendants(matching: .any)["dictionary.note-editor"].firstMatch
-        for _ in 0..<6 where !note.exists { app.swipeUp() }
-        XCTAssertTrue((note.value as? String)?.hasSuffix("A: \(plain)") ?? false, "\(String(describing: note.value))")
+        let answer = app.staticTexts["dictionary.answer"]
+        for _ in 0..<6 where !(answer.exists && answer.isHittable) { app.swipeUp() }
+        attach(app, "Questions and answers")
+        XCTAssertEqual(answer.label, plain)
+        XCTAssertEqual(app.staticTexts["dictionary.question"].label, "Grammar")
+        let ask = app.buttons["dictionary.ask"]
+        for _ in 0..<6 where !(ask.exists && ask.isHittable) { app.swipeDown() }
+        ask.tap()
+        XCTAssertEqual(app.staticTexts["ask.sentence"].firstMatch.label, sentence)
+        let other = app.buttons["ask.chip.simpler"]
+        XCTAssertTrue(other.waitForExistence(timeout: 5))
+        other.waitUntilStill()
+        other.tap()
+        let save = app.buttons["ask.save"]
+        for _ in 0..<5 where !(save.waitForExistence(timeout: 1) && save.isHittable && save.isEnabled) { app.swipeUp() }
+        save.tap()
+        XCTAssertTrue(app.buttons["Saved in Dictionary"].waitForExistence(timeout: 5))
+        app.buttons["Close"].tap()
+        let questions = app.staticTexts.matching(identifier: "dictionary.question")
+        for _ in 0..<6 where questions.count < 2 { app.swipeUp() }
+        XCTAssertEqual(questions.count, 2)
     }
 
     /// The first three lines of a passage used to end before the phrase.
@@ -168,7 +211,7 @@ final class PhraseInContextFlowTests: XCTestCase {
 
     @MainActor func testASignedOutLearnerIsShownHowToGetAnAnswer() {
         let app = selectAWord("--signed-out-fixture")
-        app.buttons["reader.selection.ask"].tap()
+        tapAsk(app)
         XCTAssertTrue(app.staticTexts["Sign in to ask about sentences"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["account.google"].exists)
         attach(app, "Sign in to ask")
@@ -180,7 +223,7 @@ final class PhraseInContextFlowTests: XCTestCase {
     @MainActor func testTheSameQuestionAskedAgainShowsTheKeptAnswer() {
         let app = selectAWord("--sentence-question-fixture")
         func ask() -> String {
-            app.buttons["reader.selection.ask"].tap()
+            tapAsk(app)
             let chip = app.buttons["ask.chip.grammar"]
             XCTAssertTrue(chip.waitForExistence(timeout: 5))
             chip.waitUntilStill()
@@ -217,7 +260,7 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(question.waitForExistence(timeout: 5))
         question.buttons["Not now"].tap()
         XCTAssertTrue(question.waitForNonExistence(timeout: 5))
-        app.buttons["reader.selection.ask"].tap()
+        tapAsk(app)
         let chip = app.buttons["ask.chip.grammar"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.waitUntilStill()
@@ -308,15 +351,17 @@ final class PhraseInContextFlowTests: XCTestCase {
 
     @MainActor func testAUsedUpTrialOffersPremiumForAQuestion() {
         let app = selectAWord("--trial-exhausted-fixture", "--premium-fixture")
-        app.buttons["reader.selection.ask"].tap()
+        app.buttons["reader.selection.explain"].tap()
+        XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
+        app.buttons["premium.done"].tap()
+        tapAsk(app)
         let chip = app.buttons["ask.chip.grammar"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         chip.waitUntilStill()
         chip.tap()
-        XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
-        app.buttons["premium.done"].tap()
         let offer = app.buttons["ask.premium"]
-        XCTAssertTrue(offer.waitForExistence(timeout: 5))
+        XCTAssertTrue(offer.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.staticTexts["premium.limit"].exists, "The page has already opened by itself for the explanation")
         offer.waitUntilStill()
         XCTAssertTrue(app.staticTexts["ask.error"].isHittable, "The answer is brought into view without a swipe")
         attach(app, "A refused question in view")

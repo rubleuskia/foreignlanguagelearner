@@ -12,8 +12,8 @@ unfolds from the card of another.
 - **One card instead of a dock and a sheet.** "Explain in context" makes the card grow upwards to the navigation bar at
   most. The word, its actions and "Add to Dictionary" keep their places, so the learner does not lose the word while
   reading about it. The separate explanation sheet is gone.
-- **Actions stand by what they act on.** Listen and copy at the top belong to the phrase; copying the sentence and
-  asking about it are at the bottom.
+- **Actions stand by what they act on.** Listen and copy at the top belong to the phrase; asking about the sentence
+  stands beside the sentence, so it is in the open card only. Opening the card may cost a request; the owner accepted that.
 - **There is no Sentence button.** The translation of the sentence is on the card when the page has it.
 - **The words beside the selection are on the card** and extend it with a tap: easier to hit than a word in the text.
 - **Another selection closes the explanation.** An explanation may be paid, so only the learner's tap asks for one.

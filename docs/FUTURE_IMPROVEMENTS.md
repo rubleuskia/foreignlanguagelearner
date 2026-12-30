@@ -171,3 +171,10 @@ iOS got a first screen with sign-in, the catalog instead of the Built-in library
 Ask, "How to get translations" with one next step, the catalog for guests (`GET /v1/catalog/public-books`) with the sign-in on the page of a book,
 and the line about the free books left (`docs/IOS_FEEDBACK_2026-12-25.md`). Android still has the former screens. The strings are already in its
 resources, generated from the iOS ones; port the screens together with their tests.
+
+### Android: the selection card and saved answers of iOS (2026-12-30)
+
+iOS has one card for a selection with the explanation inside it, answers saved with the phrase (`details.questions` of the dictionary file,
+which Android ignores and does not write back), and a ⋮ menu cut down to the files of own books and the tutorial of catalog books
+([decision](../knowledgebase/decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)). Android keeps its dock and sheet,
+puts answers into the note of the sentence and compares phrases exactly. Port `questions` first: an Android backup restored on iOS has no answers.

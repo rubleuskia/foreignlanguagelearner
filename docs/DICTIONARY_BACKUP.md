@@ -34,6 +34,7 @@ Restore replaces matching saved states, settings, cached explanations and the tr
 - Meaning in context: word explanations, overall phrase translation and analysis date.
 - Preferred meaning and personal note.
 - Legacy word-help items, cached Polish definitions and their update dates, even though the old UI is no longer shown.
+- Questions about the phrase with their answers and sentences (`details.questions`; written by iOS, ignored by Android; absent when there are none, and then a restore keeps the local ones).
 - Source book IDs/title, local source ID, track ID, cue index and phrase audio start/end.
 - Translation status/error metadata. On restoration, a usable translation becomes ready; interrupted translation requests become pending rather than remaining stuck in progress.
 - Existing app/OS and lookup diagnostic metadata.

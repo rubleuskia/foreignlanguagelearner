@@ -52,11 +52,12 @@ final class SelectionTranslationCoordinator {
     /// Saving never waits for translation. The phrase is stored at once with its
     /// source sentence; a contextual result (already available, in flight, or
     /// requested now) fills it in, and on-device translation is the fallback
-    /// when contextual translation is not configured or fails. With `requests` off no request is sent for the phrase:
-    /// it gets a translation the device already has, or the on-device one.
+    /// when contextual translation is not configured or fails.
     func saveToDictionary(context: ModelContext, service: any ContextAnalysisServing,
-                          translator: DictionaryTranslationCoordinator? = nil, requests: Bool = true) {
-        guard savedEntryID == nil else { return }
+                          translator: DictionaryTranslationCoordinator? = nil) {
+        // The entry may have been deleted in the dictionary since.
+        if let id = savedEntryID, Self.entry(id, in: context) != nil { return }
+        savedEntryID = nil
         answers = context
         errorMessage = nil
         let itemID = preview.sourceItemID
@@ -84,13 +85,21 @@ final class SelectionTranslationCoordinator {
             Task { await DiagnosticLog.shared.record(.init(event: "dictionary_save_failed", error: .persistence)) }
             return
         }
+        fill(entry, context: context, service: service, translator: translator)
+    }
+
+    /// Gives a saved entry the translation of this phrase: the one the device has, or one that is requested now.
+    func fill(_ entry: DictionaryEntry, context: ModelContext, service: any ContextAnalysisServing,
+              translator: DictionaryTranslationCoordinator? = nil) {
+        answers = context
         saveContext = context
         self.translator = translator
         savedEntryID = entry.id
+        if status == .ready, !entry.hasTranslation { fillSavedEntry() }
         switch status {
         case .ready, .preparing, .translating: break
         case .failed: translateOnDevice()
-        case .idle: begin(service: requests ? service : nil)
+        case .idle: begin(service: service)
         }
     }
 
@@ -234,8 +243,7 @@ final class SelectionTranslationCoordinator {
         reportFailure(message, code: code)
     }
 
-    /// Without a service only what the device already has is used.
-    private func begin(service: (any ContextAnalysisServing)?) {
+    private func begin(service: any ContextAnalysisServing) {
         failureCode = nil
         guard let context = preview.context else {
             contextUnavailable = true
@@ -264,10 +272,6 @@ final class SelectionTranslationCoordinator {
         }
         if let answers, let known = SelectionAnswer.find(SelectionAnswer.key(for: analysisRequest), in: answers) {
             show(translation: known.translation, explanation: known.explanation)
-            return
-        }
-        guard let service else {
-            translateOnDevice()
             return
         }
         let snapshot = RequestSnapshot(token: analysisRequest.requestID,

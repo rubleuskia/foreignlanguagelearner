@@ -1,6 +1,5 @@
 import SwiftData
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct BookReaderView: View {
     enum ReadingMode: String, CaseIterable, Identifiable {
@@ -31,8 +30,6 @@ struct BookReaderView: View {
     @State private var lastSavedPosition = 0.0
     @State private var followGeneration = 0
     @State private var autoTranslation = BookAutoTranslationCoordinator()
-    @State private var choosingWordTimings = false
-    @State private var updatingWordTimings = false
     @State private var openedRevision = ""
     @State private var selecting = false
     @State private var showAudioTip = false
@@ -42,7 +39,6 @@ struct BookReaderView: View {
     @State private var tour = GuidedTour()
     @State private var readerWidth: CGFloat = 0
     private var isTutorialBook: Bool { item.builtinLibraryID == GuidedTour.bookID && item.hasText }
-    private let timingUpdates = WordTimingUpdateService()
 
     private var activeTrack: LearningTrack? { item.tracks.first { $0.id == playback.activeTrackID } }
     private var displayedDocument: TranscriptDocument? {
@@ -60,7 +56,7 @@ struct BookReaderView: View {
     var body: some View {
         VStack(spacing: 0) {
             if !compactPlayer && item.hasText && activeTrack?.alignmentStatus.hasTimedTranscript != true {
-                Text("Read and listen independently. Add synchronization from the ⋮ menu to follow the recording.")
+                Text("Read and listen independently: the text of this book does not follow the recording.")
                     .font(.caption).foregroundStyle(Theme.textSecondary).padding(.horizontal, 24).padding(.vertical, 8)
             }
             transcriptContent
@@ -73,7 +69,7 @@ struct BookReaderView: View {
             VStack(spacing: 0) {
                 if item.hasText { ReaderTranslationStatus(coordinator: autoTranslation) }
                 OnboardingTip(step: showAudioTip ? .synchronization : .reading,
-                    allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil && !updatingWordTimings
+                    allowed: !compactPlayer && item.hasText && !selecting && selection.selection == nil
                         && !tour.isRunning && !isTutorialBook)
                     .id(showAudioTip)
             }
@@ -89,20 +85,12 @@ struct BookReaderView: View {
                     ReaderDisplayMenu(translation: item.hasText ? autoTranslation : nil, readerWidth: readerWidth)
                     ReadingActionsMenu(item: item, chapterScope: activeTrack.map { .track($0.id) })
                     BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() },
-                        onUpdatePhraseAudio: { choosingWordTimings = true },
-                        isUpdatingPhraseAudio: updatingWordTimings, showsReadingControls: false,
-                        showTutorial: { selection.clear(); tour.restart() })
+                        showTutorial: item.isOwnBook ? nil : { selection.clear(); tour.restart() })
                 }
-                .tourSteps([.display, .complete, .resources])
+                .tourSteps([.display, .complete] + (item.isOwnBook ? [] : [.resources]))
             }
         }
         .guidedTour(tour, selection: selection, startsByItself: isTutorialBook)
-        .fileImporter(isPresented: $choosingWordTimings, allowedContentTypes: [.zip]) { result in
-            switch result {
-            case .success(let url): updateWordTimings(from: url)
-            case .failure(let error): message = error.interfaceText
-            }
-        }
         .onAppear {
             autoTranslation.open(itemID: item.id)
             openedRevision = item.resourceRevision
@@ -398,32 +386,6 @@ struct BookReaderView: View {
         catch {
             guard !Task.isCancelled else { return }
             fullTextError = error.interfaceText
-        }
-    }
-
-    private func updateWordTimings(from url: URL) {
-        updatingWordTimings = true
-        let tracks = item.tracks
-        let directory = MediaImportService.directory(for: item.id)
-        Task {
-            do {
-                let prepared = try await timingUpdates.prepare(archiveURL: url, tracks: tracks, directory: directory)
-                do {
-                    let entries = try context.fetch(FetchDescriptor<DictionaryEntry>())
-                    let updated = try WordTimingUpdateCommit.apply(prepared, to: item, entries: entries) { try context.save() }
-                    trackDocuments.removeAll()
-                    await loadTrackTranscript()
-                    selection.reset()
-                    message = AppLanguage.format("Phrase audio updated. Chapters: %d, saved phrases: %d. Words without usable timings still play their context.",
-                                                 prepared.filenames.count, updated)
-                } catch {
-                    try? FileManager.default.removeItem(at: prepared.directory)
-                    throw error
-                }
-            } catch {
-                message = error.interfaceText
-            }
-            updatingWordTimings = false
         }
     }
 

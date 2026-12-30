@@ -109,7 +109,7 @@ extension View {
         alert("Tutorial skipped", isPresented: isPresented) {
             Button("OK") {}
         } message: {
-            Text("To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.")
+            Text("To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book from the catalog.")
         }
     }
 }
@@ -133,7 +133,7 @@ struct OnboardingGuideView: View {
         List {
             Section("Start with any book") {
                 Text("Add a recording together with its text, only a TXT, or only an audio file. You can read with text alone or listen with audio alone.")
-                Text("Use the book’s ⋮ menu to add missing files or replace current ones. Text and audio work independently until you add a compatible synchronization package.")
+                Text("Use the ⋮ menu of your own book to add missing files or replace current ones. They work independently; for text that follows the recording, add a new book with + → Audio and text.")
             }
             ForEach(OnboardingStep.allCases, id: \.rawValue) { step in Section(AppLanguage.text(step.title)) { Text(AppLanguage.text(step.message)) } }
             Section("Translation") {

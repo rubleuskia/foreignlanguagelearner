@@ -211,7 +211,7 @@ final class InterfaceLanguageTests: XCTestCase {
 final class ImportErrorLanguageTests: XCTestCase {
     private static let sources = ["Services/TranscriptParser", "Services/VocabularyImportPreview", "Services/MediaImportService",
         "Services/BookImportService", "Services/BookManifest", "Services/BookResourceUpdateService", "Services/BookCoverService",
-        "Services/WordAudioTiming", "Services/WordTimingUpdateService", "Services/CloudAlignmentFiles",
+        "Services/WordAudioTiming", "Services/CloudAlignmentFiles",
         "Views/ImportItemView", "Views/BookImportWizard"]
 
     /// Reads the messages from the source, so a new one without a translation fails here.
@@ -242,9 +242,7 @@ final class ImportErrorLanguageTests: XCTestCase {
         try Data("This is not an archive".utf8).write(to: url)
         var messages: [String] = []
         do { _ = try await BookImportService().previewArchive(url) } catch { messages.append(error.localizedDescription) }
-        do { _ = try await WordTimingUpdateService().prepare(archiveURL: url, tracks: [], directory: url) }
-        catch { messages.append(error.localizedDescription) }
-        XCTAssertEqual(messages, ["Файл не является ZIP-архивом.", "Файл не является ZIP-архивом."])
+        XCTAssertEqual(messages, ["Файл не является ZIP-архивом."])
     }
 
     /// R3-IOS1-03: the archive opens, but a file inside it cannot be unpacked.
@@ -263,8 +261,6 @@ final class ImportErrorLanguageTests: XCTestCase {
         for index in 60..<2_000 { bytes[index] = 0xFF }
         try bytes.write(to: url)
         do { _ = try await BookImportService().previewArchive(url); XCTFail("A damaged file was accepted") }
-        catch { XCTAssertEqual(error.localizedDescription, "Файл manifest.json в архиве повреждён: не совпала контрольная сумма.") }
-        do { _ = try await WordTimingUpdateService().prepare(archiveURL: url, tracks: [], directory: url); XCTFail("A damaged file was accepted") }
         catch { XCTAssertEqual(error.localizedDescription, "Файл manifest.json в архиве повреждён: не совпала контрольная сумма.") }
     }
 

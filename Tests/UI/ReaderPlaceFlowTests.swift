@@ -283,7 +283,7 @@ final class ReaderPlaceFlowTests: XCTestCase {
     @MainActor private func expectWholeDock(in app: XCUIApplication) {
         let dock = app.descendants(matching: .any)["reader.selection.dock"].firstMatch
         XCTAssertTrue(dock.waitForExistence(timeout: 5))
-        let actions = ["add", "explain", "listen", "ask", "copy", "copy-sentence"].map { app.buttons["reader.selection.\($0)"] }
+        let actions = ["add", "explain", "listen", "copy"].map { app.buttons["reader.selection.\($0)"] }
         XCTAssertTrue(actions[2].waitForExistence(timeout: 5))
         dock.waitUntilStill()
         capture(app, "Selection dock")

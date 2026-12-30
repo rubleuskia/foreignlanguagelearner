@@ -61,7 +61,6 @@
 "No timed transcript for this track" = "Brak zsynchronizowanej transkrypcji dla tej ścieżki";
 "Open Full text to read the book without synchronized timing." = "Otwórz pełny tekst, aby czytać bez synchronizacji z audio.";
 "This transcript has no timestamps. You can read and save phrases; synchronized scrolling requires SRT or WebVTT." = "Ta transkrypcja nie ma znaczników czasu. Możesz czytać i zapisywać frazy; synchronizacja z audio wymaga SRT lub WebVTT.";
-"Read and listen independently. Add synchronization from the ⋮ menu to follow the recording." = "Czytaj i słuchaj osobno. Aby podążać za nagraniem, dodaj synchronizację z menu ⋮.";
 "Could not mark read" = "Nie udało się oznaczyć jako przeczytane";
 "Mark read" = "Oznacz jako przeczytane";
 "Could not count words · Retry" = "Nie udało się policzyć słów · Ponów";
@@ -393,7 +392,6 @@
 "The language is locked after marking a text read." = "Po oznaczeniu tekstu jako przeczytanego nie można zmienić języka książki.";
 "The transcript changed. Select the text again." = "Transkrypcja się zmieniła. Zaznacz frazę ponownie.";
 "Could not save audio boundaries. Please try again." = "Nie udało się zapisać granic audio. Spróbuj ponownie.";
-"Synchronization requires a complete package with a manifest, text and audio." = "Synchronizacja wymaga pełnego pakietu z manifestem, tekstem i audio.";
 "The new text replaces the current text and resets its reading position, completion and synchronization. Saved phrases, translations and studied words stay. Audio links on saved phrases will be cleared." = "Nowy tekst zastąpi bieżący i zresetuje pozycję czytania, oznaczenia przeczytania i synchronizację. Frazy, tłumaczenia i przerobione słowa zostaną zachowane; powiązania fraz z audio zostaną usunięte.";
 "This replaces the entire audio track set. Book text and saved phrases stay. Playback starts from the beginning; synchronization, chapter completion and old phrase audio links are cleared." = "Wszystkie ścieżki audio zostaną zastąpione. Tekst książki i frazy zostaną zachowane. Odtwarzanie zacznie się od początku; synchronizacja, oznaczenia rozdziałów i stare powiązania fraz z audio zostaną usunięte.";
 "Audio and text must match this book. Track identities and manual audio boundaries stay; old phrase cue links are cleared because subtitle segmentation may change." = "Audio i tekst muszą pasować do tej książki. Identyfikatory ścieżek i ręczne granice audio zostaną zachowane; stare powiązania fraz z napisami zostaną usunięte, bo podział napisów może się zmienić.";
@@ -504,19 +502,7 @@
 "Track text ranges must be contiguous half-open ranges." = "Zakresy tekstu ścieżek muszą następować po sobie bez przerw i nakładania.";
 "Track text ranges must cover the full transcript." = "Zakresy tekstu ścieżek muszą obejmować cały tekst.";
 "Transcript does not match textMapping hash and word count." = "Tekst nie zgadza się z sumą kontrolną i liczbą słów w manifeście.";
-"Choose a book ZIP under 4 GiB." = "Wybierz ZIP z książką mniejszy niż 4 GiB.";
-"Choose a book ZIP containing word timings." = "Wybierz ZIP z książką zawierający czasy słów.";
-"This archive has different tracks from the open book." = "Ścieżki w archiwum różnią się od ścieżek otwartej książki.";
-"Missing word timings or local subtitles for track %@." = "Brak czasów słów lub napisów książki dla ścieżki %@.";
-"This archive's word timings belong to different audio (track %@)." = "Czasy słów w archiwum dotyczą innego audio (ścieżka %@).";
-"This book archive has no word timings." = "To archiwum książki nie zawiera czasów słów.";
-"Missing or oversized timing data." = "Brak danych o czasach słów albo są za duże.";
-"Timing data exceeds its size limit." = "Dane o czasach słów są za duże.";
-"Damaged timing data in ZIP." = "Dane o czasach słów w ZIP są uszkodzone.";
 "The book is no longer in the library." = "Tej książki nie ma już w bibliotece.";
-"Choose a synchronized book package with the same audio tracks in the same order." = "Wybierz pakiet z synchronizacją, w którym są te same ścieżki audio w tej samej kolejności.";
-"The package text differs from this book. Replace the text separately before adding synchronization." = "Tekst pakietu różni się od tekstu książki. Najpierw osobno zastąp tekst, potem dodaj synchronizację.";
-"Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Audio „%@” się różni. Wybierz pakiet utworzony z obecnych nagrań w pokazanej kolejności.";
 "The text and audio of a YouTube video cannot be replaced." = "Tekstu i dźwięku wideo z YouTube nie można zastąpić.";
 "A recovered library record is missing its resource update %@." = "Brakuje plików aktualizacji %@ odzyskanej książki.";
 "A recovered library record is missing its book files. Keep the database for repair." = "Brakuje plików odzyskanej książki. Nie usuwaj danych aplikacji, aby można ją było naprawić.";
@@ -850,9 +836,7 @@
 "This book has no dictionary phrases." = "W słowniku nie ma fraz z tej książki.";
 
 // Reader selection dock
-"Ask about its grammar, words or meaning." = "Zapytaj o gramatykę, słowa lub sens zdania.";
 "Hide the breakdown" = "Zwiń analizę";
-"Copy the sentence" = "Kopiuj zdanie";
 "Add this word to the selection" = "Dodaj to słowo do zaznaczenia";
 "Tap a neighbouring word or drag a handle to extend." = "Stuknij sąsiednie słowo lub przeciągnij uchwyt, aby rozszerzyć.";
 "Clear selection" = "Wyczyść zaznaczenie";
@@ -1307,7 +1291,6 @@
 "Start here" = "Zacznij tutaj";
 "Show tutorial" = "Pokaż samouczek";
 "Tutorial skipped" = "Samouczek pominięty";
-"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "Aby przejść go ponownie, stuknij „Zresetuj wskazówki” w Ustawienia → Pomoc i samouczek albo „Pokaż samouczek” w menu ⋮ otwartej książki.";
 "Turn on cloud analysis to use contextual translation." = "Aby korzystać z tłumaczenia kontekstowego, włącz analizę w chmurze.";
 "Sign in to your account to use contextual translation." = "Aby korzystać z tłumaczenia kontekstowego, zaloguj się na konto.";
 
@@ -1369,3 +1352,21 @@
 "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Nagranie: MP3, M4A lub WAV, jeden lub kilka plików w kolejności nazw. Tekst: TXT lub EPUB. Nagranie musi odpowiadać tekstowi.";
 "You have no books in the cloud." = "Nie masz książek w chmurze.";
 "TXT or EPUB · MP3, M4A, WAV or audio ZIP" = "TXT lub EPUB · MP3, M4A, WAV lub ZIP z audio";
+"Apple Translation is not available. Explain in context translates it with its context." = "Tłumaczenie Apple jest niedostępne. „Objaśnienie w kontekście” przetłumaczy z uwzględnieniem kontekstu.";
+"Add to Dictionary with answer" = "Dodaj do słownika z odpowiedzią";
+"Saved in Dictionary" = "Zapisano w słowniku";
+"Questions and answers" = "Pytania i odpowiedzi";
+"Read and listen independently: the text of this book does not follow the recording." = "Czytaj i słuchaj osobno: tekst tej książki nie podąża za nagraniem.";
+"The ⋮ button at the top: take this tutorial again." = "Przycisk ⋮ u góry: przejdź ten samouczek jeszcze raz.";
+"Get a translation that takes the surrounding text into account, with grammar notes. There you can also ask about the sentence." = "Tłumaczenie uwzględniające otaczający tekst, z uwagami o gramatyce. Tam możesz też zapytać o zdanie.";
+"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book from the catalog." = "Aby przejść go ponownie, stuknij „Zresetuj wskazówki” w Ustawienia → Pomoc i samouczek albo „Pokaż samouczek” w menu ⋮ otwartej książki z katalogu.";
+"Use the ⋮ menu of your own book to add missing files or replace current ones. They work independently; for text that follows the recording, add a new book with + → Audio and text." = "W menu ⋮ własnej książki możesz dodać brakujące pliki lub zastąpić obecne. Działają niezależnie; aby tekst podążał za nagraniem, dodaj nową książkę przez + → „Nagranie i tekst”.";
+"Synchronization requires a complete package with a manifest, text and audio." = "Synchronizacja wymaga pełnego pakietu z manifestem, tekstem i audio.";
+"Choose a book ZIP containing word timings." = "Wybierz ZIP z książką zawierający czasy słów.";
+"This archive has different tracks from the open book." = "Ścieżki w archiwum różnią się od ścieżek otwartej książki.";
+"Missing word timings or local subtitles for track %@." = "Brak czasów słów lub napisów książki dla ścieżki %@.";
+"This archive's word timings belong to different audio (track %@)." = "Czasy słów w archiwum dotyczą innego audio (ścieżka %@).";
+"This book archive has no word timings." = "To archiwum książki nie zawiera czasów słów.";
+"Choose a synchronized book package with the same audio tracks in the same order." = "Wybierz pakiet z synchronizacją, w którym są te same ścieżki audio w tej samej kolejności.";
+"The package text differs from this book. Replace the text separately before adding synchronization." = "Tekst pakietu różni się od tekstu książki. Najpierw osobno zastąp tekst, potem dodaj synchronizację.";
+"Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Audio „%@” się różni. Wybierz pakiet utworzony z obecnych nagrań w pokazanej kolejności.";

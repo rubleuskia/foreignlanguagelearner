@@ -172,9 +172,7 @@
 
 // Reader selection dock
 "Explain in context" = "Explain in context";
-"Ask about its grammar, words or meaning." = "Ask about its grammar, words or meaning.";
 "Hide the breakdown" = "Hide the breakdown";
-"Copy the sentence" = "Copy the sentence";
 "Add this word to the selection" = "Add this word to the selection";
 "Tap a neighbouring word or drag a handle to extend." = "Tap a neighbouring word or drag a handle to extend.";
 "Clear selection" = "Clear selection";
@@ -478,19 +476,7 @@
 "Track text ranges must be contiguous half-open ranges." = "Track text ranges must be contiguous half-open ranges.";
 "Track text ranges must cover the full transcript." = "Track text ranges must cover the full transcript.";
 "Transcript does not match textMapping hash and word count." = "Transcript does not match textMapping hash and word count.";
-"Choose a book ZIP under 4 GiB." = "Choose a book ZIP under 4 GiB.";
-"Choose a book ZIP containing word timings." = "Choose a book ZIP containing word timings.";
-"This archive has different tracks from the open book." = "This archive has different tracks from the open book.";
-"Missing word timings or local subtitles for track %@." = "Missing word timings or local subtitles for track %@.";
-"This archive's word timings belong to different audio (track %@)." = "This archive's word timings belong to different audio (track %@).";
-"This book archive has no word timings." = "This book archive has no word timings.";
-"Missing or oversized timing data." = "Missing or oversized timing data.";
-"Timing data exceeds its size limit." = "Timing data exceeds its size limit.";
-"Damaged timing data in ZIP." = "Damaged timing data in ZIP.";
 "The book is no longer in the library." = "The book is no longer in the library.";
-"Choose a synchronized book package with the same audio tracks in the same order." = "Choose a synchronized book package with the same audio tracks in the same order.";
-"The package text differs from this book. Replace the text separately before adding synchronization." = "The package text differs from this book. Replace the text separately before adding synchronization.";
-"Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Audio differs for %@. Choose a package made from the current recordings in the displayed order.";
 "The text and audio of a YouTube video cannot be replaced." = "The text and audio of a YouTube video cannot be replaced.";
 "A recovered library record is missing its resource update %@." = "A recovered library record is missing its resource update %@.";
 "A recovered library record is missing its book files. Keep the database for repair." = "A recovered library record is missing its book files. Keep the database for repair.";
@@ -588,7 +574,6 @@
 "Start listening" = "Start listening";
 "Show tutorial" = "Show tutorial";
 "Tutorial skipped" = "Tutorial skipped";
-"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book.";
 "Turn on cloud analysis to use contextual translation." = "Turn on cloud analysis to use contextual translation.";
 "Sign in to your account to use contextual translation." = "Sign in to your account to use contextual translation.";
 
@@ -649,3 +634,20 @@
 "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text.";
 "You have no books in the cloud." = "You have no books in the cloud.";
 "TXT or EPUB · MP3, M4A, WAV or audio ZIP" = "TXT or EPUB · MP3, M4A, WAV or audio ZIP";
+"Apple Translation is not available. Explain in context translates it with its context." = "Apple Translation is not available. Explain in context translates it with its context.";
+"Add to Dictionary with answer" = "Add to Dictionary with answer";
+"Saved in Dictionary" = "Saved in Dictionary";
+"Questions and answers" = "Questions and answers";
+"Read and listen independently: the text of this book does not follow the recording." = "Read and listen independently: the text of this book does not follow the recording.";
+"The ⋮ button at the top: take this tutorial again." = "The ⋮ button at the top: take this tutorial again.";
+"Get a translation that takes the surrounding text into account, with grammar notes. There you can also ask about the sentence." = "Get a translation that takes the surrounding text into account, with grammar notes. There you can also ask about the sentence.";
+"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book from the catalog." = "To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book from the catalog.";
+"Use the ⋮ menu of your own book to add missing files or replace current ones. They work independently; for text that follows the recording, add a new book with + → Audio and text." = "Use the ⋮ menu of your own book to add missing files or replace current ones. They work independently; for text that follows the recording, add a new book with + → Audio and text.";
+"Choose a book ZIP containing word timings." = "Choose a book ZIP containing word timings.";
+"This archive has different tracks from the open book." = "This archive has different tracks from the open book.";
+"Missing word timings or local subtitles for track %@." = "Missing word timings or local subtitles for track %@.";
+"This archive's word timings belong to different audio (track %@)." = "This archive's word timings belong to different audio (track %@).";
+"This book archive has no word timings." = "This book archive has no word timings.";
+"Choose a synchronized book package with the same audio tracks in the same order." = "Choose a synchronized book package with the same audio tracks in the same order.";
+"The package text differs from this book. Replace the text separately before adding synchronization." = "The package text differs from this book. Replace the text separately before adding synchronization.";
+"Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Audio differs for %@. Choose a package made from the current recordings in the displayed order.";

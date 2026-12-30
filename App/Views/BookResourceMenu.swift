@@ -1,15 +1,12 @@
 import SwiftUI
 
+/// "⋮" of a book. The files of an own book can be changed; a book of the catalog has only the tutorial, which needs an open
+/// reader, so on the shelf and on its page it has no menu at all.
 struct BookResourceMenu: View {
     let item: LearningItem
     var beforeUpdate: () -> Void = {}
-    var onUpdatePhraseAudio: (() -> Void)? = nil
-    var isUpdatingPhraseAudio = false
-    var showsReadingControls = true
     /// Only a reader has the controls that the tutorial points at.
     var showTutorial: (() -> Void)? = nil
-    @AppStorage("reader.highlight-new-words") private var highlightsNewWords = true
-    @AppStorage("reader.text-layout") private var textLayout = ReaderTextLayout.pages.rawValue
     @State private var action: BookResourceAction?
     /// Own files come with Premium; what they were wanted for opens after a purchase.
     @State private var limit: LibraryLimit?
@@ -24,46 +21,22 @@ struct BookResourceMenu: View {
     var openReader: () -> Void = {}
 
     private struct Shown: Equatable {
+        let isOwn: Bool
         let hasText: Bool
         let hasAudio: Bool
-        let synchronizes: Bool
-        let hasSubtitles: Bool
-        let updatesPhraseAudio: Bool
-        let isUpdatingPhraseAudio: Bool
-        let textLayout: String
-        let highlightsNewWords: Bool
     }
 
     var body: some View {
-        StableMenu(shown: Shown(hasText: item.hasText, hasAudio: item.hasAudio, synchronizes: item.hasAudio && item.mediaKind != "video",
-                                hasSubtitles: item.tracks.contains { $0.subtitleFilename != nil },
-                                updatesPhraseAudio: onUpdatePhraseAudio != nil, isUpdatingPhraseAudio: isUpdatingPhraseAudio,
-                                textLayout: textLayout, highlightsNewWords: highlightsNewWords)) { shown in
-            if shown.hasText && showsReadingControls {
-                Picker("Text layout", selection: $textLayout) {
-                    ForEach(ReaderTextLayout.allCases, id: \.rawValue) { layout in
-                        Text(AppLanguage.text(layout.title)).tag(layout.rawValue)
-                            .accessibilityIdentifier("reader.layout.\(layout.rawValue)")
-                    }
-                }
-                Toggle("New words", isOn: $highlightsNewWords)
-                    .accessibilityIdentifier("reader.new-words")
-                Divider()
-            }
-            Button(AppLanguage.text(shown.hasText ? "Replace text" : "Add text"), systemImage: "doc.text") { open(.text) }
-            Button(AppLanguage.text(shown.hasAudio ? "Replace audio" : "Add audio"), systemImage: "headphones") { open(.audio) }
-            if shown.synchronizes {
-                Button(AppLanguage.text(shown.hasSubtitles ? "Update synchronization" : "Add synchronization"),
-                       systemImage: "text.line.first.and.arrowtriangle.forward") { open(.synchronization) }
-            }
-            if let onUpdatePhraseAudio {
-                Button("Update phrase audio", systemImage: "waveform.badge.plus", action: onUpdatePhraseAudio)
-                    .disabled(shown.isUpdatingPhraseAudio)
-                    .accessibilityIdentifier("reader.update-phrase-audio")
-            }
-            Button("Book files", systemImage: "folder") { showingFiles = true }
-            if let showTutorial {
-                Divider()
+        if item.isOwnBook || showTutorial != nil { menu }
+    }
+
+    private var menu: some View {
+        StableMenu(shown: Shown(isOwn: item.isOwnBook, hasText: item.hasText, hasAudio: item.hasAudio)) { shown in
+            if shown.isOwn {
+                Button(AppLanguage.text(shown.hasText ? "Replace text" : "Add text"), systemImage: "doc.text") { open(.text) }
+                Button(AppLanguage.text(shown.hasAudio ? "Replace audio" : "Add audio"), systemImage: "headphones") { open(.audio) }
+                Button("Book files", systemImage: "folder") { showingFiles = true }
+            } else if let showTutorial {
                 Button("Show tutorial", systemImage: "lightbulb", action: showTutorial)
                     .accessibilityIdentifier("reader.show-tutorial")
             }

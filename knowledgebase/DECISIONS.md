@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-30 — [iOS: an answer belongs to the phrase it was asked about](decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)
 - 2026-12-30 — [iOS: the explanation in context opens inside the selection card, upwards](decisions/2026-12-30-the-explanation-opens-inside-the-selection-card.md)
 - 2026-12-30 — [Parallel text on iOS shows a translation at once: "Audio first" is off by default, answers to questions are kept](decisions/2026-12-30-parallel-text-shows-paid-translations-at-once.md)
 - 2026-12-30 — [Android signs in with Apple through the hosted login](decisions/2026-12-30-android-signs-in-with-apple-through-the-hosted-login.md)

@@ -6,7 +6,7 @@ enum TourStep: String, CaseIterable {
     // Reader stage: the player, the toolbar, then the text.
     case play, position, chapters, speed, display, complete, resources, text
     // Selection stage: the dock that appears after tapping a word.
-    case add, explain, listen, copy, ask, close
+    case add, explain, listen, copy, close
 
     /// Steps of one group share a single popover whose content changes. Toolbar items need this: a popover
     /// from a neighbouring toolbar item is refused right after another one closes.
@@ -25,12 +25,11 @@ enum TourStep: String, CaseIterable {
         case .speed: "Playback speed"
         case .display: "Text size and translation"
         case .complete: "Mark as read"
-        case .resources: "Book files"
+        case .resources: "Show tutorial"
         case .text: "Now tap a word"
         case .add: "Save to your dictionary"
         case .explain: "Explain in context"
         case .listen: "Listen to the phrase"
-        case .ask: "Ask about the sentence"
         case .copy: "Copy"
         case .close: "Clear the selection"
         }
@@ -44,12 +43,11 @@ enum TourStep: String, CaseIterable {
         case .speed: "Slow the narration down while you learn, or speed it up later."
         case .display: "The Aa button at the top: make the text larger or smaller, change the layout and turn on automatic translation."
         case .complete: "The ✓ button at the top: when you finish a chapter or the whole book, mark it read and its new words count as studied."
-        case .resources: "The ⋮ button at the top: add or replace the book's text, audio or synchronization, and update phrase audio."
+        case .resources: "The ⋮ button at the top: take this tutorial again."
         case .text: "Tap any word in the text. Tap neighbouring words to build a phrase. We will show you what you can do with it."
         case .add: "Save the word or phrase with its translation and context. Your phrases appear in Dictionary for practice."
-        case .explain: "Get a translation that takes the surrounding text into account, with grammar notes."
+        case .explain: "Get a translation that takes the surrounding text into account, with grammar notes. There you can also ask about the sentence."
         case .listen: "Hear exactly this phrase from the recording."
-        case .ask: "Ask about its grammar, words or meaning."
         case .copy: "Copy the selected text."
         case .close: "Close the panel when you are done and keep reading."
         }
@@ -62,7 +60,7 @@ enum TourStep: String, CaseIterable {
         var steps: [TourStep] {
             switch self {
             case .reader: [.play, .position, .chapters, .speed, .display, .complete, .resources, .text]
-            case .selection: [.add, .explain, .listen, .copy, .ask, .close]
+            case .selection: [.add, .explain, .listen, .copy, .close]
             }
         }
         var key: String { "onboarding.tour.\(rawValue).v1" }

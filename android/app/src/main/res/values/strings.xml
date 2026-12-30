@@ -41,6 +41,7 @@
     <string name="add_text_optional">Добавить текст (необязательно)</string>
     <string name="add_this_word_to_the_selection">Добавить это слово к выделению</string>
     <string name="add_to_dictionary">Добавить в словарь</string>
+    <string name="add_to_dictionary_with_answer">В словарь с ответом</string>
     <string name="add_to_dictionary_with_audio">В словарь с аудио</string>
     <string name="add_to_library">Добавить в библиотеку</string>
     <string name="add_your_own_book">Добавить свою книгу</string>
@@ -76,6 +77,7 @@
     <string name="answered_by_the_app_server">Ответ через сервер приложения</string>
     <string name="apple_language_pack">Языковой пакет Apple</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">На этом устройстве у Apple Translate нет пакета для этой пары языков. Посмотрите, как получить перевод, или введите свой.</string>
+    <string name="apple_translation_is_not_available_explain_in_context">Перевод Apple недоступен. «Разбор в контексте» переведёт с учётом контекста.</string>
     <string name="apply">Применить</string>
     <string name="apply_shift">Применить сдвиг</string>
     <string name="archive_contains_duplicate_or_case_nfc_colliding_paths">В архиве повторяются пути или есть пути, которые отличаются только регистром или формой символов.</string>
@@ -85,7 +87,6 @@
     <string name="archive_paths_cannot_contain_control_characters">В путях архива не должно быть управляющих символов.</string>
     <string name="artifacts_uploaded">Файлы загружены</string>
     <string name="ask">Спросить</string>
-    <string name="ask_about_its_grammar_words_or_meaning">Задайте вопрос о грамматике, словах или смысле предложения.</string>
     <string name="ask_about_the_sentence">Спроси о предложении</string>
     <string name="audio_76c2dc5e">Аудио: %1$s</string>
     <string name="audio_acdac205">Аудио</string>
@@ -183,7 +184,6 @@
     <string name="checking_status">Проверка статуса</string>
     <string name="children_and_teenagers">Дети и подростки</string>
     <string name="choose_a_book_zip_containing_word_timings">Выберите ZIP с книгой, в котором есть тайминги слов.</string>
-    <string name="choose_a_book_zip_under_4_gib">Выберите ZIP с книгой меньше 4 ГиБ.</string>
     <string name="choose_a_complete_synchronized_book_package_made_from_the">Выберите готовый пакет синхронизированной книги из тех же записей и текста. Аудио проверяется в показанном порядке дорожек.</string>
     <string name="choose_a_nonempty_utf_8_txt_file">Выберите непустой TXT в кодировке UTF-8.</string>
     <string name="choose_a_positive_number_of_seconds_boundaries_can_move_up">Укажите положительное число секунд. Границы можно сдвинуть не дальше чем на 10 секунд от автоматических, а начало должно быть раньше конца.</string>
@@ -275,7 +275,6 @@
     <string name="copy_source_context">Скопировать исходный контекст</string>
     <string name="copy_source_sentence">Скопировать исходное предложение</string>
     <string name="copy_the_selected_text">Скопируйте выделенный текст.</string>
-    <string name="copy_the_sentence">Копировать предложение</string>
     <string name="copy_translation">Скопировать перевод</string>
     <string name="copy_word_explanations">Скопировать пояснения слов</string>
     <string name="correct">Верно</string>
@@ -356,7 +355,6 @@
     <string name="d_unrelated_files_will_be_ignored">Посторонних файлов будет пропущено: %1$d.</string>
     <string name="d_vs_the_same_part_of_the_previous_period">%1$+d%% к той же части прошлого периода</string>
     <string name="daily_rhythm">Ритм дня</string>
-    <string name="damaged_timing_data_in_zip">Файл с таймингами слов в ZIP повреждён.</string>
     <string name="date">Дата</string>
     <string name="day">День</string>
     <string name="dd_dh_dm">%1$d д. %2$d ч. %3$d мин.</string>
@@ -450,7 +448,8 @@
     <string name="generate_alignment">Сгенерировать синхронизацию</string>
     <string name="generate_context_translation">Перевести с учётом контекста</string>
     <string name="generating_context_translation">Перевод с учётом контекста…</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into">Получите перевод с учётом окружающего текста и пояснениями по грамматике.</string>
+    <string name="get_a_translation_that_takes_the_surrounding_text_into_0500a907">Получите перевод с учётом окружающего текста и пояснениями по грамматике.</string>
+    <string name="get_a_translation_that_takes_the_surrounding_text_into_435ca0fe">Перевод с учётом окружающего текста и пояснения по грамматике. Там же можно спросить о предложении.</string>
     <string name="get_premium">Подключить Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Общие интервалы для новых раундов. Значение 0 отключает паузу уровня. Изменения вступят в силу после сохранения.</string>
     <string name="google_account">Аккаунт Google</string>
@@ -598,7 +597,6 @@
     <string name="merge_dictionary">Объединить словарь</string>
     <string name="missing_audio_file_for">Нет аудиофайла %1$s книги «%2$s».</string>
     <string name="missing_audio_for_track">Нет аудио для дорожки %1$s.</string>
-    <string name="missing_or_oversized_timing_data">Файлов с таймингами слов нет, или они слишком большие.</string>
     <string name="missing_or_oversized_word_timings_for_track">Для дорожки %1$s нет таймингов слов или файл слишком большой.</string>
     <string name="missing_subtitles_for_track">Нет субтитров для дорожки %1$s.</string>
     <string name="missing_word_timings_or_local_subtitles_for_track">Для дорожки %1$s нет таймингов слов или субтитров книги.</string>
@@ -795,6 +793,7 @@
     <string name="pull_down_to_refresh">Потяните вниз для обновления</string>
     <string name="purchases_are_not_allowed_on_this_device_check_the">Покупки на этом устройстве запрещены. Проверьте ограничения в «Экранном времени».</string>
     <string name="questions_about_grammar_words_and_meaning_are_answered_for">Ответы на вопросы о грамматике, словах и смысле доступны после входа.</string>
+    <string name="questions_and_answers">Вопросы и ответы</string>
     <string name="quick_guide">Краткое руководство</string>
     <string name="quick_start">Быстрый старт</string>
     <string name="raw_zip_must_contain_1_100_supported_audio_files">В ZIP без манифеста должно быть от 1 до 100 аудиофайлов поддерживаемых форматов.</string>
@@ -804,7 +803,7 @@
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Добавьте текст, аудио или целую аудиокнигу. Недостающие файлы можно добавить позже.</string>
     <string name="read_along_with_audio">Читайте вместе с аудио</string>
     <string name="read_and_listen_in_a_foreign_language">Читайте и слушайте на иностранном языке</string>
-    <string name="read_and_listen_independently_add_synchronization_from_the">Читайте и слушайте отдельно. Для следования за записью добавьте синхронизацию через меню ⋮.</string>
+    <string name="read_and_listen_independently_the_text_of_this_book_does">Читайте и слушайте отдельно: текст этой книги не следует за записью.</string>
     <string name="read_by">Читает: %1$s</string>
     <string name="read_words_d">Прочитано слов: %1$d</string>
     <string name="reading_actions">Действия с чтением</string>
@@ -888,6 +887,7 @@
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Сохраните слово или фразу с переводом и контекстом. Фразы появятся в Словаре для тренировки.</string>
     <string name="save_to_your_dictionary">Сохраните в словарь</string>
     <string name="save_token">Сохранить токен</string>
+    <string name="saved_in_dictionary">Сохранено в словаре</string>
     <string name="saved_phrases">Сохранённые фразы</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: сохранённые позиции не подходят к этому изданию</string>
     <string name="saved_reading_position">Сохранённая позиция чтения</string>
@@ -1039,6 +1039,7 @@
     <string name="the_book_stays_on_this_device_it_can_no_longer_be">Книга останется на этом устройстве. Скачать её на другое устройство больше не получится, а потраченные на неё часы не возвращаются.</string>
     <string name="the_books_of_the_catalog_marked_free">Книги каталога с отметкой «Бесплатно».</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Кнопка ⋮ вверху: добавьте или замените текст, аудио и синхронизацию книги, обновите аудио фраз.</string>
+    <string name="the_button_at_the_top_take_this_tutorial_again">Кнопка ⋮ вверху: пройти это обучение ещё раз.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Кнопка ✓ вверху: закончив главу или всю книгу, отметьте её прочитанной, и новые слова из неё станут изученными.</string>
     <string name="the_catalog_changed_refresh_the_book_list">Каталог изменился. Обновите список книг.</string>
     <string name="the_catalog_is_temporarily_unavailable_please_try_again">Каталог временно недоступен. Попробуйте позже.</string>
@@ -1139,14 +1140,13 @@
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Время учитывает открытый экран чтения и воспроизведение аудио в фоне. Одновременное чтение и прослушивание считаются один раз.</string>
     <string name="time_with_books">Время с книгой</string>
     <string name="timed_track_requires_subtitles">Синхронизированной дорожке %1$s нужны субтитры.</string>
-    <string name="timing_data_exceeds_its_size_limit">Файл с таймингами слов слишком большой.</string>
     <string name="tips_reset_enable_show_tips_to_see_them_again">Подсказки сброшены. Включите их показ, чтобы увидеть снова.</string>
     <string name="tips_will_appear_next_time_you_open_the_relevant_screens">Подсказки появятся при следующем открытии соответствующих экранов.</string>
     <string name="title">Название</string>
     <string name="to_repeat">к повтору</string>
     <string name="to_repeat_d">К повтору %1$d</string>
     <string name="to_see_a_quick_translation_here_download_the_languages_to">Чтобы видеть здесь быстрый перевод, скачайте языки на это устройство.</string>
-    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">Чтобы пройти его снова, нажмите «Сбросить подсказки» в разделе «Настройки» → «Помощь и обучение» или «Показать обучение» в меню ⋮ открытой книги.</string>
+    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">Чтобы пройти его снова, нажмите «Сбросить подсказки» в разделе «Настройки» → «Помощь и обучение» или «Показать обучение» в меню ⋮ открытой книги из каталога.</string>
     <string name="today">Сегодня</string>
     <string name="token_saved_in_keychain">Токен сохранён в Keychain</string>
     <string name="too_many_language_training_checkpoints">В резервной копии слишком много незавершённых тренировок.</string>
@@ -1243,6 +1243,7 @@
     <string name="uploading_files">Загрузка файлов…</string>
     <string name="use_as_saved_translation">Сохранить как перевод</string>
     <string name="use_the_book_s_menu_to_add_missing_files_or_replace_current">Через меню книги ⋮ можно добавить недостающие файлы или заменить существующие. Текст и аудио работают отдельно, пока не добавлен совместимый пакет синхронизации.</string>
+    <string name="use_the_menu_of_your_own_book_to_add_missing_files_or">Через меню ⋮ своей книги можно добавить недостающие файлы или заменить существующие. Они работают отдельно; чтобы текст следовал за записью, добавьте новую книгу через + → «Аудио и текст».</string>
     <string name="use_this_as_translation">Использовать как перевод</string>
     <string name="used_to_translate_saved_phrases_into_russian">Используется для перевода сохранённых фраз на русский.</string>
     <string name="uses_fewer_requests">Расходует меньше запросов</string>

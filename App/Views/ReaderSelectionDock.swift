@@ -38,18 +38,33 @@ struct ReaderSentence: Equatable {
     var selection: ReaderTextSelection {
         ReaderTextSelection(text: text, range: range, segment: segment, context: context)
     }
-
-    /// Questions go to the server with the sentence; an oversized one cannot be asked about.
-    var canAsk: Bool { text.utf16.count <= SentenceQuestionInput.maximumSentenceUTF16 }
 }
 
 /// A sentence the reader wants to ask about, with the phrase they had selected in it.
 struct SentenceQuestionRequest: Identifiable {
+    /// What the answer is saved with.
+    enum Subject {
+        /// A selection in a book, which may not be in the dictionary yet.
+        case selection(SelectionTranslationCoordinator)
+        case entry(DictionaryEntry)
+    }
+
     let id = UUID()
-    let sentence: ReaderSentence
+    let sentence: String
+    var sentenceTranslation: String? = nil
     /// `nil` when the selection is the whole sentence.
     let selectedText: String?
-    let preview: SelectionTranslationPreview
+    let sourceLanguage: String
+    let targetLanguage: String
+    let subject: Subject
+    let audio: ([LearningItem]) -> PhraseAudioRequest
+
+    /// Questions go to the server with the sentence; an oversized one cannot be asked about.
+    static func canAsk(about sentence: String) -> Bool { sentence.utf16.count <= SentenceQuestionInput.maximumSentenceUTF16 }
+
+    static func isWhole(_ selection: String, of sentence: String) -> Bool {
+        DictionaryEntry.identity(selection) == DictionaryEntry.identity(sentence)
+    }
 }
 
 /// Selection state shared by the transcript (which selects) and the dock
@@ -134,11 +149,8 @@ private struct ReaderSelectionDockModifier: ViewModifier {
                 .alignmentGuide(.top) { $0[.bottom] + 8 }
             }
             .animation(.snappy(duration: 0.2), value: model.selection == nil)
-            .sheet(item: $model.question) { SentenceQuestionView(request: $0, model: model) }
-            .sheet(isPresented: $model.offersSignIn) {
-                SignInSheet(title: "Sign in to ask about sentences",
-                            message: "Questions about grammar, words and meaning are answered for signed-in learners.", namesFreeRequests: true)
-            }
+            .sheet(item: $model.question) { SentenceQuestionView(request: $0) }
+            .sheet(isPresented: $model.offersSignIn) { QuestionSignInSheet() }
             .sheet(isPresented: $model.showsTranslationSettings) {
                 NavigationStack {
                     TranslationHelpView()
@@ -165,10 +177,11 @@ private struct ReaderSelectionDock: View {
     let bottom: CGFloat
     let makePreview: (ReaderTextSelection) -> SelectionTranslationPreview?
     @State private var preview: SelectionTranslationPreview?
+    /// Entries that may be the selection: what the card says about the dictionary is what is in it now.
+    @Query private var candidates: [DictionaryEntry]
     @State private var quickTranslation: String?
     /// Why there is no translation on the card.
     @State private var missing: MissingTranslation?
-    @State private var inDictionary = false
     @State private var textHeight: CGFloat?
     @State private var audio: PhraseAudioSource?
     @State private var playback = PlaybackController()
@@ -185,6 +198,22 @@ private struct ReaderSelectionDock: View {
     private let pad = UIDevice.current.userInterfaceIdiom == .pad
     private enum MissingTranslation { case languages, unavailable }
 
+    init(model: ReaderSelectionModel, selection: ReaderTextSelection, bottom: CGFloat,
+         makePreview: @escaping (ReaderTextSelection) -> SelectionTranslationPreview?) {
+        self.model = model
+        self.selection = selection
+        self.bottom = bottom
+        self.makePreview = makePreview
+        _candidates = Query(filter: DictionaryEntry.candidates(for: selection.text))
+    }
+
+    private var entry: DictionaryEntry? {
+        guard let language = preview?.sourceLanguageCode else { return nil }
+        return candidates.first { $0.isPhrase(selection.text, language: language) }
+    }
+    private var inDictionary: Bool { entry != nil }
+    private var savedTranslation: String? { entry.flatMap { $0.hasTranslation ? $0.translationText : nil } }
+
     var body: some View {
         card
             .frame(maxWidth: pad ? 640 : .infinity)
@@ -193,9 +222,10 @@ private struct ReaderSelectionDock: View {
             .frame(height: explanation == nil ? nil : max(240, bottom - (lowScreen ? 80 : 124)), alignment: .bottom)
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: explanation == nil)
             .task(id: selection) { await prepare() }
+            .task(id: QuickTranslationNeed(preview: preview?.id, needed: savedTranslation == nil)) { await translateQuickly() }
             .translationTask(onDevice.configuration, action: onDevice.perform(session:))
             .onChange(of: onDevice.result) { _, value in
-                if let value, onDevice.text == selection.text, !inDictionary { quickTranslation = value; missing = nil }
+                if let value, onDevice.text == selection.text { quickTranslation = value; missing = nil }
             }
             .onChange(of: onDevice.failed) { _, failed in if failed, onDevice.text == selection.text { missing = .unavailable } }
             .onDisappear { stopAudio(); leaveExplanation() }
@@ -219,12 +249,10 @@ private struct ReaderSelectionDock: View {
                     HStack(spacing: 8) {
                         addButton.fixedSize()
                         explainButton.buttonStyle(SelectionActionStyle())
-                        sentenceActions.buttonStyle(SelectionActionStyle())
                     }
                     HStack(spacing: 8) {
                         addButton
                         explainButton.buttonStyle(SelectionIconStyle())
-                        sentenceActions.buttonStyle(SelectionIconStyle())
                     }
                 }
                 .dynamicTypeSize(...DynamicTypeSize.xLarge)
@@ -237,8 +265,6 @@ private struct ReaderSelectionDock: View {
                     .foregroundStyle(Theme.accent)
                     .dynamicTypeSize(...Self.largestControl)
                 addButton
-                EqualColumns(spacing: 8) { sentenceActions.buttonStyle(SelectionActionStyle()) }
-                    .dynamicTypeSize(...Self.largestControl)
             }
         }
         .padding(.horizontal, pad ? 24 : 14)
@@ -297,7 +323,7 @@ private struct ReaderSelectionDock: View {
                 VStack(spacing: 16) {
                     textLines.multilineTextAlignment(.center).frame(maxWidth: .infinity)
                     if let explanation {
-                        ReaderSelectionExplanation(coordinator: explanation, sentenceTranslation: selection.sentence?.translation)
+                        ReaderSelectionExplanation(coordinator: explanation, sentenceTranslation: selection.sentence?.translation, ask: ask)
                             .font(.body)
                             .id(Self.explanationID)
                     }
@@ -315,7 +341,7 @@ private struct ReaderSelectionDock: View {
         .scrollIndicatorsFlash(onAppear: true)
     }
 
-    private var translation: String? { explanation?.selectedTranslation ?? quickTranslation }
+    private var translation: String? { explanation?.selectedTranslation ?? savedTranslation ?? quickTranslation }
 
     private var textLines: some View {
         VStack(spacing: pad ? 10 : 6) {
@@ -331,7 +357,7 @@ private struct ReaderSelectionDock: View {
             } else if let missing {
                 Text(AppLanguage.text(missing == .languages
                     ? "To see a quick translation here, download the languages to this device."
-                    : "There is no quick translation for this. Explain translates it with its context."))
+                    : "Apple Translation is not available. Explain in context translates it with its context."))
                     .font(pad ? .body : .subheadline)
                     .foregroundStyle(Theme.textSecondary)
                     .dynamicTypeSize(...Self.largestControl)
@@ -434,20 +460,6 @@ private struct ReaderSelectionDock: View {
         .tourStep(.explain)
     }
 
-    /// A selection outside any sentence has neither, and too long a sentence cannot be asked about.
-    @ViewBuilder private var sentenceActions: some View {
-        if let sentence = selection.sentence {
-            Button { UIPasteboard.general.string = sentence.text } label: { Label("Copy the sentence", systemImage: "text.quote") }
-                .accessibilityIdentifier("reader.selection.copy-sentence")
-            if sentence.canAsk {
-                Button { ask(sentence) } label: { Label("Ask about the sentence", systemImage: "questionmark.bubble") }
-                    .disabled(preview == nil)
-                    .accessibilityIdentifier("reader.selection.ask")
-                    .tourStep(.ask)
-            }
-        }
-    }
-
     /// Everything here is local and free: an existing dictionary entry, then
     /// on-device Apple Translation when its languages are already installed.
     /// The paid contextual service is only called by an explicit action.
@@ -457,34 +469,31 @@ private struct ReaderSelectionDock: View {
         leaveExplanation()
         let next = makePreview(selection)
         preview = next
-        quickTranslation = nil
-        missing = nil
-        inDictionary = false
         audio = nil
         guard let next else { return }
-        let text = DictionaryEntry.normalized(next.selectedText)
-        let language = next.sourceLanguageCode
-        var descriptor = FetchDescriptor<DictionaryEntry>(predicate: #Predicate {
-            $0.text == text && $0.sourceLanguageCode == language
-        })
-        descriptor.fetchLimit = 1
-        if let entry = try? context.fetch(descriptor).first {
-            inDictionary = true
-            quickTranslation = entry.hasTranslation ? entry.translationText : nil
-        }
         let request = PhraseAudioRequest(preview: next, items: sourceItems)
         let resolved = await Task.detached(priority: .userInitiated) { request.resolve() }.value
         guard !Task.isCancelled else { return }
         audio = resolved
-        guard !inDictionary else { return }
+    }
+
+    private struct QuickTranslationNeed: Equatable {
+        let preview: UUID?
+        let needed: Bool
+    }
+
+    private func translateQuickly() async {
+        quickTranslation = nil
+        missing = nil
+        guard let preview, savedTranslation == nil else { return }
         try? await Task.sleep(for: .milliseconds(250))
         guard !Task.isCancelled else { return }
-        let source = Locale.Language(identifier: next.sourceLanguageCode)
-        let target = Locale.Language(identifier: next.targetLanguageCode)
+        let source = Locale.Language(identifier: preview.sourceLanguageCode)
+        let target = Locale.Language(identifier: preview.targetLanguageCode)
         let status = await LanguageAvailability().status(from: source, to: target)
         guard !Task.isCancelled else { return }
         switch status {
-        case .installed: onDevice.request(selection.text, source: next.sourceLanguageCode, target: next.targetLanguageCode)
+        case .installed: onDevice.request(selection.text, source: preview.sourceLanguageCode, target: preview.targetLanguageCode)
         case .supported: missing = .languages
         default: missing = .unavailable
         }
@@ -507,7 +516,7 @@ private struct ReaderSelectionDock: View {
             return
         }
         // The explanation being read stays open; the button says that the phrase is saved.
-        if explanation != nil { inDictionary = true; return }
+        if explanation != nil { return }
         model.toast = .init(coordinator: coordinator)
         model.clear()
     }
@@ -525,13 +534,26 @@ private struct ReaderSelectionDock: View {
         explanation = nil
     }
 
-    private func ask(_ sentence: ReaderSentence) {
-        guard var preview = makePreview(sentence.selection) else { return }
-        stopAudio()
-        guard !sentenceQuestionService.needsSignIn else { model.offersSignIn = true; return }
-        preview.cachedTranslation = sentence.translation
-        let whole = selection.range == sentence.range
-        model.question = SentenceQuestionRequest(sentence: sentence, selectedText: whole ? nil : selection.text, preview: preview)
+    /// `nil` when nothing can be asked about: a selection outside any sentence, or in too long a one.
+    private var ask: (() -> Void)? {
+        guard let sentence = selection.sentence, SentenceQuestionRequest.canAsk(about: sentence.text), let preview, let explanation else { return nil }
+        return {
+            stopAudio()
+            guard !sentenceQuestionService.needsSignIn else { model.offersSignIn = true; return }
+            guard let whole = makePreview(sentence.selection) else { return }
+            let isWhole = SentenceQuestionRequest.isWhole(selection.text, of: sentence.text)
+            var subject = explanation
+            if isWhole, explanation.selectedTranslation == nil, let translation = sentence.translation {
+                // The page already has the translation of the whole sentence.
+                var translated = preview
+                translated.cachedTranslation = translation
+                subject = SelectionTranslationCoordinator(preview: translated)
+            }
+            model.question = SentenceQuestionRequest(
+                sentence: sentence.text, sentenceTranslation: sentence.translation, selectedText: isWhole ? nil : selection.text,
+                sourceLanguage: preview.sourceLanguageCode, targetLanguage: preview.targetLanguageCode,
+                subject: .selection(subject), audio: { PhraseAudioRequest(preview: whole, items: $0) })
+        }
     }
 
     private func toggleAudio(_ source: PhraseAudioSource) {
@@ -555,7 +577,7 @@ private struct ReaderSelectionDock: View {
 }
 
 /// A round button with a symbol alone; its name is for VoiceOver.
-private struct SelectionIconStyle: ButtonStyle {
+struct SelectionIconStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(.iconOnly)
             .font(.body.weight(.medium)).foregroundStyle(Theme.accent)
@@ -594,44 +616,6 @@ private struct SelectionActionLabel: LabelStyle {
         layout {
             configuration.icon.font(pad ? .title3.weight(.medium) : .body.weight(.medium)).frame(minHeight: 22)
             configuration.title.font(pad ? .body.weight(.medium) : .caption.weight(.medium)).lineLimit(1)
-        }
-    }
-}
-
-/// Cells of one size in as few rows as the widest of them allows, and as even as possible: five that do not fit in one row
-/// stand three and two, not four and one.
-struct EqualColumns: Layout {
-    var spacing: CGFloat = 8
-
-    static func columns(count: Int, cellWidth: CGFloat, spacing: CGFloat, width: CGFloat) -> Int {
-        guard count > 1 else { return 1 }
-        let fitting = Int(((width + spacing) / (cellWidth + spacing)).rounded(.down))
-        let rows = (count + min(max(fitting, 1), count) - 1) / min(max(fitting, 1), count)
-        return (count + rows - 1) / rows
-    }
-
-    private func cell(_ subviews: Subviews) -> CGSize {
-        subviews.map { $0.sizeThatFits(.unspecified) }.reduce(.zero) { .init(width: max($0.width, $1.width), height: max($0.height, $1.height)) }
-    }
-
-    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-        guard !subviews.isEmpty else { return .zero }
-        let cell = cell(subviews), all = CGFloat(subviews.count)
-        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? cell.width * all + spacing * (all - 1)
-        let columns = Self.columns(count: subviews.count, cellWidth: cell.width, spacing: spacing, width: width)
-        let rows = CGFloat((subviews.count + columns - 1) / columns)
-        return .init(width: width, height: cell.height * rows + spacing * (rows - 1))
-    }
-
-    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        guard !subviews.isEmpty else { return }
-        let cell = cell(subviews)
-        let columns = Self.columns(count: subviews.count, cellWidth: cell.width, spacing: spacing, width: bounds.width)
-        let width = (bounds.width - spacing * CGFloat(columns - 1)) / CGFloat(columns)
-        for (index, subview) in subviews.enumerated() {
-            subview.place(at: .init(x: bounds.minX + CGFloat(index % columns) * (width + spacing),
-                                    y: bounds.minY + CGFloat(index / columns) * (cell.height + spacing)),
-                          proposal: .init(width: width, height: cell.height))
         }
     }
 }

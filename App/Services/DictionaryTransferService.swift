@@ -49,6 +49,8 @@ struct DictionaryTransferDocument: Codable {
         var wordHelpUpdatedAt: Date?
         var selectedSenseText: String?
         var userNote: String?
+        /// Absent when the phrase has none.
+        var questions: [SavedQuestion]? = nil
         var localSourceItemID: UUID?
         var segmentIndex: Int?
         var sourceTrackID: String?
@@ -183,6 +185,7 @@ enum DictionaryTransferService {
                     contextAnalysisUpdatedAt: entry.contextAnalysisUpdatedAt,
                     wordHelpItems: entry.wordHelpItems, wordHelpUpdatedAt: entry.wordHelpUpdatedAt,
                     selectedSenseText: entry.selectedSenseText, userNote: entry.userNote,
+                    questions: entry.questions.isEmpty ? nil : entry.questions,
                     localSourceItemID: entry.localSourceItemID, segmentIndex: entry.segmentIndex,
                     sourceTrackID: entry.sourceTrackID, audioStart: entry.audioStart, audioEnd: entry.audioEnd,
                     phraseAudioStart: entry.phraseAudioStart,
@@ -408,6 +411,8 @@ enum DictionaryTransferService {
             entry.wordHelpUpdatedAt = details.wordHelpUpdatedAt
             entry.selectedSenseText = details.selectedSenseText
             entry.userNote = details.userNote
+            // A file that does not know about questions says nothing about them.
+            if let questions = details.questions { entry.questions = questions }
             entry.localSourceItemID = details.localSourceItemID
             entry.segmentIndex = details.segmentIndex
             entry.sourceTrackID = details.sourceTrackID
@@ -460,6 +465,11 @@ enum DictionaryTransferService {
             let values = [details.contextSelectedTranslationText, details.contextTranslationText,
                           details.selectedSenseText, details.userNote, details.translationErrorCode]
             guard values.allSatisfy({ ($0?.utf8.count ?? 0) <= 65_536 }),
+                  (details.questions?.count ?? 0) <= 2_000,
+                  (details.questions ?? []).allSatisfy({ item in
+                      !item.question.isEmpty && !item.answer.isEmpty
+                          && [item.question, item.answer, item.sentence].allSatisfy { $0.utf8.count <= 65_536 }
+                  }),
                   details.wordHelpItems.count <= 2_000,
                   details.wordHelpItems.allSatisfy({
                       !$0.sourceText.isEmpty && !$0.translationText.isEmpty

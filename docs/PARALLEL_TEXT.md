@@ -88,7 +88,8 @@ vocabulary.
 
 A new secondary action **Ask** (icon: a speech bubble with a question mark) appears when the sentence
 around the selection can be found (`BookSentenceRanges` over the document text) and is at most 1400
-UTF‑16 units. It opens the sheet below. Everything else in the dock is unchanged.
+UTF‑16 units. It opens the sheet below. On iOS the button is an icon beside the sentence in the open card ("Explain in context"), and
+the same button stands beside the sentence on the page of a saved phrase in the Dictionary.
 
 ## 3. Sheet "Ask about the sentence"
 
@@ -102,7 +103,11 @@ UTF‑16 units. It opens the sheet below. Everything else in the dock is unchang
 - Answer area: "Thinking…" while running; the answer (selectable); the error with **Retry**. A kind or
   question asked twice in the same sheet reuses its answer.
 - Footer: **Answered by the app server · N of M questions left today** (quota from the reply).
-- Buttons: **Add to Dictionary with audio** (saves the whole sentence as a dictionary entry with its
+- iOS, one button: **Add to Dictionary with answer**, enabled after an answer. It saves the selected phrase (the sentence when it was
+  selected whole) with its audio range and the question with its answer (`DictionaryEntry.questions`); an entry that exists only gets
+  the answer. A translation the device has is used, otherwise one request is spent on it, unless the entry is translated. Then the
+  button says **Saved in Dictionary** until another question is asked.
+- Android, two buttons: **Add to Dictionary with audio** (saves the whole sentence as a dictionary entry with its
   audio range, with the cached sentence translation when known; shows **In Dictionary** when it exists)
   and **Save answer** (enabled after an answer; ensures the sentence entry exists and appends
   `Q: …` / `A: …` to its note).
@@ -185,6 +190,9 @@ English keys in `App/*.lproj/Localizable.strings` (regenerated into the Android 
 | Thinking… | Думаю… | Myślę… |
 | Answered by the app server | Ответ через сервер приложения | Odpowiedź przez serwer aplikacji |
 | %d of %d questions left today | осталось %d из %d вопросов сегодня | zostało %d z %d pytań dzisiaj |
+| Add to Dictionary with answer | В словарь с ответом | Dodaj do słownika z odpowiedzią |
+| Saved in Dictionary | Сохранено в словаре | Zapisano w słowniku |
+| Questions and answers | Вопросы и ответы | Pytania i odpowiedzi |
 | Add to Dictionary with audio | В словарь с аудио | Do słownika z audio |
 | Save answer | Сохранить ответ | Zapisz odpowiedź |
 | Answer saved | Ответ сохранён | Odpowiedź zapisana |

@@ -7,6 +7,7 @@ struct ReaderSelectionExplanation: View {
     let coordinator: SelectionTranslationCoordinator
     /// The translation of the sentence the page already has.
     let sentenceTranslation: String?
+    let ask: (() -> Void)?
 
     private var preview: SelectionTranslationPreview { coordinator.preview }
 
@@ -16,10 +17,14 @@ struct ReaderSelectionExplanation: View {
             state
             if let sentence = coordinator.sourceSentence {
                 section("Source sentence") {
-                    Text(Self.marking(preview.selectedText, in: sentence))
-                        .font(Theme.serif(.body)).foregroundStyle(Theme.readingText)
-                        .textSelection(.enabled)
-                        .accessibilityIdentifier("reader.explanation.sentence")
+                    HStack(alignment: .top, spacing: 12) {
+                        Text(Self.marking(preview.selectedText, in: sentence))
+                            .font(Theme.serif(.body)).foregroundStyle(Theme.readingText)
+                            .textSelection(.enabled)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("reader.explanation.sentence")
+                        if let ask { AskAboutSentenceButton(identifier: "reader.selection.ask", action: ask) }
+                    }
                     if let sentenceTranslation {
                         Text(sentenceTranslation).font(.subheadline).foregroundStyle(Theme.textSecondary)
                             .textSelection(.enabled)
@@ -74,5 +79,18 @@ struct ReaderSelectionExplanation: View {
         var result = AttributedString(sentence)
         if let range = result.range(of: phrase) { result[range].backgroundColor = Theme.selection }
         return result
+    }
+}
+
+/// Stands beside the sentence it asks about, in the reader and in the dictionary.
+struct AskAboutSentenceButton: View {
+    let identifier: String
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) { Label("Ask about the sentence", systemImage: "questionmark.bubble") }
+            .buttonStyle(SelectionIconStyle())
+            .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+            .accessibilityIdentifier(identifier)
     }
 }
