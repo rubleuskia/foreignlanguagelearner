@@ -44,18 +44,25 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["catalog.add"].isHittable)
     }
 
-    /// Skipping says how to come back, and "Show tutorial" runs both stages in a book that is not the one of the tutorial.
-    @MainActor func testTutorialCanBeSkippedAndShownAgainInAnyBook() {
+    /// Skipping says how to come back, and "Show tutorial" runs both stages whether or not they were seen.
+    @MainActor func testTutorialCanBeSkippedAndShownAgain() {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["--uitesting", "--progressive-books-fixture"]
+        app.launchArguments = ["--uitesting", "--progressive-books-fixture", "--tutorial-book-fixture"]
         app.launch()
-        app.staticTexts["Text example"].firstMatch.tap()
+        let own = app.cells.containing(.staticText, identifier: "Text example").firstMatch
+        let catalog = app.cells.containing(.staticText, identifier: "Combined example").firstMatch
+        XCTAssertTrue(own.buttons["book.resources"].waitForExistence(timeout: 10))
+        for _ in 0..<4 where !catalog.exists { app.swipeUp() }
+        XCTAssertTrue(catalog.exists)
+        XCTAssertFalse(catalog.buttons["book.resources"].exists, "Nothing can be done with a book of the catalog on the shelf")
+        catalog.staticTexts["Combined example"].tap()
         XCTAssertEqual(app.buttons["book.continue"].label, "Start reading")
+        XCTAssertFalse(app.buttons["book.resources"].exists, "nor on its page")
         app.buttons["book.continue"].tap()
         let next = app.buttons["tour.next"], transcript = app.textViews["reader.transcript"]
         XCTAssertTrue(transcript.waitForExistence(timeout: 10))
-        XCTAssertFalse(next.waitForExistence(timeout: 2), "Only the book of the tutorial starts it by itself")
+        XCTAssertFalse(next.waitForExistence(timeout: 2), "It starts by itself only for a new learner")
         func showTutorial() {
             app.buttons["book.resources"].tap()
             app.buttons["reader.show-tutorial"].tap()
@@ -70,11 +77,11 @@ final class OnboardingFlowTests: XCTestCase {
         showTutorial()
         var steps = 0
         while next.waitForExistence(timeout: 3), steps < 12 { next.tap(); steps += 1 }
-        XCTAssertEqual(steps, 4) // Aa, ✓, ⋮, tap a word: a text has no player
+        XCTAssertEqual(steps, 8) // play, position, chapters, speed, Aa, ✓, ⋮, tap a word
         transcript.staticTexts.firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 40, dy: 13)).tap()
         XCTAssertTrue(app.staticTexts["reader.selection.text"].waitForExistence(timeout: 5))
         XCTAssertTrue(next.waitForExistence(timeout: 5))
-        capture(app, name: "Tutorial in another book")
+        capture(app, name: "Tutorial shown again")
         steps = 0
         while next.waitForExistence(timeout: 3), steps < 8 { next.tap(); steps += 1 }
         app.navigationBars.buttons.firstMatch.tap()
@@ -143,6 +150,10 @@ final class OnboardingFlowTests: XCTestCase {
         XCTAssertFalse(app.sliders["Playback position"].exists)
         capture(app, name: "Text-only reading")
         app.buttons["book.resources"].tap()
+        XCTAssertTrue(app.buttons["Book files"].waitForExistence(timeout: 5))
+        capture(app, name: "Actions of an own book")
+        XCTAssertFalse(app.buttons["reader.show-tutorial"].exists)
+        XCTAssertFalse(app.buttons["Add synchronization"].exists)
         app.buttons["Add audio"].tap()
         XCTAssertTrue(app.buttons["Choose audio"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["import.check"].isEnabled)

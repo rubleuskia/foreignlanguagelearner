@@ -66,6 +66,8 @@ struct TranscriptTextView: UIViewRepresentable {
     var onSelectionChange: ((ReaderTextSelection?) -> Void)? = nil
     /// Incremented by the reader to clear the current selection.
     var selectionClearGeneration = 0
+    /// The selection the reader's card asks for.
+    var selectionRequest: ReaderSelectionRequest? = nil
 
     static func makeTextView(frame: CGRect = .zero) -> LayoutAwareTextView {
         let storage = NSTextStorage()
@@ -206,6 +208,7 @@ struct TranscriptTextView: UIViewRepresentable {
         private var wasFollowing: Bool
         private var pendingReadingOffset: Int?
         private var appliedClearGeneration: Int
+        private var appliedRequest: ReaderSelectionRequest?
         private var reportedRange: NSRange?
         private var reportedAudioOnScreen: Bool?
         private var selectionAtTouch: NSRange?
@@ -222,6 +225,7 @@ struct TranscriptTextView: UIViewRepresentable {
             self.lastFollowGeneration = parent.followGeneration
             self.wasFollowing = parent.following
             self.appliedClearGeneration = parent.selectionClearGeneration
+            self.appliedRequest = parent.selectionRequest
         }
 
         func apply(to view: UITextView) {
@@ -274,6 +278,13 @@ struct TranscriptTextView: UIViewRepresentable {
                     hadNonemptySelection = false
                 }
                 reportedRange = nil
+            }
+            if parent.selectionRequest != appliedRequest {
+                appliedRequest = parent.selectionRequest
+                if let range = appliedRequest?.range, NSMaxRange(range) <= (view.text as NSString).length {
+                    view.selectedRange = range
+                    reportSelection(in: view)
+                }
             }
 
             guard view.selectedRange.length == 0 else { return }

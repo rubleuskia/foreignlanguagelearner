@@ -118,10 +118,10 @@ private struct LocalReaderView: View {
                     } title: { Label("Language", systemImage: "character.book.closed") }
                     .disabled(item.isSourceLanguageLocked)
                     .help(AppLanguage.text(item.isSourceLanguageLocked ? "The language is locked after marking a text read." : "Source language"))
-                    BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() }, showsReadingControls: false,
-                        showTutorial: { selection.clear(); tour.restart() })
+                    BookResourceMenu(item: item, beforeUpdate: { savePosition(); playback.pause() },
+                        showTutorial: item.isOwnBook ? nil : { selection.clear(); tour.restart() })
                 }
-                .tourSteps([.display, .complete, .resources])
+                .tourSteps([.display, .complete] + (item.isOwnBook ? [] : [.resources]))
             }
         }
         .guidedTour(tour, selection: selection)

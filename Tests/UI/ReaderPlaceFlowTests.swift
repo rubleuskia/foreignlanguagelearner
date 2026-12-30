@@ -68,13 +68,9 @@ final class ReaderPlaceFlowTests: XCTestCase {
                                           file: StaticString = #filePath, line: UInt = #line) {
         XCTAssertTrue(app.activityIndicators["Translating page…"].waitForNonExistence(timeout: 10), file: file, line: line)
         app.textViews["reader.transcript"].firstMatch.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 36, dy: 37)).tap()
-        let sentence = app.buttons["reader.selection.sentence"]
-        XCTAssertTrue(sentence.waitForExistence(timeout: 5), file: file, line: line)
-        sentence.tap()
-        let translation = app.staticTexts["preview.translation"]
+        let translation = app.staticTexts["reader.selection.sentence-translation"]
         XCTAssertTrue(translation.waitForExistence(timeout: 5), file: file, line: line)
         XCTAssertEqual(translation.label, "Запрос \(number)", reason, file: file, line: line)
-        app.buttons["Close"].tap()
         app.buttons["reader.selection.close"].tap()
     }
 
@@ -287,7 +283,7 @@ final class ReaderPlaceFlowTests: XCTestCase {
     @MainActor private func expectWholeDock(in app: XCUIApplication) {
         let dock = app.descendants(matching: .any)["reader.selection.dock"].firstMatch
         XCTAssertTrue(dock.waitForExistence(timeout: 5))
-        let actions = ["add", "explain", "listen", "ask", "copy"].map { app.buttons["reader.selection.\($0)"] }
+        let actions = ["add", "explain", "listen", "copy"].map { app.buttons["reader.selection.\($0)"] }
         XCTAssertTrue(actions[2].waitForExistence(timeout: 5))
         dock.waitUntilStill()
         capture(app, "Selection dock")

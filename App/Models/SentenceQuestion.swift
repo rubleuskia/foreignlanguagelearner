@@ -96,7 +96,7 @@ struct SentenceQuestionQuota: Codable, Hashable, Sendable {
 }
 
 struct SentenceQuestionAnswer: Hashable, Sendable {
-    /// Plain text: what is on the screen is what the note of the dictionary keeps.
+    /// Plain text: what is on the screen is what the dictionary keeps.
     let answer: String
     let quota: SentenceQuestionQuota?
 

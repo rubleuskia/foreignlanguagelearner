@@ -192,7 +192,7 @@ final class ProgressiveBookTests: XCTestCase {
         defer { try? FileManager.default.removeItem(at: MediaImportService.directory(for: item.id)) }
         item.youtubeVideoID = "jNQXAC9IVRw"; try context.save()
         let track = LearningTrack(id: "new", title: "New", mediaFilename: "chapter.wav", duration: 1)
-        for action in [BookResourceAction.text, .audio, .synchronization] {
+        for action in [BookResourceAction.text, .audio] {
             let stage = try temporaryDirectory()
             defer { try? FileManager.default.removeItem(at: stage) }
             _ = try audio(in: stage)
@@ -241,25 +241,6 @@ final class ProgressiveBookTests: XCTestCase {
         }
     }
 
-    func testSynchronizationRejectsChangedAudioAndText() async throws {
-        useInterfaceLanguage("en")
-        let incoming = try temporaryDirectory(), current = try temporaryDirectory()
-        defer { try? FileManager.default.removeItem(at: incoming); try? FileManager.default.removeItem(at: current) }
-        let track = LearningTrack(id: "incoming", title: "Chapter", mediaFilename: "chapter.wav", subtitleFilename: "text.vtt", duration: 1, alignmentStatus: .aligned)
-        let value = try prepared(in: incoming, tracks: [track])
-        try Data([1]).write(to: incoming.appending(path: "chapter.wav"))
-        try Data([2]).write(to: current.appending(path: "chapter.wav"))
-        let validator = BookSynchronizationValidator()
-        do { try await validator.validate(value, existing: [track], directory: current, transcriptFilename: ""); XCTFail("Changed audio accepted") }
-        catch { XCTAssertTrue(error.localizedDescription.contains("Audio differs")) }
-        try Data([1]).write(to: current.appending(path: "chapter.wav"))
-        try Data("Different text".utf8).write(to: current.appending(path: "text.txt"))
-        do { try await validator.validate(value, existing: [track], directory: current, transcriptFilename: "text.txt"); XCTFail("Changed text accepted") }
-        catch { XCTAssertTrue(error.localizedDescription.contains("text differs")) }
-        try Data("New text".utf8).write(to: current.appending(path: "text.txt"))
-        try await validator.validate(value, existing: [track], directory: current, transcriptFilename: "text.txt")
-    }
-
     func testResetTipsPreservesEnabledPreferenceAndUnrelatedData() {
         let suite = "onboarding-test-\(UUID())"
         let defaults = UserDefaults(suiteName: suite)!
@@ -273,44 +254,6 @@ final class ProgressiveBookTests: XCTestCase {
         XCTAssertFalse(defaults.bool(forKey: OnboardingPreferences.skippedKey))
         XCTAssertEqual(defaults.string(forKey: "unrelated"), "unchanged")
         for step in OnboardingStep.allCases { XCTAssertFalse(defaults.bool(forKey: step.key)) }
-    }
-
-    @MainActor func testAttachSynchronizationKeepsSourceIdentityAndManualAudio() async throws {
-        let db = try database(), context = db.mainContext, item = try book(context)
-        let directory = MediaImportService.directory(for: item.id)
-        defer { try? FileManager.default.removeItem(at: directory) }
-        let audioURL = try audio(in: directory)
-        item.mediaKind = "audio"; item.duration = 1
-        item.tracks = [.init(id: "stable", title: "Chapter", mediaFilename: "chapter.wav", duration: 1, lastPosition: 0.4)]
-        item.tracks[0].readingCharacterOffset = 7
-        item.segments = []
-        let entry = DictionaryEntry(text: "Old", item: item, segmentIndex: 0, audioStart: 0, audioEnd: 0.3, sourceTrackID: "stable")
-        entry.manualAudioStart = 0.1; entry.manualAudioEnd = 0.25
-        context.insert(entry); try context.save()
-        let stage = try temporaryDirectory()
-        let incoming = LearningTrack(id: "package-id", title: "Chapter", mediaFilename: "chapter.wav",
-            subtitleFilename: "subtitle.vtt", duration: 1, alignmentStatus: .aligned, wordTimingsFilename: "words.json")
-        let value = try prepared(in: stage, text: "Old text", tracks: [incoming])
-        try FileManager.default.copyItem(at: audioURL, to: stage.appending(path: "chapter.wav"))
-        try Data("WEBVTT\n\n00:00:00.000 --> 00:00:00.900\nOld text\n".utf8).write(to: stage.appending(path: "subtitle.vtt"))
-        let timing = WordAudioTimingFile(schemaVersion: 1, trackID: "package-id",
-            audioSHA256: try WordAudioTimingFile.audioHash(audioURL), textSHA256: BookTextNormalization.sha256("Old text"),
-            words: [.init(text: "Old", start: 0, end: 0.3), .init(text: "text", start: 0.3, end: 0.9)])
-        try JSONEncoder().encode(timing).write(to: stage.appending(path: "words.json"))
-        try await BookSynchronizationValidator().validate(value, existing: item.tracks, directory: directory, transcriptFilename: item.transcriptFilename)
-        try BookResourceUpdateService.apply(value, to: item, action: .synchronization, expectedRevision: "", context: context)
-        let track = try XCTUnwrap(item.tracks.first)
-        XCTAssertEqual(track.id, "stable")
-        XCTAssertEqual(track.mediaFilename, "chapter.wav")
-        XCTAssertEqual(track.lastPosition, 0.4)
-        XCTAssertNil(track.readingCharacterOffset, "A place in the previous transcript means nothing in the new one")
-        XCTAssertEqual(entry.manualAudioStart, 0.1)
-        XCTAssertEqual(entry.manualAudioEnd, 0.25)
-        XCTAssertNil(entry.segmentIndex)
-        let document = try TrackTranscriptLoader.load(track: track, directory: directory)
-        XCTAssertEqual(document.wordTimings.count, 2)
-        XCTAssertEqual(PhraseAudioSourceResolver.resolve(entry: entry, items: [item])?.identity.range, 0.1...0.25)
-        XCTAssertEqual(try WordAudioTimingFile.read(directory.appending(path: try XCTUnwrap(track.wordTimingsFilename))).trackID, "stable")
     }
 
     @MainActor func testPartialBookAndReadingAnchorPersistAcrossReopen() throws {

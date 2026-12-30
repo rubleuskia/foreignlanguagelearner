@@ -35,17 +35,14 @@ final class SelectionAudioFlowTests: XCTestCase {
         XCTAssertTrue(selected.waitForExistence(timeout: 5), "The dock shows the selected phrase")
         let explain = app.buttons["reader.selection.explain"]
         XCTAssertTrue(explain.waitForExistence(timeout: 5))
+        XCTAssertTrue(selected.label.contains("Kot i pies czytają książkę"), "The full selected source must reach the card")
+        XCTAssertGreaterThan(selected.label.count, 100)
         explain.tap()
-        XCTAssertTrue(app.navigationBars["Translate in Context"].waitForExistence(timeout: 5))
-        let header = app.navigationBars["Translate in Context"]
-        header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
-        let original = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "Kot i pies czytają książkę")).firstMatch
-        XCTAssertTrue(original.exists, "The full selected source must reach the dictionary preview")
-        XCTAssertGreaterThan(original.label.count, 100)
-        for _ in 0..<4 where !app.buttons["preview.play-audio"].exists { app.swipeUp() }
-        XCTAssertTrue(app.buttons["preview.play-audio"].exists, "Audio sits next to the original")
-        XCTAssertTrue(app.buttons["preview.add-to-dictionary"].isHittable, "Add is pinned at the bottom of the sheet")
+        let unavailable = app.staticTexts["Context is unavailable"]
+        XCTAssertTrue(unavailable.waitForExistence(timeout: 5), "More than the context of one request")
+        XCTAssertTrue(unavailable.isHittable, "The card goes to the explanation past a long phrase")
+        XCTAssertTrue(app.buttons["reader.selection.listen"].isHittable, "Audio stays over the text")
+        XCTAssertTrue(app.buttons["reader.selection.add"].isHittable, "Add is pinned at the bottom of the card")
     }
 
     /// Tap selects, neighbouring taps build a phrase, and Add saves at once
@@ -71,7 +68,7 @@ final class SelectionAudioFlowTests: XCTestCase {
         let selected = app.staticTexts["reader.selection.text"]
         XCTAssertTrue(selected.waitForExistence(timeout: 5), "A short tap selects a word")
         XCTAssertEqual(selected.label, "pies")
-        XCTAssertFalse(app.navigationBars["Translate in Context"].exists, "Selecting opens nothing")
+        XCTAssertFalse(app.staticTexts["reader.explanation.sentence"].exists, "Selecting explains nothing")
         czytaja.tap()
         XCTAssertTrue(app.staticTexts["pies czytają"].waitForExistence(timeout: 5), "A neighbouring tap extends the phrase")
         pies.tap()
@@ -83,7 +80,6 @@ final class SelectionAudioFlowTests: XCTestCase {
         app.buttons["reader.selection.add"].tap()
         let toast = app.descendants(matching: .any)["reader.toast"]
         XCTAssertTrue(toast.waitForExistence(timeout: 5), "Add saves at once and confirms with a toast")
-        XCTAssertFalse(app.navigationBars["Translate in Context"].exists, "Add does not open the sheet")
         XCTAssertTrue(app.staticTexts["Sign in to your account to use contextual translation."].waitForExistence(timeout: 5))
         XCTAssertEqual(app.alerts.count, 0, "No blocking error")
         XCTAssertTrue(app.buttons["reader.toast.settings"].exists)
@@ -141,27 +137,19 @@ final class SelectionAudioFlowTests: XCTestCase {
         let explain = app.buttons["reader.selection.explain"]
         XCTAssertTrue(explain.waitForExistence(timeout: 5))
         explain.tap()
-        let header = app.navigationBars["Translate in Context"]
-        XCTAssertTrue(header.waitForExistence(timeout: 5))
-        header.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)))
         XCTAssertTrue(app.staticTexts["Translating phrase…"].waitForExistence(timeout: 5))
-        let play = app.buttons["preview.play-audio"]
+        let play = app.buttons["reader.selection.listen"]
         XCTAssertTrue(play.waitForExistence(timeout: 5))
         play.tap()
         XCTAssertTrue(play.label.hasPrefix("Pause"))
         XCTAssertTrue(app.staticTexts["Translating phrase…"].exists)
         // Translation must finish even when audio starts first; Add then saves it.
         XCTAssertTrue(app.staticTexts["Кот"].waitForExistence(timeout: 25))
-        let save = app.buttons["preview.add-to-dictionary"]
+        let save = app.buttons["reader.selection.add"]
         XCTAssertTrue(save.isHittable)
         save.tap()
-        XCTAssertTrue(save.label.contains("Added to Dictionary"))
-        XCTAssertTrue(app.navigationBars["Added to Dictionary"].waitForExistence(timeout: 5),
-                      "The sheet title reflects the completed action")
-        play.tap()
-        app.buttons["Close"].tap()
-        XCTAssertTrue(transcript.waitForExistence(timeout: 5))
+        XCTAssertTrue(save.wait(for: \.label, toEqual: "In Dictionary", timeout: 5))
+        XCTAssertTrue(app.staticTexts["reader.explanation.sentence"].exists, "The explanation being read stays open")
         app.buttons["reader.selection.close"].tap()
         XCTAssertTrue(app.buttons["Play"].waitForExistence(timeout: 5))
         app.buttons["Play"].tap()

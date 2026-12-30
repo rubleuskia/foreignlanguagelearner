@@ -30,7 +30,8 @@ struct DictionaryView: View {
     private var visibleEntries: [DictionaryEntry] {
         let query = SearchQuery(search)
         return entries.filter { entry in
-            filter.includes(entry) && [entry.text, entry.translationText, entry.userNote].contains { $0.map(query.matches) ?? false }
+            filter.includes(entry) && ([entry.text, entry.translationText, entry.userNote] + entry.questions.flatMap { [$0.question, $0.answer] })
+                .contains { $0.map(query.matches) ?? false }
         }
     }
     /// Books in order of their latest saved phrase.

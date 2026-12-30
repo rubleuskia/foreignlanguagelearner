@@ -61,7 +61,6 @@
 "No timed transcript for this track" = "Для этой дорожки нет синхронизированного текста";
 "Open Full text to read the book without synchronized timing." = "Откройте полный текст, чтобы читать без синхронизации с аудио.";
 "This transcript has no timestamps. You can read and save phrases; synchronized scrolling requires SRT or WebVTT." = "В этом тексте нет временных меток. Читать и сохранять фразы можно; для синхронизации с аудио нужен SRT или WebVTT.";
-"Read and listen independently. Add synchronization from the ⋮ menu to follow the recording." = "Читайте и слушайте отдельно. Для следования за записью добавьте синхронизацию через меню ⋮.";
 "Could not mark read" = "Не удалось отметить прочитанным";
 "Mark read" = "Отметить прочитанным";
 "Could not count words · Retry" = "Не удалось подсчитать слова · Повторить";
@@ -393,7 +392,6 @@
 "The language is locked after marking a text read." = "После отметки текста прочитанным язык книги менять нельзя.";
 "The transcript changed. Select the text again." = "Текст записи изменился. Выберите фразу ещё раз.";
 "Could not save audio boundaries. Please try again." = "Не удалось сохранить границы аудио. Повторите попытку.";
-"Synchronization requires a complete package with a manifest, text and audio." = "Для синхронизации нужен полный пакет с манифестом, текстом и аудио.";
 "The new text replaces the current text and resets its reading position, completion and synchronization. Saved phrases, translations and studied words stay. Audio links on saved phrases will be cleared." = "Новый текст заменит текущий и сбросит позицию чтения, отметки прочтения и синхронизацию. Фразы, переводы и изученные слова сохранятся; ссылки фраз на аудио будут очищены.";
 "This replaces the entire audio track set. Book text and saved phrases stay. Playback starts from the beginning; synchronization, chapter completion and old phrase audio links are cleared." = "Все аудиодорожки будут заменены. Текст книги и фразы сохранятся. Воспроизведение начнётся сначала; синхронизация, отметки глав и старые ссылки фраз на аудио будут очищены.";
 "Audio and text must match this book. Track identities and manual audio boundaries stay; old phrase cue links are cleared because subtitle segmentation may change." = "Аудио и текст должны соответствовать книге. Идентификаторы дорожек и ручные границы сохранятся; старые ссылки фраз на субтитры очистятся из-за возможного изменения разметки.";
@@ -504,19 +502,7 @@
 "Track text ranges must be contiguous half-open ranges." = "Отрезки текста дорожек должны идти подряд без пропусков и наложений.";
 "Track text ranges must cover the full transcript." = "Отрезки текста дорожек должны охватывать весь текст.";
 "Transcript does not match textMapping hash and word count." = "Текст не совпадает с контрольной суммой и числом слов в манифесте.";
-"Choose a book ZIP under 4 GiB." = "Выберите ZIP с книгой меньше 4 ГиБ.";
-"Choose a book ZIP containing word timings." = "Выберите ZIP с книгой, в котором есть тайминги слов.";
-"This archive has different tracks from the open book." = "Дорожки в архиве отличаются от дорожек открытой книги.";
-"Missing word timings or local subtitles for track %@." = "Для дорожки %@ нет таймингов слов или субтитров книги.";
-"This archive's word timings belong to different audio (track %@)." = "Тайминги слов в архиве относятся к другому аудио (дорожка %@).";
-"This book archive has no word timings." = "В этом архиве книги нет таймингов слов.";
-"Missing or oversized timing data." = "Файлов с таймингами слов нет, или они слишком большие.";
-"Timing data exceeds its size limit." = "Файл с таймингами слов слишком большой.";
-"Damaged timing data in ZIP." = "Файл с таймингами слов в ZIP повреждён.";
 "The book is no longer in the library." = "Этой книги больше нет в библиотеке.";
-"Choose a synchronized book package with the same audio tracks in the same order." = "Выберите пакет с синхронизацией, в котором те же аудиодорожки в том же порядке.";
-"The package text differs from this book. Replace the text separately before adding synchronization." = "Текст пакета отличается от текста книги. Сначала отдельно замените текст, затем добавьте синхронизацию.";
-"Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Аудио «%@» отличается. Выберите пакет, созданный из текущих записей в показанном порядке.";
 "The text and audio of a YouTube video cannot be replaced." = "Текст и аудио видео YouTube заменить нельзя.";
 "A recovered library record is missing its resource update %@." = "Для восстановленной книги не найдены файлы обновления %@.";
 "A recovered library record is missing its book files. Keep the database for repair." = "У восстановленной книги не найдены файлы. Не удаляйте данные приложения, чтобы её можно было восстановить.";
@@ -826,6 +812,8 @@
 "This book has no dictionary phrases." = "Фраз из этой книги в словаре нет.";
 
 // Reader selection dock
+"Hide the breakdown" = "Свернуть разбор";
+"Add this word to the selection" = "Добавить это слово к выделению";
 "Tap a neighbouring word or drag a handle to extend." = "Коснитесь соседнего слова или потяните за ручку, чтобы расширить.";
 "Clear selection" = "Снять выделение";
 "In Dictionary" = "В словаре";
@@ -987,7 +975,7 @@
 "Mark as read" = "Отметить прочитанным";
 "Now tap a word" = "Теперь нажмите на слово";
 "Save to your dictionary" = "Сохраните в словарь";
-"Explain in context" = "Объяснение в контексте";
+"Explain in context" = "Разбор в контексте";
 "Listen to the phrase" = "Послушайте фразу";
 "Translate the sentence" = "Перевод предложения";
 "Clear the selection" = "Снять выделение";
@@ -1279,7 +1267,6 @@
 "Start here" = "Начните отсюда";
 "Show tutorial" = "Показать обучение";
 "Tutorial skipped" = "Обучение пропущено";
-"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book." = "Чтобы пройти его снова, нажмите «Сбросить подсказки» в разделе «Настройки» → «Помощь и обучение» или «Показать обучение» в меню ⋮ открытой книги.";
 "Turn on cloud analysis to use contextual translation." = "Чтобы пользоваться переводом с контекстом, включите облачный анализ.";
 "Sign in to your account to use contextual translation." = "Чтобы пользоваться переводом с контекстом, войдите в аккаунт.";
 
@@ -1341,3 +1328,21 @@
 "Audio: MP3, M4A or WAV, one or several files in order of their names. Text: TXT or EPUB. The recording must match the text." = "Аудио: MP3, M4A или WAV, один или несколько файлов по порядку имён. Текст: TXT или EPUB. Запись должна совпадать с текстом.";
 "You have no books in the cloud." = "В облаке нет ваших книг.";
 "TXT or EPUB · MP3, M4A, WAV or audio ZIP" = "TXT или EPUB · MP3, M4A, WAV или ZIP с аудио";
+"Apple Translation is not available. Explain in context translates it with its context." = "Перевод Apple недоступен. «Разбор в контексте» переведёт с учётом контекста.";
+"Add to Dictionary with answer" = "В словарь с ответом";
+"Saved in Dictionary" = "Сохранено в словаре";
+"Questions and answers" = "Вопросы и ответы";
+"Read and listen independently: the text of this book does not follow the recording." = "Читайте и слушайте отдельно: текст этой книги не следует за записью.";
+"The ⋮ button at the top: take this tutorial again." = "Кнопка ⋮ вверху: пройти это обучение ещё раз.";
+"Translate with the surrounding text taken into account, with grammar notes. There you can also ask about the sentence." = "Перевод с учётом окружающего текста и пояснения по грамматике. Там же можно спросить о предложении.";
+"To take it again, tap Reset tips in Settings → Help and tutorial, or Show tutorial in the ⋮ menu of an open book from the catalog." = "Чтобы пройти его снова, нажмите «Сбросить подсказки» в разделе «Настройки» → «Помощь и обучение» или «Показать обучение» в меню ⋮ открытой книги из каталога.";
+"Use the ⋮ menu of your own book to add missing files or replace current ones. They work independently; for text that follows the recording, add a new book with + → Audio and text." = "Через меню ⋮ своей книги можно добавить недостающие файлы или заменить существующие. Они работают отдельно; чтобы текст следовал за записью, добавьте новую книгу через + → «Аудио и текст».";
+"Synchronization requires a complete package with a manifest, text and audio." = "Для синхронизации нужен полный пакет с манифестом, текстом и аудио.";
+"Choose a book ZIP containing word timings." = "Выберите ZIP с книгой, в котором есть тайминги слов.";
+"This archive has different tracks from the open book." = "Дорожки в архиве отличаются от дорожек открытой книги.";
+"Missing word timings or local subtitles for track %@." = "Для дорожки %@ нет таймингов слов или субтитров книги.";
+"This archive's word timings belong to different audio (track %@)." = "Тайминги слов в архиве относятся к другому аудио (дорожка %@).";
+"This book archive has no word timings." = "В этом архиве книги нет таймингов слов.";
+"Choose a synchronized book package with the same audio tracks in the same order." = "Выберите пакет с синхронизацией, в котором те же аудиодорожки в том же порядке.";
+"The package text differs from this book. Replace the text separately before adding synchronization." = "Текст пакета отличается от текста книги. Сначала отдельно замените текст, затем добавьте синхронизацию.";
+"Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Аудио «%@» отличается. Выберите пакет, созданный из текущих записей в показанном порядке.";

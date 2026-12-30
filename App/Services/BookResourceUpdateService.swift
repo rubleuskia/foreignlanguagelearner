@@ -2,7 +2,7 @@ import Foundation
 import SwiftData
 
 enum BookResourceAction: String, Identifiable, Sendable {
-    case text, audio, synchronization
+    case text, audio
     var id: Self { self }
 }
 
@@ -19,45 +19,7 @@ struct BookResourceJournal: Codable {
     var url: URL { Self.root.appending(path: "\(id.uuidString).json") }
 }
 
-actor BookSynchronizationValidator {
-    // Matching is explicit by previewed order and exact audio bytes, never filenames.
-    func validate(_ prepared: BookImportService.Prepared, existing: [LearningTrack],
-                  directory: URL, transcriptFilename: String) throws {
-        guard prepared.tracks.count == existing.count,
-              prepared.tracks.contains(where: { $0.alignmentStatus.hasTimedTranscript }) else {
-            throw BookManifestError.invalid("Choose a synchronized book package with the same audio tracks in the same order.")
-        }
-        if !transcriptFilename.isEmpty {
-            let url = directory.appending(path: transcriptFilename)
-            let old = try TranscriptParser.parse(String(contentsOf: url, encoding: .utf8), extension: url.pathExtension).text
-            let new = try String(contentsOf: prepared.stagedBookDirectory.appending(path: prepared.transcriptFilename), encoding: .utf8)
-            guard try BookTextNormalization.normalize(old) == BookTextNormalization.normalize(new) else {
-                throw BookManifestError.invalid("The package text differs from this book. Replace the text separately before adding synchronization.")
-            }
-        }
-        for (incoming, old) in zip(prepared.tracks, existing) {
-            guard try WordAudioTimingFile.audioHash(prepared.stagedBookDirectory.appending(path: incoming.mediaFilename))
-                == WordAudioTimingFile.audioHash(directory.appending(path: old.mediaFilename)) else {
-                throw BookManifestError.invalid(AppLanguage.format("Audio differs for %@. Choose a package made from the current recordings in the displayed order.", old.title))
-            }
-            if let name = incoming.wordTimingsFilename {
-                let url = prepared.stagedBookDirectory.appending(path: name)
-                let file = try WordAudioTimingFile.read(url)
-                let remapped = WordAudioTimingFile(schemaVersion: file.schemaVersion, trackID: old.id,
-                    audioSHA256: file.audioSHA256, textSHA256: file.textSHA256, words: file.words)
-                try JSONEncoder().encode(remapped).write(to: url, options: [.atomic, .completeFileProtection])
-            }
-        }
-    }
-}
-
 @MainActor enum BookResourceUpdateService {
-    static func synchronizationTracks(_ item: LearningItem) -> [LearningTrack] {
-        if !item.tracks.isEmpty { return item.tracks }
-        guard item.hasAudio else { return [] }
-        return [.init(id: "legacy", title: item.title, mediaFilename: item.mediaFilename,
-            duration: item.duration, lastPosition: item.lastPosition, isCompleted: item.isBookCompleted)]
-    }
     static func apply(_ prepared: BookImportService.Prepared, to item: LearningItem,
                       action: BookResourceAction, expectedRevision: String,
                       context: ModelContext, save: (() throws -> Void)? = nil) throws {
@@ -83,8 +45,7 @@ actor BookSynchronizationValidator {
             try fm.createDirectory(at: journal.directory.deletingLastPathComponent(), withIntermediateDirectories: true)
             try fm.moveItem(at: prepared.stagedBookDirectory, to: journal.directory)
             func path(_ name: String) -> String { name.isEmpty ? "" : "\(journal.prefix)/\(name)" }
-            let wasLegacy = item.tracks.isEmpty
-            let oldTracks = action == .synchronization ? synchronizationTracks(item) : item.tracks
+            let oldTracks = item.tracks
             item.sourceLanguageLockedByHistory = item.isSourceLanguageLocked
             if action == .text {
                 item.transcriptFilename = path(prepared.transcriptFilename)
@@ -100,7 +61,7 @@ actor BookSynchronizationValidator {
                     result.readingCharacterOffset = nil
                     return result
                 }
-            } else if action == .audio {
+            } else {
                 // Give replacements fresh identities, including strict-package tracks
                 // whose IDs happen to match a previous but different recording.
                 item.tracks = prepared.tracks.map { track in
@@ -120,39 +81,13 @@ actor BookSynchronizationValidator {
                     item.segments = []
                 }
                 if !item.transcriptFilename.isEmpty, !oldTracks.isEmpty { item.segments = [] }
-            } else {
-                guard oldTracks.count == prepared.tracks.count else { throw ReadingVocabularyError.changed }
-                item.tracks = zip(prepared.tracks, oldTracks).map { incoming, old in
-                    var track = old
-                    track.subtitleFilename = incoming.subtitleFilename.map(path)
-                    track.wordTimingsFilename = incoming.wordTimingsFilename.map(path)
-                    track.alignmentStatus = incoming.alignmentStatus
-                    // A place in the previous transcript means nothing in the new one.
-                    track.readingCharacterOffset = nil
-                    return track
-                }
-                if wasLegacy {
-                    item.mediaFilename = ""; item.mediaKind = "audio"
-                    item.segments = []; item.parts = []; item.lastTrackID = oldTracks.first?.id
-                    item.transcriptFilename = path(prepared.transcriptFilename)
-                    for entry in entries where entry.sourceTrackID == nil { entry.sourceTrackID = oldTracks.first?.id }
-                } else if item.transcriptFilename.isEmpty {
-                    item.transcriptFilename = path(prepared.transcriptFilename)
-                    item.isBookCompleted = false
-                }
             }
-            if action != .synchronization {
-                for entry in entries {
-                    entry.audioStart = nil; entry.audioEnd = nil
-                    entry.phraseAudioStart = nil; entry.phraseAudioEnd = nil
-                    entry.manualAudioStart = nil; entry.manualAudioEnd = nil
-                    entry.manualPhraseAudioStart = nil; entry.manualPhraseAudioEnd = nil
-                    entry.segmentIndex = nil
-                }
-            } else {
-                // Old cue indices cannot be applied to a changed segmentation. Keep
-                // exact manual/recorded audio ranges on the same verified recordings.
-                for entry in entries { entry.segmentIndex = nil }
+            for entry in entries {
+                entry.audioStart = nil; entry.audioEnd = nil
+                entry.phraseAudioStart = nil; entry.phraseAudioEnd = nil
+                entry.manualAudioStart = nil; entry.manualAudioEnd = nil
+                entry.manualPhraseAudioStart = nil; entry.manualPhraseAudioEnd = nil
+                entry.segmentIndex = nil
             }
             item.resourceRevision = journal.id.uuidString
             try (save ?? { try context.save() })()

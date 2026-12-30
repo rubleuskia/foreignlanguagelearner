@@ -159,6 +159,8 @@ struct TranscriptDocument: Sendable {
 
 @Model final class LearningItem {
     var builtinLibraryID: String? = nil
+    /// Added from the reader's own files, not from the catalog.
+    var isOwnBook: Bool { builtinLibraryID == nil }
     var youtubeVideoID: String? = nil
     var youtubeSourceURL: String? = nil
     var isYouTube: Bool { youtubeVideoID != nil }
@@ -311,6 +313,13 @@ struct TranscriptDocument: Sendable {
     var wordHelpUpdatedAt: Date?
     var selectedSenseText: String?
     var userNote: String?
+    /// Optional in the store, so that a store made before this field opens.
+    private var savedQuestions: [SavedQuestion]? = nil
+    /// Questions about this phrase with their answers, oldest first.
+    var questions: [SavedQuestion] {
+        get { savedQuestions ?? [] }
+        set { savedQuestions = newValue.isEmpty ? nil : newValue }
+    }
 
     init(text: String, item: LearningItem, segmentIndex: Int?, context: SelectionContext? = nil,
          audioStart: Double? = nil, audioEnd: Double? = nil, sourceTrackID: String? = nil) {
@@ -359,6 +368,33 @@ struct TranscriptDocument: Sendable {
         text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 
+    /// What makes two selections the same phrase: a sentence chosen with its full stop and without it is one entry.
+    static func identity(_ text: String) -> String {
+        let whole = normalized(text)
+        let bare = whole.trimmingCharacters(in: .punctuationCharacters.union(.whitespaces))
+        return bare.isEmpty ? whole : bare
+    }
+
+    func isPhrase(_ text: String, language: String) -> Bool {
+        sourceLanguageCode == language && Self.identity(self.text) == Self.identity(text)
+    }
+
+    /// The entries that may be the phrase; `isPhrase` decides.
+    static func candidates(for text: String) -> Predicate<DictionaryEntry> {
+        let identity = identity(text)
+        return #Predicate { $0.text.contains(identity) }
+    }
+
+    @MainActor static func find(_ text: String, language: String, in context: ModelContext) -> DictionaryEntry? {
+        try? context.fetch(FetchDescriptor(predicate: candidates(for: text), sortBy: [SortDescriptor(\.createdAt)]))
+            .first { $0.isPhrase(text, language: language) }
+    }
+
+    /// The same question about the same sentence keeps its latest answer.
+    func keep(_ question: SavedQuestion) {
+        questions = questions.filter { $0.question != question.question || $0.sentence != question.sentence } + [question]
+    }
+
     var translationStatus: TranslationStatus {
         get { TranslationStatus(rawValue: translationStatusRaw) ?? .pending }
         set { translationStatusRaw = newValue.rawValue }
@@ -390,6 +426,13 @@ enum TranslationOrigin: String, Codable, Sendable { case apple, manual, imported
 struct SelectionContext: Equatable, Sendable {
     var text: String
     var selection: NSRange
+}
+
+/// A question about a phrase in a sentence, and the answer to it.
+struct SavedQuestion: Codable, Hashable, Sendable {
+    var question: String
+    var answer: String
+    var sentence: String
 }
 
 struct WordHelpItem: Codable, Equatable, Sendable {

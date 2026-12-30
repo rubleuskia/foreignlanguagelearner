@@ -31,6 +31,8 @@ struct StableBookPager: UIViewControllerRepresentable {
     var onSelectionChange: ((NSRange?) -> Void)? = nil
     /// Incremented by the reader to clear the selection (dock close, action done).
     var selectionClearGeneration = 0
+    /// The selection the reader's card asks for.
+    var selectionRequest: ReaderSelectionRequest? = nil
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -103,11 +105,13 @@ struct StableBookPager: UIViewControllerRepresentable {
         private(set) var transitioning = false
         private var interactive = false
         private var appliedClearGeneration: Int
+        private var appliedRequest: ReaderSelectionRequest?
         var selectionController: BookSelectionController?
 
         init(_ parent: StableBookPager) {
             self.parent = parent
             appliedClearGeneration = parent.selectionClearGeneration
+            appliedRequest = parent.selectionRequest
         }
 
         @objc func blockedSwipe(_ gesture: UIPanGestureRecognizer) {}
@@ -143,6 +147,10 @@ struct StableBookPager: UIViewControllerRepresentable {
             if parent.selectionClearGeneration != appliedClearGeneration {
                 appliedClearGeneration = parent.selectionClearGeneration
                 selectionController?.clear()
+            }
+            if parent.selectionRequest != appliedRequest {
+                appliedRequest = parent.selectionRequest
+                if let range = appliedRequest?.range { selectionController?.select(range) }
             }
             guard !transitioning, selectionController?.isDragging != true, let controller else { return }
             if parent.revision.following { selectionController?.clear() }

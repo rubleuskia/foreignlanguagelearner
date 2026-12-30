@@ -2,8 +2,7 @@ import SwiftData
 import SwiftUI
 
 /// "Ask about the sentence": the sentence with its audio, four fixed questions and a free one, the
-/// answer from the app server, and two ways to keep it — the sentence in the Dictionary (with audio)
-/// and the answer in that entry's note.
+/// answer from the app server, and one button that keeps it in the Dictionary with the phrase it is about.
 struct SentenceQuestionView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var context
@@ -12,7 +11,6 @@ struct SentenceQuestionView: View {
     @Environment(DictionaryTranslationCoordinator.self) private var translator
     @Query private var sourceItems: [LearningItem]
     let request: SentenceQuestionRequest
-    let model: ReaderSelectionModel
     @State private var kind: SentenceQuestionKind?
     @State private var question = ""
     /// The question the shown answer belongs to: the field may be edited after it was sent.
@@ -23,8 +21,7 @@ struct SentenceQuestionView: View {
     @State private var quota: SentenceQuestionQuota?
     @State private var playback = PlaybackController()
     @State private var openedAudio: PhraseAudioSource.Identity?
-    @State private var inDictionary = false
-    @State private var answerSaved = false
+    @State private var saved = false
     @State private var saveError: String?
     @State private var task: Task<Void, Never>?
 
@@ -36,16 +33,15 @@ struct SentenceQuestionView: View {
     }
 
     private static let answerID = "ask.status"
-    private var sentence: ReaderSentence { request.sentence }
     private var tooLong: Bool { question.utf16.count > SentenceQuestionInput.maximumQuestionUTF16 }
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroll in Form {
                 Section("Sentence") {
-                    Text(sentence.text).font(Theme.serif(.body)).foregroundStyle(Theme.textPrimary).textSelection(.enabled)
+                    Text(request.sentence).font(Theme.serif(.body)).foregroundStyle(Theme.textPrimary).textSelection(.enabled)
                         .accessibilityIdentifier("ask.sentence")
-                    if let translation = sentence.translation {
+                    if let translation = request.sentenceTranslation {
                         Text(translation).font(.subheadline).foregroundStyle(Theme.textSecondary)
                     }
                     if let selected = request.selectedText {
@@ -74,22 +70,17 @@ struct SentenceQuestionView: View {
                     answerContent
                 }.themeRows()
                 Section {
-                    Button { addToDictionary() } label: {
-                        Label(AppLanguage.text(inDictionary ? "In Dictionary" : "Add to Dictionary with audio"),
-                              systemImage: inDictionary ? "checkmark.circle.fill" : "text.badge.plus")
+                    Button(action: save) {
+                        Label(AppLanguage.text(saved ? "Saved in Dictionary" : "Add to Dictionary with answer"),
+                              systemImage: saved ? "checkmark.circle.fill" : "text.badge.plus")
                     }
-                    .disabled(inDictionary)
-                    .accessibilityIdentifier("ask.add")
-                    Button(action: saveAnswer) {
-                        Label(AppLanguage.text(answerSaved ? "Answer saved" : "Save answer"),
-                              systemImage: answerSaved ? "checkmark.circle.fill" : "note.text.badge.plus")
-                    }
-                    .disabled(answerSaved || currentAnswer == nil)
-                    .accessibilityIdentifier("ask.save-answer")
+                    .disabled(saved || currentQuestion == nil)
+                    .accessibilityIdentifier("ask.save")
                 }.themeRows()
             }
             // The answer stands below the edge of the half-height sheet, so it is brought into view.
             .onChange(of: status) { _, status in
+                saved = currentQuestion.map { entry()?.questions.contains($0) == true } ?? false
                 guard status != .idle else { return }
                 withAnimation { scroll.scrollTo(Self.answerID, anchor: .top) }
             } }
@@ -97,7 +88,6 @@ struct SentenceQuestionView: View {
             .navigationTitle("Ask about the sentence")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close") { dismiss() } } }
-            .task { refreshDictionaryState() }
             .firstPremiumOffer(when: needsPremium) { if let kind { send(kind) } }
             .cloudConsentQuestion(when: needsConsent) { if let kind { send(kind) } }
             .onDisappear { task?.cancel(); playback.close(); openedAudio = nil }
@@ -164,7 +154,7 @@ struct SentenceQuestionView: View {
     }
 
     @ViewBuilder private var audioContent: some View {
-        ResolvedPhraseAudio(request: .init(preview: request.preview, items: sourceItems)) { source in
+        ResolvedPhraseAudio(request: request.audio(sourceItems)) { source in
             if let source {
                 Button {
                     toggleAudio(source)
@@ -187,21 +177,21 @@ struct SentenceQuestionView: View {
         return false
     }
 
-    private var currentAnswer: String? {
-        if case .answered(let answer) = status { return answer }
-        return nil
+    /// The question on the screen with its answer, as the dictionary keeps them.
+    private var currentQuestion: SavedQuestion? {
+        guard case .answered(let answer) = status, let kind else { return nil }
+        return SavedQuestion(question: asked ?? AppLanguage.text(kind.title), answer: answer, sentence: request.sentence)
     }
 
     private func input(for kind: SentenceQuestionKind) -> SentenceQuestionInput {
-        SentenceQuestionInput(sentence: sentence.text, selectedText: request.selectedText, questionKind: kind,
+        SentenceQuestionInput(sentence: request.sentence, selectedText: request.selectedText, questionKind: kind,
                               question: kind == .custom ? question.trimmingCharacters(in: .whitespacesAndNewlines) : nil,
-                              sourceLanguage: request.preview.sourceLanguageCode, targetLanguage: request.preview.targetLanguageCode)
+                              sourceLanguage: request.sourceLanguage, targetLanguage: request.targetLanguage)
     }
 
     private func send(_ kind: SentenceQuestionKind) {
         task?.cancel()
         self.kind = kind
-        answerSaved = false
         editing = false
         let input = input(for: kind)
         asked = input.question
@@ -234,42 +224,32 @@ struct SentenceQuestionView: View {
         }
     }
 
-    private func refreshDictionaryState() {
-        inDictionary = existingEntry() != nil
-    }
-
-    private func existingEntry() -> DictionaryEntry? {
-        let text = DictionaryEntry.normalized(sentence.text)
-        let language = request.preview.sourceLanguageCode
-        var descriptor = FetchDescriptor<DictionaryEntry>(predicate: #Predicate { $0.text == text && $0.sourceLanguageCode == language })
-        descriptor.fetchLimit = 1
-        return try? context.fetch(descriptor).first
-    }
-
-    /// The sentence goes into the Dictionary like any selection: with its audio range and the saved
-    /// translation when there is one; without `translates` no request is spent on it.
-    @discardableResult private func addToDictionary(translates: Bool = true) -> DictionaryEntry? {
-        if let entry = existingEntry() { inDictionary = true; return entry }
-        let coordinator = model.translationCache.coordinator(for: request.preview)
-        coordinator.saveToDictionary(context: context, service: contextAnalysisService, translator: translator, requests: translates)
-        guard coordinator.savedEntryID != nil else {
-            saveError = coordinator.errorMessage ?? ContextAnalysisError.persistence.userMessage
-            return nil
+    private func entry() -> DictionaryEntry? {
+        switch request.subject {
+        case .entry(let entry): entry.modelContext == nil ? nil : entry
+        case .selection(let selection): DictionaryEntry.find(selection.preview.selectedText, language: request.sourceLanguage, in: context)
         }
-        inDictionary = true
-        return existingEntry()
     }
 
-    /// The question and answer are appended to the entry's note, so they travel with the sentence.
-    private func saveAnswer() {
-        guard let answer = currentAnswer, let kind, let entry = addToDictionary(translates: false) else { return }
-        let asked = asked ?? AppLanguage.text(kind.title)
-        let block = "Q: \(asked)\nA: \(answer)"
-        let existing = entry.userNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
-        entry.userNote = existing.isEmpty ? block : existing + "\n\n" + block
+    /// The phrase and the answer are saved at once; a translation the device does not have yet comes when it comes.
+    private func save() {
+        guard let question = currentQuestion else { return }
+        var target = entry()
+        if case .selection(let selection) = request.subject, target?.hasTranslation != true {
+            // Pressing the button asks for the translation too, so one that failed before is requested again.
+            if case .failed = selection.status { selection.retry(service: contextAnalysisService) }
+            if let target {
+                selection.fill(target, context: context, service: contextAnalysisService, translator: translator)
+            } else {
+                selection.saveToDictionary(context: context, service: contextAnalysisService, translator: translator)
+                target = entry()
+            }
+        }
+        guard let target else { saveError = ContextAnalysisError.persistence.userMessage; return }
+        target.keep(question)
         do {
             try context.save()
-            answerSaved = true
+            saved = true
         } catch {
             context.rollback()
             saveError = ContextAnalysisError.persistence.userMessage
@@ -286,5 +266,12 @@ struct SentenceQuestionView: View {
         } else {
             playback.toggle()
         }
+    }
+}
+
+struct QuestionSignInSheet: View {
+    var body: some View {
+        SignInSheet(title: "Sign in to ask about sentences",
+                    message: "Questions about grammar, words and meaning are answered for signed-in learners.", namesFreeRequests: true)
     }
 }

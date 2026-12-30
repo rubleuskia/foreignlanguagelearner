@@ -181,7 +181,7 @@ struct BookPagedTranscriptView: View {
                                 Self.selection($0, on: displayedText, of: reader.document, language: reader.wordStyleLanguage)
                             })
                         },
-                        selectionClearGeneration: reader.selectionClearGeneration)
+                        selectionClearGeneration: reader.selectionClearGeneration, selectionRequest: reader.selectionRequest)
                     .id(layoutRevision)
                     .frame(height: pageSize.height)
                     .accessibilityIdentifier("reader.pages")

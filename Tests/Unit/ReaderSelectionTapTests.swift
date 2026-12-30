@@ -16,6 +16,23 @@ final class ReaderSelectionTapTests: XCTestCase {
 
     private func phrase(_ value: String) -> NSRange { (text as NSString).range(of: value) }
 
+    func testNeighboursAreTheWordsOfTheSameSentence() {
+        let sentence = phrase("Nie zdawał sobie sprawy, że pada.")
+        func neighbour(_ range: NSRange, forward: Bool) -> ReaderNeighbour? {
+            CrossPageSelection.neighbour(of: range, forward: forward, within: sentence, text: text, language: "pl")
+        }
+        XCTAssertEqual(neighbour(word("sprawy"), forward: true), .init(text: "że", extended: phrase("sprawy, że")))
+        XCTAssertEqual(neighbour(word("zdawał"), forward: false), .init(text: "Nie", extended: phrase("Nie zdawał")))
+        XCTAssertNil(neighbour(word("Nie"), forward: false), "the text begins")
+        XCTAssertNil(neighbour(word("pada"), forward: true), "the sentence ends")
+    }
+
+    func testThePhraseIsMarkedInItsSentence() {
+        let marked = ReaderSelectionExplanation.marking("sobie", in: "Nie zdawał sobie sprawy.")
+        let runs = marked.runs.filter { $0.backgroundColor != nil }.map { String(marked[$0.range].characters) }
+        XCTAssertEqual(runs, ["sobie"])
+    }
+
     func testFirstTapSelectsTheWord() {
         XCTAssertEqual(CrossPageSelection.tapped(current: nil, word: word("zdawał"), text: text), word("zdawał"))
     }

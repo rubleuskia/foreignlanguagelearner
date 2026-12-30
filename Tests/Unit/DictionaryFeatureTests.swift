@@ -289,6 +289,7 @@ extension DictionaryFeatureTests {
                 fetchedAt: Date(timeIntervalSince1970: 104.125), formOfLemma: "zamek"))]
         entry.selectedSenseText = "крепость"
         entry.userNote = "Здесь речь о здании."
+        entry.questions = [.init(question: "Почему так?", answer: "Потому что.", sentence: "Stary zamek.")]
         return (item, entry)
     }
 
@@ -337,6 +338,8 @@ extension DictionaryFeatureTests {
         XCTAssertEqual(restored.wordHelpUpdatedAt, original.wordHelpUpdatedAt)
         XCTAssertEqual(restored.selectedSenseText, original.selectedSenseText)
         XCTAssertEqual(restored.userNote, original.userNote)
+        XCTAssertEqual(restored.questions, original.questions)
+        XCTAssertEqual(restored.questions.count, 1)
         XCTAssertEqual(restored.sourceItemID, original.sourceItemID)
         XCTAssertEqual(restored.localSourceItemID, original.localSourceItemID)
         XCTAssertEqual(restored.sourceTrackID, "chapter-1")
@@ -373,6 +376,7 @@ extension DictionaryFeatureTests {
         context.insert(entry)
         entry.learningLevel = 1
         entry.userNote = "Changed locally"
+        entry.questions = []
         entry.contextTranslationText = nil
         try context.save()
         let merge = DictionaryTransferService.preview(document: document, mode: .merge, existing: [entry])
@@ -384,6 +388,7 @@ extension DictionaryFeatureTests {
         XCTAssertEqual(restore.restorations, 1)
         _ = try DictionaryTransferService.apply(restore, context: context)
         XCTAssertEqual(entry.userNote, "Здесь речь о здании.")
+        XCTAssertEqual(entry.questions.count, 1)
         XCTAssertEqual(entry.learningLevel, 3)
         XCTAssertNotNil(entry.contextTranslationText)
         entry.text = "different identity"

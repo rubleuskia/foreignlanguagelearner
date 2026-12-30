@@ -137,27 +137,61 @@ final class SelectionDictionarySaveTests: XCTestCase {
         XCTAssertEqual(calls, 3, "In another sentence the word may mean something else")
     }
 
-    /// "Save answer" keeps a note; the learner has not asked for a translation of the sentence.
-    func testSavingWithoutRequestsSpendsNoneAndUsesAKeptAnswer() async throws {
+    /// Deleted in the dictionary while the book stayed open, the phrase is saved anew and costs no second request.
+    func testAPhraseDeletedInTheDictionaryIsSavedAgain() async throws {
         let (container, _, preview) = try fixture()
         let context = container.mainContext, service = CountingAnalysisService()
-        let silent = SelectionTranslationCoordinator(preview: preview)
-        silent.saveToDictionary(context: context, service: service, requests: false)
-        XCTAssertNotNil(silent.savedEntryID)
-        XCTAssertNil(silent.currentRequest())
-        var calls = await service.calls
-        XCTAssertEqual(calls, 0)
-
-        let asked = SelectionTranslationCoordinator(preview: preview)
-        asked.start(service: service, context: context)
-        try await waitUntilFinished(asked)
-        let saved = SelectionTranslationCoordinator(preview: preview)
-        saved.saveToDictionary(context: context, service: service, requests: false)
-        calls = await service.calls
+        let coordinator = SelectionTranslationCoordinator(preview: preview)
+        coordinator.saveToDictionary(context: context, service: service)
+        try await waitUntilFinished(coordinator)
+        context.delete(try XCTUnwrap(context.fetch(FetchDescriptor<DictionaryEntry>()).first))
+        try context.save()
+        coordinator.saveToDictionary(context: context, service: service)
+        XCTAssertEqual(try context.fetch(FetchDescriptor<DictionaryEntry>()).map(\.translationText), ["молния"])
+        let calls = await service.calls
         XCTAssertEqual(calls, 1)
-        let id = try XCTUnwrap(saved.savedEntryID)
-        let entry = try XCTUnwrap(context.fetch(FetchDescriptor<DictionaryEntry>()).first { $0.id == id })
+    }
+
+    /// An answer saved with a phrase that is in the dictionary without a translation asks for one; a translation of the learner stays.
+    func testASavedPhraseWithoutATranslationIsFilled() async throws {
+        let (container, item, preview) = try fixture()
+        let context = container.mainContext, service = CountingAnalysisService()
+        let entry = DictionaryEntry(text: "zamek", item: item, segmentIndex: nil)
+        context.insert(entry); try context.save()
+        let coordinator = SelectionTranslationCoordinator(preview: preview)
+        coordinator.fill(entry, context: context, service: service)
+        try await waitUntilFinished(coordinator)
         XCTAssertEqual(entry.translationText, "молния")
+        XCTAssertEqual(try context.fetchCount(FetchDescriptor<DictionaryEntry>()), 1)
+        entry.translationText = "застёжка"; entry.translationOrigin = .manual
+        coordinator.fill(entry, context: context, service: service)
+        XCTAssertEqual(entry.translationText, "застёжка")
+    }
+
+    func testAPhraseIsFoundWithoutThePunctuationAtItsEdges() throws {
+        let (container, item, _) = try fixture()
+        let context = container.mainContext
+        let sentence = DictionaryEntry(text: "Zepsuł się zamek, niestety.", item: item, segmentIndex: nil)
+        context.insert(sentence); try context.save()
+        func find(_ text: String, _ language: String = "pl") -> UUID? { DictionaryEntry.find(text, language: language, in: context)?.id }
+        for text in ["Zepsuł się zamek, niestety", "„Zepsuł  się\nzamek, niestety.”", " Zepsuł się zamek, niestety…"] {
+            XCTAssertEqual(find(text), sentence.id, text)
+        }
+        XCTAssertNil(find("Zepsuł się zamek niestety"), "Punctuation inside is a part of the phrase")
+        XCTAssertNil(find("zamek"), "A word of the sentence is another phrase")
+        XCTAssertNil(find("Zepsuł się zamek, niestety.", "en"))
+        XCTAssertEqual(DictionaryEntry.identity("…"), "…")
+    }
+
+    func testTheSameQuestionKeepsItsLatestAnswer() throws {
+        let (container, item, _) = try fixture()
+        let entry = DictionaryEntry(text: "zamek", item: item, segmentIndex: nil)
+        container.mainContext.insert(entry)
+        entry.keep(.init(question: "Grammar", answer: "old", sentence: "Zamek."))
+        entry.keep(.init(question: "Grammar", answer: "elsewhere", sentence: "Stary zamek."))
+        entry.keep(.init(question: "Grammar", answer: "new", sentence: "Zamek."))
+        XCTAssertEqual(entry.questions.map(\.answer), ["elsewhere", "new"])
+        XCTAssertNil(entry.userNote, "The note is the learner's own")
     }
 
     func testUnconfiguredTranslationStillSavesWithoutAnyErrorAlert() async throws {

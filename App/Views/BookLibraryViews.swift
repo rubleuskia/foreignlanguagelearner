@@ -255,7 +255,7 @@ private struct BookLibraryShelfContent: View {
                         }.accessibilityIdentifier("library.book.\(item.id)")
                         if item.isYouTube {
                             YouTubeResourceMenu(item: item).buttonStyle(.borderless)
-                        } else {
+                        } else if item.isOwnBook {
                             BookResourceMenu(item: item, present: { update(BookResourceRequest(item: item, action: $0)) })
                                 .buttonStyle(.borderless)
                         }
@@ -534,9 +534,10 @@ struct BookDetailView: View {
         .background(Theme.background)
         .interfaceTitle("About book").navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarTrailing) {
-                if item.isYouTube { YouTubeResourceMenu(item: item) }
-                else { BookResourceMenu(item: item, openReader: { reading = true }) }
+            if item.isYouTube {
+                ToolbarItem(placement: .topBarTrailing) { YouTubeResourceMenu(item: item) }
+            } else if item.isOwnBook {
+                ToolbarItem(placement: .topBarTrailing) { BookResourceMenu(item: item, openReader: { reading = true }) }
             }
         }
         .navigationDestination(isPresented: $reading) {

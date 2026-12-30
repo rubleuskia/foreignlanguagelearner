@@ -59,21 +59,19 @@ struct BookImportView: View {
     @State private var legacyImport = false
     @State private var aligning = false
     @State private var service = BookImportService()
-    @State private var validator = BookSynchronizationValidator()
     @State private var wordPreview: VocabularyImportPreview?
     @State private var wordError: String?
     @State private var wordPreviewKey = ""
     private var previewKey: String { "\(preview?.id.uuidString ?? ""):\(selectedTranscript ?? ""):\(textURL?.absoluteString ?? ""):\(language)" }
     private var hasPreviewText: Bool { selectedTranscript != nil || preview?.tracks.contains(where: { $0.subtitleFilename != nil }) == true }
 
-    private var usesArchive: Bool { suppliedArchive != nil || action == .synchronization }
+    private var usesArchive: Bool { suppliedArchive != nil }
     private var canCheck: Bool { usesArchive ? archiveURL != nil : audioURL != nil || textURL != nil }
     private var replacing: Bool {
         guard let item, let action else { return false }
         switch action {
         case .text: return item.hasText
         case .audio: return item.hasAudio
-        case .synchronization: return item.tracks.contains { $0.subtitleFilename != nil }
         }
     }
     private var fileTypes: [UTType] {
@@ -140,9 +138,7 @@ struct BookImportView: View {
                             else { fileButton(textURL?.lastPathComponent ?? "Choose TXT", choice: .text) }
                         }
                     } header: { Text("Step 1 of 2 · Choose files") } footer: {
-                        Text(AppLanguage.text(action == .synchronization
-                            ? "Choose a complete synchronized book package made from the same recordings and text. Audio is checked in the displayed track order."
-                            : "Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file."))
+                        Text("Text: UTF-8 TXT up to 10 MB. Audio: one MP3, M4A or WAV file.")
                     }
                     Button("Check files") { checkFiles() }
                         .disabled(!canCheck || working)
@@ -197,8 +193,8 @@ struct BookImportView: View {
                             if wordError != nil { Button("Retry word count") { Task { await countWords() } } }
                         }
                     }
-                    // The first text or audio of a book changes nothing else; synchronization always sets conditions for the files.
-                    if let action, replacing || action == .synchronization { Section("Effect on this book") { Text(AppLanguage.text(consequences(action))) } }
+                    // The first text or audio of a book changes nothing else.
+                    if let action, replacing { Section("Effect on this book") { Text(AppLanguage.text(consequences(action))) } }
                     Button(AppLanguage.text(item == nil ? "Add book" : "Save changes")) {
                         if replacing { confirming = true } else { commit() }
                     }
@@ -291,7 +287,7 @@ struct BookImportView: View {
                     step = 1
                     #if DEBUG
                     if ProcessInfo.processInfo.arguments.contains("--uitesting"),
-                       ProcessInfo.processInfo.arguments.contains("--book-files-fixture"), action != .synchronization {
+                       ProcessInfo.processInfo.arguments.contains("--book-files-fixture") {
                         // Another screen has changed the book since the wizard was opened, so it refuses to save.
                         if LaunchArguments.contains("--changed-book-fixture") { expectedRevision = "another" }
                         // Stands in for the file picker, which UI tests cannot drive.
@@ -327,7 +323,6 @@ struct BookImportView: View {
         switch action {
         case .text: return "The new text replaces the current text and resets its reading position, completion and synchronization. Saved phrases, translations and studied words stay. Audio links on saved phrases will be cleared."
         case .audio: return "This replaces the entire audio track set. Book text and saved phrases stay. Playback starts from the beginning; synchronization, chapter completion and old phrase audio links are cleared."
-        case .synchronization: return "Audio and text must match this book. Track identities and manual audio boundaries stay; old phrase cue links are cleared because subtitle segmentation may change."
         }
     }
 
@@ -347,7 +342,6 @@ struct BookImportView: View {
                     coverSelection = value.coverFilename == nil ? (BookCoverService.bundled.contains(name) ? name : "cover-books") : "archive"
                 }
                 if item == nil { title.suggest(value.title); if value.isManifestPackage { language = SourceLanguage.canonical(value.sourceLanguage) } }
-                if action == .synchronization && !value.isManifestPackage { throw BookManifestError.invalid("Synchronization requires a complete package with a manifest, text and audio.") }
                 step = 2
             } catch { self.error = error.interfaceText }
         }
@@ -383,11 +377,6 @@ struct BookImportView: View {
                 if addsOwnFiles { try await gate.claim() }
                 try Task.checkCancellation()
                 if let item, let action {
-                    if action == .synchronization {
-                        try await validator.validate(prepared, existing: BookResourceUpdateService.synchronizationTracks(item),
-                            directory: MediaImportService.directory(for: item.id), transcriptFilename: item.transcriptFilename)
-                    }
-                    try Task.checkCancellation()
                     try BookResourceUpdateService.apply(prepared, to: item, action: action,
                         expectedRevision: expectedRevision, context: context)
                     await service.cancel(preview)

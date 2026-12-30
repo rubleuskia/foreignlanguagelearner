@@ -39,6 +39,7 @@ struct DictionaryEntryRollbackSnapshot {
     private let wordHelpUpdatedAt: Date?
     private let selectedSenseText: String?
     private let userNote: String?
+    private let questions: [SavedQuestion]
 
     init(_ entry: DictionaryEntry) {
         id = entry.id
@@ -78,6 +79,7 @@ struct DictionaryEntryRollbackSnapshot {
         wordHelpUpdatedAt = entry.wordHelpUpdatedAt
         selectedSenseText = entry.selectedSenseText
         userNote = entry.userNote
+        questions = entry.questions
     }
 
     func restore(_ entry: DictionaryEntry) {
@@ -118,5 +120,6 @@ struct DictionaryEntryRollbackSnapshot {
         entry.wordHelpUpdatedAt = wordHelpUpdatedAt
         entry.selectedSenseText = selectedSenseText
         entry.userNote = userNote
+        entry.questions = questions
     }
 }

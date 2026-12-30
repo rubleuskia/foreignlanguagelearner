@@ -56,6 +56,7 @@ final class LibraryBackupTests: XCTestCase {
             audioStart: 2, audioEnd: 4, sourceTrackID: "two")
         value.translationText = "замок"; value.translationStatus = .ready
         value.learningLevel = 3; value.levelChangedAt = Date(timeIntervalSince1970: 1234)
+        value.questions = [.init(question: "Почему так?", answer: "Потому что.", sentence: "Stary zamek.")]
         value.userNote = "Personal note"; value.selectedSenseText = "крепость"
         value.contextTranslationText = "zamek — zamek — замок"
         value.contextSelectedTranslationText = "старый замок"
@@ -153,6 +154,8 @@ final class LibraryBackupTests: XCTestCase {
         XCTAssertEqual(restoredEntry.learningLevel, 3)
         XCTAssertEqual(restoredEntry.levelChangedAt, first.levelChangedAt)
         XCTAssertEqual(restoredEntry.userNote, first.userNote)
+        XCTAssertEqual(restoredEntry.questions, first.questions)
+        XCTAssertEqual(restoredEntry.questions.count, 1)
         XCTAssertEqual(restoredEntry.contextTranslationText, first.contextTranslationText)
         let words = try ReadingKnowledge.words(context: reopened.mainContext)
         XCTAssertEqual(Set(words.map(\.normalizedForm)), ["zamek", "dom"])

@@ -39,7 +39,9 @@
     <string name="add_text">Dodaj tekst</string>
     <string name="add_text_from_the_menu_to_read_and_save_phrases">Dodaj tekst z menu ⋮, aby czytać i zapisywać frazy.</string>
     <string name="add_text_optional">Dodaj tekst (opcjonalnie)</string>
+    <string name="add_this_word_to_the_selection">Dodaj to słowo do zaznaczenia</string>
     <string name="add_to_dictionary">Dodaj do słownika</string>
+    <string name="add_to_dictionary_with_answer">Dodaj do słownika z odpowiedzią</string>
     <string name="add_to_dictionary_with_audio">Do słownika z audio</string>
     <string name="add_to_library">Dodaj do biblioteki</string>
     <string name="add_your_own_book">Dodaj własną książkę</string>
@@ -75,6 +77,7 @@
     <string name="answered_by_the_app_server">Odpowiedź przez serwer aplikacji</string>
     <string name="apple_language_pack">Pakiet językowy Apple</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zobacz, jak uzyskać tłumaczenie, lub wpisz własne.</string>
+    <string name="apple_translation_is_not_available_explain_in_context">Tłumaczenie Apple jest niedostępne. „Objaśnienie w kontekście” przetłumaczy z uwzględnieniem kontekstu.</string>
     <string name="apply">Zastosuj</string>
     <string name="apply_shift">Zastosuj przesunięcie</string>
     <string name="archive_contains_duplicate_or_case_nfc_colliding_paths">Archiwum zawiera powtórzone ścieżki plików lub ścieżki różniące się tylko wielkością liter albo zapisem znaków.</string>
@@ -181,7 +184,6 @@
     <string name="checking_status">Sprawdzanie statusu</string>
     <string name="children_and_teenagers">Dzieci i młodzież</string>
     <string name="choose_a_book_zip_containing_word_timings">Wybierz ZIP z książką zawierający czasy słów.</string>
-    <string name="choose_a_book_zip_under_4_gib">Wybierz ZIP z książką mniejszy niż 4 GiB.</string>
     <string name="choose_a_complete_synchronized_book_package_made_from_the">Wybierz gotowy pakiet zsynchronizowanej książki z tych samych nagrań i tekstu. Audio jest sprawdzane w wyświetlanej kolejności ścieżek.</string>
     <string name="choose_a_nonempty_utf_8_txt_file">Wybierz niepusty plik TXT w kodowaniu UTF-8.</string>
     <string name="choose_a_positive_number_of_seconds_boundaries_can_move_up">Podaj dodatnią liczbę sekund. Granice można przesunąć najwyżej o 10 sekund od automatycznych, a początek musi być przed końcem.</string>
@@ -353,7 +355,6 @@
     <string name="d_unrelated_files_will_be_ignored">Pominięte niepowiązane pliki: %1$d.</string>
     <string name="d_vs_the_same_part_of_the_previous_period">%1$+d%% względem tej samej części poprzedniego okresu</string>
     <string name="daily_rhythm">Rytm dnia</string>
-    <string name="damaged_timing_data_in_zip">Dane o czasach słów w ZIP są uszkodzone.</string>
     <string name="date">Data</string>
     <string name="day">Dzień</string>
     <string name="dd_dh_dm">%1$d d %2$d godz. %3$d min</string>
@@ -457,6 +458,7 @@
     <string name="hear_exactly_this_phrase_from_the_recording">Posłuchaj dokładnie tej frazy z nagrania.</string>
     <string name="help_and_tutorial">Pomoc i samouczek</string>
     <string name="here">Tutaj</string>
+    <string name="hide_the_breakdown">Zwiń analizę</string>
     <string name="highlight_is_stuck_or_missing">Podświetlenie utknęło lub zniknęło</string>
     <string name="highlight_lags_behind_the_audio">Podświetlenie spóźnia się względem dźwięku</string>
     <string name="highlight_new_words">Wyróżniaj nowe słowa</string>
@@ -594,7 +596,6 @@
     <string name="merge_dictionary">Scal słownik</string>
     <string name="missing_audio_file_for">Brak pliku audio %1$s książki „%2$s”.</string>
     <string name="missing_audio_for_track">Brak audio dla ścieżki %1$s.</string>
-    <string name="missing_or_oversized_timing_data">Brak danych o czasach słów albo są za duże.</string>
     <string name="missing_or_oversized_word_timings_for_track">Brak czasów słów dla ścieżki %1$s albo plik jest za duży.</string>
     <string name="missing_subtitles_for_track">Brak napisów dla ścieżki %1$s.</string>
     <string name="missing_word_timings_or_local_subtitles_for_track">Brak czasów słów lub napisów książki dla ścieżki %1$s.</string>
@@ -791,6 +792,7 @@
     <string name="pull_down_to_refresh">Pociągnij w dół, aby odświeżyć</string>
     <string name="purchases_are_not_allowed_on_this_device_check_the">Zakupy na tym urządzeniu są zablokowane. Sprawdź ograniczenia w ustawieniach Czasu przed ekranem.</string>
     <string name="questions_about_grammar_words_and_meaning_are_answered_for">Odpowiedzi na pytania o gramatykę, słowa i znaczenie są dostępne po zalogowaniu.</string>
+    <string name="questions_and_answers">Pytania i odpowiedzi</string>
     <string name="quick_guide">Krótki przewodnik</string>
     <string name="quick_start">Szybki start</string>
     <string name="raw_zip_must_contain_1_100_supported_audio_files">ZIP bez manifestu musi zawierać od 1 do 100 plików audio w obsługiwanych formatach.</string>
@@ -800,7 +802,7 @@
     <string name="read_a_text_listen_to_audio_or_bring_an_entire_audiobook">Dodaj tekst, audio lub cały audiobook. Brakujące pliki możesz dodać później.</string>
     <string name="read_along_with_audio">Czytaj razem z audio</string>
     <string name="read_and_listen_in_a_foreign_language">Czytaj i słuchaj w obcym języku</string>
-    <string name="read_and_listen_independently_add_synchronization_from_the">Czytaj i słuchaj osobno. Aby podążać za nagraniem, dodaj synchronizację z menu ⋮.</string>
+    <string name="read_and_listen_independently_the_text_of_this_book_does">Czytaj i słuchaj osobno: tekst tej książki nie podąża za nagraniem.</string>
     <string name="read_by">Czyta: %1$s</string>
     <string name="read_words_d">Przeczytane słowa: %1$d</string>
     <string name="reading_actions">Czynności czytania</string>
@@ -884,6 +886,7 @@
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Zapisz słowo lub frazę z tłumaczeniem i kontekstem. Twoje frazy pojawią się w Słowniku do ćwiczeń.</string>
     <string name="save_to_your_dictionary">Zapisz w słowniku</string>
     <string name="save_token">Zapisz token</string>
+    <string name="saved_in_dictionary">Zapisano w słowniku</string>
     <string name="saved_phrases">Zapisane frazy</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: zapisane pozycje nie pasują do tego wydania</string>
     <string name="saved_reading_position">Zapisana pozycja czytania</string>
@@ -1035,6 +1038,7 @@
     <string name="the_book_stays_on_this_device_it_can_no_longer_be">Książka zostanie na tym urządzeniu. Nie będzie już można pobrać jej na inne urządzenie, a wykorzystane na nią godziny nie wracają.</string>
     <string name="the_books_of_the_catalog_marked_free">Książki z katalogu oznaczone „Za darmo”.</string>
     <string name="the_button_at_the_top_add_or_replace_the_book_s_text_audio">Przycisk ⋮ u góry: dodaj lub zastąp tekst, audio i synchronizację książki oraz zaktualizuj audio fraz.</string>
+    <string name="the_button_at_the_top_take_this_tutorial_again">Przycisk ⋮ u góry: przejdź ten samouczek jeszcze raz.</string>
     <string name="the_button_at_the_top_when_you_finish_a_chapter_or_the">Przycisk ✓ u góry: po skończeniu rozdziału lub całej książki oznacz go jako przeczytany, a nowe słowa z niego zostaną uznane za przerobione.</string>
     <string name="the_catalog_changed_refresh_the_book_list">Katalog się zmienił. Odśwież listę książek.</string>
     <string name="the_catalog_is_temporarily_unavailable_please_try_again">Katalog jest chwilowo niedostępny. Spróbuj ponownie później.</string>
@@ -1135,14 +1139,13 @@
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Czas obejmuje otwarty ekran czytania oraz odtwarzanie audio w tle. Jednoczesne czytanie i słuchanie liczy się raz.</string>
     <string name="time_with_books">Czas z książką</string>
     <string name="timed_track_requires_subtitles">Zsynchronizowana ścieżka %1$s wymaga napisów.</string>
-    <string name="timing_data_exceeds_its_size_limit">Dane o czasach słów są za duże.</string>
     <string name="tips_reset_enable_show_tips_to_see_them_again">Zresetowano wskazówki. Włącz ich pokazywanie, aby znów je zobaczyć.</string>
     <string name="tips_will_appear_next_time_you_open_the_relevant_screens">Wskazówki pojawią się przy następnym otwarciu odpowiednich ekranów.</string>
     <string name="title">Tytuł</string>
     <string name="to_repeat">do powtórki</string>
     <string name="to_repeat_d">Do powtórki %1$d</string>
     <string name="to_see_a_quick_translation_here_download_the_languages_to">Aby widzieć tu szybkie tłumaczenie, pobierz języki na to urządzenie.</string>
-    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">Aby przejść go ponownie, stuknij „Zresetuj wskazówki” w Ustawienia → Pomoc i samouczek albo „Pokaż samouczek” w menu ⋮ otwartej książki.</string>
+    <string name="to_take_it_again_tap_reset_tips_in_settings_help_and">Aby przejść go ponownie, stuknij „Zresetuj wskazówki” w Ustawienia → Pomoc i samouczek albo „Pokaż samouczek” w menu ⋮ otwartej książki z katalogu.</string>
     <string name="today">Dzisiaj</string>
     <string name="token_saved_in_keychain">Token zapisany w pęku kluczy</string>
     <string name="too_many_language_training_checkpoints">Kopia zapasowa zawiera zbyt wiele niedokończonych treningów.</string>
@@ -1174,6 +1177,7 @@
     <string name="translate_now">Przetłumacz teraz</string>
     <string name="translate_the_sentence">Tłumaczenie zdania</string>
     <string name="translate_the_whole_sentence_around_your_selection">Przetłumacz całe zdanie wokół zaznaczenia.</string>
+    <string name="translate_with_the_surrounding_text_taken_into_account_with">Tłumaczenie uwzględniające otaczający tekst, z uwagami o gramatyce. Tam możesz też zapytać o zdanie.</string>
     <string name="translated_by">Przekład: %1$s</string>
     <string name="translating_before_saving">Tłumaczenie przed zapisaniem…</string>
     <string name="translating_now_this_may_take_a_moment">Trwa tłumaczenie — to może chwilę potrwać.</string>
@@ -1239,6 +1243,7 @@
     <string name="uploading_files">Przesyłanie plików…</string>
     <string name="use_as_saved_translation">Zapisz jako tłumaczenie</string>
     <string name="use_the_book_s_menu_to_add_missing_files_or_replace_current">Użyj menu ⋮ książki, aby dodać brakujące pliki lub zastąpić obecne. Tekst i audio działają niezależnie, dopóki nie dodasz zgodnego pakietu synchronizacji.</string>
+    <string name="use_the_menu_of_your_own_book_to_add_missing_files_or">W menu ⋮ własnej książki możesz dodać brakujące pliki lub zastąpić obecne. Działają niezależnie; aby tekst podążał za nagraniem, dodaj nową książkę przez + → „Nagranie i tekst”.</string>
     <string name="use_this_as_translation">Użyj jako tłumaczenia</string>
     <string name="used_to_translate_saved_phrases_into_russian">Służy do tłumaczenia zapisanych fraz na rosyjski.</string>
     <string name="uses_fewer_requests">Zużywa mniej żądań</string>

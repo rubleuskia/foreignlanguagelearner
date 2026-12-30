@@ -37,11 +37,15 @@ Successful results atomically teach the sentence's new forms across books in tha
 language; reading forward does not. A visible page keeps its yellow until leaving it, failed
 translations or turning the mode off; audio following continues. Saved translations reopen
 offline and can explicitly save the whole sentence to Dictionary without another
-request. The selection dock shows the sentence translation as a third line and offers
+request. On iOS the selection card opens upwards with the explanation in context, extends the selection with the words beside it and copies
+the phrase; what it says about the dictionary is read from the dictionary all the time. The selection dock shows the sentence translation as a third line and offers
 "Ask" about the sentence: four fixed questions (Why this form?, Grammar, Other meanings,
 Say it simpler) and a free one go to the account backend (`POST /v1/sentence-questions`)
-within a per-person daily quota, with "Add to Dictionary with audio" and "Save answer"
-(the question and answer are appended to the entry's note; on iOS it sends no request). On iOS the answers about a selection
+within a per-person daily quota. On iOS the question is asked from the open card, beside the sentence, or from the page of a saved
+phrase, and one button, "Add to Dictionary with answer", saves the selected phrase together with the question and the answer
+(`DictionaryEntry.questions`, shown under "Questions and answers", searched, exported and backed up); it spends a request on a translation only
+when the device has none. Selections that differ only in the punctuation at their edges are one entry. On Android "Add to Dictionary with audio"
+saves the sentence and "Save answer" appends the question and answer to the note of that entry. On iOS the answers about a selection
 and to a question are kept on the device (`SelectionAnswer`, `SentenceAnswer`), and a request whose answer was lost is repeated with its idempotency key
 (`PendingModelRequests`), so neither is paid for twice. On iOS a guest who taps "Ask" is offered to sign in.
 Vertical layout disables automatic work while retaining access to saved translations.
@@ -51,7 +55,7 @@ Whole sentences support up to 1400 UTF-16 units (2800 for results); the
 
 Both apps save the reading place per chapter (`LearningTrack.readingCharacterOffset`), apart from the audio position. A chapter
 reopens at the place the reader turned or scrolled to; without one it follows the audio. Choosing a chapter in the list, the
-current one included, starts it from the beginning. Replacing the text or the synchronization forgets the places in the
+current one included, starts it from the beginning. Replacing the text (on Android the synchronization too) forgets the places in the
 chapters. A library backup carries them: a restore returns every chapter to its saved place, and a chapter saved without one
 opens at its audio.
 
@@ -131,7 +135,7 @@ Local and shared account/anonymous alignment accept the six lowercase source cod
 
 ## Practice navigation
 
-The main tabs are Library, Catalog, Dictionary, Activity and, on iOS, Settings. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free Alicja w Krainie Czarów (on iOS in the Catalog tab, on Android in the built-in library), which runs a guided tour of every reader button. On iOS "Show tutorial" in the ⋮ menu of the reader runs the tour in any book. Practice starts from
+The main tabs are Library, Catalog, Dictionary, Activity and, on iOS, Settings. The first release ships without the Exams tab; its code stays for a later release. An empty library leads to the free Alicja w Krainie Czarów (on iOS in the Catalog tab, on Android in the built-in library), which runs a guided tour of every reader button. On iOS the ⋮ menu of a catalog book is in the reader only and holds "Show tutorial", which runs the tour again; the ⋮ menu of an own book replaces or adds its text and audio and shows its files. Text that follows the recording comes to an own book only with "Audio and text" when it is added. Practice starts from
 the Dictionary's one large "Repeat N phrases" button (round setup and cooldown settings live in the round sheet);
 the standalone listening exercise is hidden from the interface. The level counts under it name the levels.
 

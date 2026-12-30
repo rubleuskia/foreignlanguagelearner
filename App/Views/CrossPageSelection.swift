@@ -77,6 +77,22 @@ struct CrossPageSelection {
             && between.rangeOfCharacter(from: .newlines) == nil
         return adjacent ? NSUnionRange(current, word) : word
     }
+
+    /// The word before or after `range` in the same sentence, over the spaces, punctuation and line breaks between them.
+    static func neighbour(of range: NSRange, forward: Bool, within sentence: NSRange, text: String,
+                          language: String) -> ReaderNeighbour? {
+        let source = text as NSString
+        let limit = min(NSMaxRange(sentence), source.length)
+        var probe = forward ? NSMaxRange(range) : range.location - 1
+        while probe >= sentence.location, probe < limit,
+              !(CharacterSet.alphanumerics as NSCharacterSet).characterIsMember(source.character(at: probe)) {
+            probe += forward ? 1 : -1
+        }
+        guard probe >= sentence.location, probe < limit else { return nil }
+        let word = word(at: probe, text: text, language: language)
+        guard isWord(word, text: text), NSIntersectionRange(word, range).length == 0 else { return nil }
+        return ReaderNeighbour(text: source.substring(with: word), extended: NSUnionRange(range, word))
+    }
 }
 
 enum ReaderTextHit {
@@ -230,7 +246,7 @@ enum ReaderTextHit {
         return CrossPageSelection.isWord(word, text: text) ? word : nil
     }
 
-    private func select(_ range: NSRange) {
+    func select(_ range: NSRange) {
         let began = selection == nil
         selection = CrossPageSelection(range: range)
         if began {
