@@ -15,6 +15,9 @@ struct SentenceQuestionView: View {
     let model: ReaderSelectionModel
     @State private var kind: SentenceQuestionKind?
     @State private var question = ""
+    /// The question the shown answer belongs to: the field may be edited after it was sent.
+    @State private var asked: String?
+    @FocusState private var editing: Bool
     @State private var status = Status.idle
     @State private var answers: [SentenceQuestionInput: SentenceQuestionAnswer] = [:]
     @State private var quota: SentenceQuestionQuota?
@@ -32,12 +35,13 @@ struct SentenceQuestionView: View {
         case failed(String, ContextAnalysisError)
     }
 
+    private static let answerID = "ask.status"
     private var sentence: ReaderSentence { request.sentence }
     private var tooLong: Bool { question.utf16.count > SentenceQuestionInput.maximumQuestionUTF16 }
 
     var body: some View {
         NavigationStack {
-            Form {
+            ScrollViewReader { scroll in Form {
                 Section("Sentence") {
                     Text(sentence.text).font(Theme.serif(.body)).foregroundStyle(Theme.textPrimary).textSelection(.enabled)
                         .accessibilityIdentifier("ask.sentence")
@@ -55,6 +59,7 @@ struct SentenceQuestionView: View {
                     HStack(alignment: .firstTextBaseline) {
                         TextField(AppLanguage.text("Your question about this sentence"), text: $question, axis: .vertical)
                             .lineLimit(1...4)
+                            .focused($editing)
                             .accessibilityIdentifier("ask.question")
                         Button("Send", systemImage: "paperplane.fill") { send(.custom) }
                             .labelStyle(.iconOnly)
@@ -83,6 +88,11 @@ struct SentenceQuestionView: View {
                     .accessibilityIdentifier("ask.save-answer")
                 }.themeRows()
             }
+            // The answer stands below the edge of the half-height sheet, so it is brought into view.
+            .onChange(of: status) { _, status in
+                guard status != .idle else { return }
+                withAnimation { scroll.scrollTo(Self.answerID, anchor: .top) }
+            } }
             .nativeForm()
             .navigationTitle("Ask about the sentence")
             .navigationBarTitleDisplayMode(.inline)
@@ -129,12 +139,12 @@ struct SentenceQuestionView: View {
         case .idle:
             Text(verbatim: "…").foregroundStyle(Theme.textSecondary).accessibilityHidden(true)
         case .thinking:
-            HStack { ProgressView(); Text("Thinking…") }.accessibilityIdentifier("ask.thinking")
+            HStack { ProgressView(); Text("Thinking…") }.accessibilityIdentifier("ask.thinking").id(Self.answerID)
         case .answered(let answer):
-            Text(answer).textSelection(.enabled).accessibilityIdentifier("ask.answer")
+            Text(answer).textSelection(.enabled).accessibilityIdentifier("ask.answer").id(Self.answerID)
             footer
         case .failed(let message, let code):
-            Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("ask.error")
+            Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary).accessibilityIdentifier("ask.error").id(Self.answerID)
             if code.needsSetup {
                 TranslationSetupButton(error: code, identifier: "ask.translation-help") { if let kind { send(kind) } }
             } else if code.needsPremium {
@@ -192,7 +202,9 @@ struct SentenceQuestionView: View {
         task?.cancel()
         self.kind = kind
         answerSaved = false
+        editing = false
         let input = input(for: kind)
+        asked = input.question
         if let known = answers[input] {
             status = .answered(known.answer)
             return
@@ -245,7 +257,7 @@ struct SentenceQuestionView: View {
     /// The question and answer are appended to the entry's note, so they travel with the sentence.
     private func saveAnswer() {
         guard let answer = currentAnswer, let kind, let entry = addToDictionary() else { return }
-        let asked = kind == .custom ? question.trimmingCharacters(in: .whitespacesAndNewlines) : AppLanguage.text(kind.title)
+        let asked = asked ?? AppLanguage.text(kind.title)
         let block = "Q: \(asked)\nA: \(answer)"
         let existing = entry.userNote?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
         entry.userNote = existing.isEmpty ? block : existing + "\n\n" + block

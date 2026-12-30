@@ -52,6 +52,9 @@ final class PremiumModel {
     var premium: Bool { allowance?.premium == true }
     /// Purchases are configured on the backend.
     var onSale: Bool { allowance?.purchases != nil }
+    /// The same by the last answer for this account. `load` clears the allowance while it asks again, and a screen that offers
+    /// Premium must not lose its button then: the Premium page it has opened would close with it.
+    private(set) var offered = false
 
     /// The numbers of the plans: from the answer of this launch, else as the backend last gave them to this profile. `nil` for a
     /// guest and before the first answer: the texts then name no numbers.
@@ -100,6 +103,7 @@ final class PremiumModel {
         requests += 1; defer { requests -= 1 }
         signedIn = await backend.signedIn()
         allowance = signedIn ? try await backend.allowance() : nil
+        offered = onSale
         return signedIn
     }
 
@@ -113,7 +117,7 @@ final class PremiumModel {
     }
 
     /// What was loaded belongs to the account that was open before.
-    func forgetAccount() { session += 1; allowance = nil; usage = nil; plans = []; message = nil; unconfirmed = false; pending = nil }
+    func forgetAccount() { session += 1; allowance = nil; offered = false; usage = nil; plans = []; message = nil; unconfirmed = false; pending = nil }
 
     private static var waiting: String { AppLanguage.text("The purchase is waiting for approval. Premium turns on after it is approved.") }
     private static var notConfirmed: String {

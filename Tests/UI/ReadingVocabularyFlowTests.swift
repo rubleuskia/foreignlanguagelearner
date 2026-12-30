@@ -63,6 +63,25 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         }
     }
 
+    /// Without an account no attempt succeeds: the page offers the sign-in, not "Retry".
+    @MainActor func testParallelTextOffersTheSignInToAGuest() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--phrase-pages-fixture", "--signed-out-fixture"]
+        app.launch()
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
+        openReader(app)
+        app.readerOption("reader.parallel-text.tap").tap()
+        let signIn = app.buttons["reader.translation-setup.sign-in"]
+        XCTAssertTrue(signIn.waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["reader.retry-auto-translation"].exists, "Another attempt cannot help")
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "Parallel text — a guest is offered the sign-in"
+        screenshot.lifetime = .keepAlways; add(screenshot)
+        signIn.tap()
+        XCTAssertTrue(app.staticTexts["Sign in to get translations with context"].waitForExistence(timeout: 5))
+    }
+
     @MainActor func testAutoTranslationBlocksButtonsAndSwipeUntilDisabled() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

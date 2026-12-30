@@ -234,7 +234,8 @@ See [purchases](PURCHASES.md).
   Connect. Why: without the agreement StoreKit returns no products; the program lowers the commission from 30% to 15%. Enrolment is by
   application, not automatic, and without it the yearly plan earns nothing from a subscriber who uses the whole quota
   ([economics](PREMIUM_ECONOMICS_2026-12.md)). Apply for the 15% tier of Google Play as well.
-- [ ] **Deploy `OperatorStack` and `OperatorAlignment` with the rules of 2026-12-29 together with the app builds that know them.** Why:
+- [ ] **Deploy `OperatorStack` and `OperatorAlignment` with the rules of 2026-12-29 together with the app builds that know them.** The backend is
+  deployed since 2026-12-30 (`v0.0.1-backend.608`); the app builds are still to be given to testers. Why:
   `GET /v1/me` no longer returns `library.catalog_books` and `personal_books` and returns `library.limits`, and
   `POST /v1/library/personal-books` is gone. An app built before the change cannot read the answer and cannot add an own book; an app built
   after it cannot read the answer of an older backend. Deploy the backend first, then give testers the new builds.
@@ -247,6 +248,9 @@ See [purchases](PURCHASES.md).
   (see "Publish the privacy policy, terms and support pages" above). Why: the page shows the terms of the plan before the purchase
   buttons but no links, because the code base had no addresses on 2026-12-30; Google Play asks for the terms next to a subscription offer
   ([purchases](PURCHASES.md#when-premium-ends)).
+- [ ] **Try Ask to Buy in the App Store Sandbox:** ask as a child account, open the Premium page again before the parent answers and after a
+  refusal; it must not say "Premium is active". Why: with the local StoreKit and a stand-in backend it did (QA of 2026-12-30, 4 of 4). The local
+  StoreKit handed over a transaction nobody had approved and the stand-in accepts any, so it is probably the test bench, which only Sandbox shows.
 - [ ] **Subscribe to the alarms `TrialUnitsAlarm` and `PremiumUnitsAlarm`** (the SNS topic of the operator stack, like the other alarms)
   and, when one fires, raise `trialDailyLimit` or `premiumDailyLimit` in Cloud Control. Why: at 100% every user of that plan gets
   `429 ADMISSION_UNAVAILABLE` until the next UTC day; 25,000 a day is sized for 150 subscribers.
@@ -422,7 +426,8 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] **Recheck the alignment time estimate.** `BookEstimate` uses 7 s + 0.19 × audio length, measured on 8 vCPU with one
   book; the fixed part and the 5/90/5 split come from 2 vCPU, and the split between transcription and passages inside
   aligning is unmeasured. Compare `remaining_seconds` with real durations of the first production books and refit it.
-- [ ] **Deploy the change that removes the expiry of book files, and check the bucket after it.** The 30-day rule was removed from the
+- [x] **Deploy the change that removes the expiry of book files, and check the bucket after it.** Done 2026-12-30 with `v0.0.1-backend.608`:
+  the bucket has the one rule `AbortIncompleteMultipartUploads`. The 30-day rule was removed from the
   live artifacts bucket by hand on 2026-12-29; a deployment from a commit before this change puts it back, and the files older than
   30 days are expired the next night (recoverable for 30 days from their old versions). After the deployment
   `aws s3api get-bucket-lifecycle-configuration` for the bucket must show one rule, `AbortIncompleteMultipartUploads`. Details:

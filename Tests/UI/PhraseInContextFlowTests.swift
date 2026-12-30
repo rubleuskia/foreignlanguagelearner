@@ -271,9 +271,34 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["premium.limit"].waitForExistence(timeout: 10))
         app.buttons["premium.done"].tap()
         let offer = app.buttons["ask.premium"]
-        for _ in 0..<4 where !offer.waitForExistence(timeout: 2) { app.swipeUp() }
-        XCTAssertTrue(offer.exists)
+        XCTAssertTrue(offer.waitForExistence(timeout: 5))
+        offer.waitUntilStill()
+        XCTAssertTrue(app.staticTexts["ask.error"].isHittable, "The answer is brought into view without a swipe")
+        attach(app, "A refused question in view")
         XCTAssertFalse(app.buttons["ask.retry"].exists)
+    }
+
+    /// The Premium page asks for the account again when it opens. The button that opened it stood on that answer, so the page
+    /// closed and opened without end.
+    @MainActor func testThePremiumPageStaysOpenOverTheExplanationOfAWord() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture", "--learning-context-fixture", "--trial-exhausted-fixture", "--premium-fixture"]
+        app.launch()
+        app.selectTab("Dictionary")
+        app.startRound()
+        let word = app.buttons["word-explanation.toggle.0"]
+        for _ in 0..<6 where !(word.exists && word.isHittable) { app.swipeUp() }
+        word.tap()
+        let page = app.staticTexts["premium.limit"]
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        XCTAssertFalse(page.waitForNonExistence(timeout: 5), "The page stays")
+        XCTAssertTrue(app.premiumPlan().isHittable)
+        app.buttons["premium.done"].tap()
+        XCTAssertTrue(page.waitForNonExistence(timeout: 5))
+        XCTAssertFalse(page.waitForExistence(timeout: 3), "Closed by the learner, it does not come back")
+        XCTAssertTrue(app.buttons["word-explanation.premium"].exists)
+        attach(app, "The way to Premium stays beside the word")
     }
 
     /// On the page of a phrase the failure is an alert; after a purchase the request is sent again. The fixture refuses every

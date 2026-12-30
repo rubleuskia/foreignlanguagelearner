@@ -751,7 +751,7 @@
 "Artifacts uploaded" = "Pliki przesłane";
 "Refresh status" = "Odśwież status";
 "This clears the local draft. Submitted requests stay in the list." = "Lokalna wersja robocza zostanie wyczyszczona. Wysłane zadania pozostaną na liście.";
-"You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account." = "Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane, dopóki nie usuniesz konta.";
+"You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete them or your account." = "Podczas przetwarzania możesz zamknąć aplikację. Wróć do tego ekranu, aby zobaczyć aktualny status. Pliki w chmurze są przechowywane, dopóki nie usuniesz ich lub konta.";
 "Progress follows processing stages; the alignment stage may take a while." = "Postęp pokazuje etap przetwarzania. Synchronizacja może potrwać dłuższą chwilę.";
 "Listen to the result and review uncertain word timings." = "Odsłuchaj wynik i sprawdź niepewne czasy słów.";
 "Processing error: %@" = "Błąd przetwarzania: %@";
@@ -1269,7 +1269,7 @@
 "Recording license: %@" = "Licencja nagrania: %@";
 "The text is in the public domain." = "Tekst jest w domenie publicznej.";
 "Based on a book from Wolne Lektury. We changed it: the text is prepared for reading and synchronized with the recording." = "Utwór oparty na książce pochodzącej z serwisu Wolne Lektury. Zmieniliśmy ją: tekst przygotowaliśmy do czytania i zsynchronizowaliśmy z nagraniem.";
-"Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use." = "Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam przechowywane, dopóki nie usuniesz konta. Przesyłaj tylko pliki, do których masz prawo.";
+"Your audio and text are sent to our server to be synchronized. They are kept there until you delete them or your account. Upload only files you have the right to use." = "Nagranie i tekst zostaną wysłane na nasz serwer w celu synchronizacji. Są tam przechowywane, dopóki nie usuniesz ich lub konta. Przesyłaj tylko pliki, do których masz prawo.";
 "This book is too large to import." = "Książka jest zbyt duża, aby ją zaimportować.";
 "This book has more than 500 audio files, which is the current limit." = "Książka ma ponad 500 plików audio, a to obecny limit.";
 "Could not mark chapter read: %@" = "Nie udało się oznaczyć rozdziału jako przeczytanego: %@";

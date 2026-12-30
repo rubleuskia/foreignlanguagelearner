@@ -96,7 +96,7 @@ struct AlignmentUsage: Decodable, Sendable, Equatable {
     var hoursLimit: Int { Int(audioSeconds.limit / 3600) }
     /// A size as the backend counts it, in units of 1000, in the interface language.
     static func size(_ bytes: Int64) -> String {
-        bytes.formatted(.byteCount(style: .decimal).locale(Locale(identifier: AppLanguage.current)))
+        bytes.formatted(.byteCount(style: .decimal, spellsOutZero: false).locale(Locale(identifier: AppLanguage.current)))
     }
 }
 
@@ -211,7 +211,7 @@ actor CloudAlignmentService {
     }
     /// Shown before own files leave the device. The artifacts bucket (`BookStorage`) has no expiry: the files stay until the
     /// account is deleted, which erases every version of them.
-    nonisolated static let uploadNotice = "Your audio and text are sent to our server to be synchronized. They are kept there until you delete your account. Upload only files you have the right to use."
+    nonisolated static let uploadNotice = "Your audio and text are sent to our server to be synchronized. They are kept there until you delete them or your account. Upload only files you have the right to use."
 
     /// `catalog` marks an import from the catalog, where the learner chooses no files and the limits are the worker's.
     /// What to say about an answer without a code of its own: this service also loads the catalog, which is not alignment.

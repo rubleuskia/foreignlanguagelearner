@@ -83,6 +83,27 @@ import XCTest
         }
     }
 
+    /// A button that offers Premium has opened the page, and the page asks for the account again: the button stays meanwhile.
+    func testPremiumStaysOfferedWhileThePageAsksAgain() async {
+        let answers = AsyncStream<LibraryAllowance?>.makeStream()
+        let model = PremiumModel(store: Store(), backend: PremiumBackend(
+            signedIn: { true }, allowance: { for await answer in answers.stream { return answer }; throw URLError(.timedOut) },
+            activate: { _ in throw URLError(.timedOut) }))
+        XCTAssertFalse(model.offered)
+        answers.continuation.yield(Backend(account).allowance)
+        await model.refresh()
+        XCTAssertTrue(model.offered)
+        let load = Task { await model.load() }
+        while !model.loading { await Task.yield() }
+        XCTAssertNil(model.allowance)
+        XCTAssertTrue(model.offered)
+        answers.continuation.finish()
+        await load.value
+        XCTAssertTrue(model.offered, "No answer takes nothing back")
+        model.forgetAccount()
+        XCTAssertFalse(model.offered)
+    }
+
     func testAGuestIsNotLoading() async {
         let backend = Backend(account); backend.signedIn = false
         let model = PremiumModel(store: Store(), backend: backend.client)

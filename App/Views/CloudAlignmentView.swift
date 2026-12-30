@@ -86,7 +86,7 @@ struct CloudAlignmentView: View {
                         .confirmationDialog(AppLanguage.text("Start another book?"), isPresented: $confirmingReset, titleVisibility: .visible) {
                             Button(AppLanguage.text("Start another book")) { model.reset() }
                         } message: { Text("This clears the local draft. Submitted requests stay in the list.") }
-                } footer: { Text("You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete your account.") }
+                } footer: { Text("You can close the app during processing. Reopen this screen to restore the latest status. Cloud files are kept until you delete them or your account.") }
             }
             .nativeForm()
             .errorBanner(model.error, identifier: "alignment.error")
