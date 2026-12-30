@@ -448,8 +448,7 @@
     <string name="generate_alignment">Wygeneruj synchronizację</string>
     <string name="generate_context_translation">Przetłumacz w kontekście</string>
     <string name="generating_context_translation">Tłumaczenie w kontekście…</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into_0500a907">Otrzymaj tłumaczenie uwzględniające otaczający tekst, z objaśnieniami gramatycznymi.</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into_435ca0fe">Tłumaczenie uwzględniające otaczający tekst, z uwagami o gramatyce. Tam możesz też zapytać o zdanie.</string>
+    <string name="get_a_translation_that_takes_the_surrounding_text_into">Otrzymaj tłumaczenie uwzględniające otaczający tekst, z objaśnieniami gramatycznymi.</string>
     <string name="get_premium">Włącz Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Globalne ustawienia nowych rund. Ustaw 0, aby wyłączyć przerwę dla poziomu. Zmiany zaczną obowiązywać po zapisaniu przerw.</string>
     <string name="google_account">Konto Google</string>
@@ -1178,6 +1177,7 @@
     <string name="translate_now">Przetłumacz teraz</string>
     <string name="translate_the_sentence">Tłumaczenie zdania</string>
     <string name="translate_the_whole_sentence_around_your_selection">Przetłumacz całe zdanie wokół zaznaczenia.</string>
+    <string name="translate_with_the_surrounding_text_taken_into_account_with">Tłumaczenie uwzględniające otaczający tekst, z uwagami o gramatyce. Tam możesz też zapytać o zdanie.</string>
     <string name="translated_by">Przekład: %1$s</string>
     <string name="translating_before_saving">Tłumaczenie przed zapisaniem…</string>
     <string name="translating_now_this_may_take_a_moment">Trwa tłumaczenie — to może chwilę potrwać.</string>

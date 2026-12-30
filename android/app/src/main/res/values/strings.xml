@@ -448,8 +448,7 @@
     <string name="generate_alignment">Сгенерировать синхронизацию</string>
     <string name="generate_context_translation">Перевести с учётом контекста</string>
     <string name="generating_context_translation">Перевод с учётом контекста…</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into_0500a907">Получите перевод с учётом окружающего текста и пояснениями по грамматике.</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into_435ca0fe">Перевод с учётом окружающего текста и пояснения по грамматике. Там же можно спросить о предложении.</string>
+    <string name="get_a_translation_that_takes_the_surrounding_text_into">Получите перевод с учётом окружающего текста и пояснениями по грамматике.</string>
     <string name="get_premium">Подключить Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Общие интервалы для новых раундов. Значение 0 отключает паузу уровня. Изменения вступят в силу после сохранения.</string>
     <string name="google_account">Аккаунт Google</string>
@@ -1178,6 +1177,7 @@
     <string name="translate_now">Перевести сейчас</string>
     <string name="translate_the_sentence">Перевод предложения</string>
     <string name="translate_the_whole_sentence_around_your_selection">Переведите всё предложение вокруг выделения.</string>
+    <string name="translate_with_the_surrounding_text_taken_into_account_with">Перевод с учётом окружающего текста и пояснения по грамматике. Там же можно спросить о предложении.</string>
     <string name="translated_by">Перевод: %1$s</string>
     <string name="translating_before_saving">Перевод перед сохранением…</string>
     <string name="translating_now_this_may_take_a_moment">Идёт перевод — это может занять некоторое время.</string>

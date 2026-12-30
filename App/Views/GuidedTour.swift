@@ -46,7 +46,7 @@ enum TourStep: String, CaseIterable {
         case .resources: "The ⋮ button at the top: take this tutorial again."
         case .text: "Tap any word in the text. Tap neighbouring words to build a phrase. We will show you what you can do with it."
         case .add: "Save the word or phrase with its translation and context. Your phrases appear in Dictionary for practice."
-        case .explain: "Get a translation that takes the surrounding text into account, with grammar notes. There you can also ask about the sentence."
+        case .explain: "Translate with the surrounding text taken into account, with grammar notes. There you can also ask about the sentence."
         case .listen: "Hear exactly this phrase from the recording."
         case .copy: "Copy the selected text."
         case .close: "Close the panel when you are done and keep reading."

@@ -444,8 +444,7 @@
     <string name="generate_alignment">Generate alignment</string>
     <string name="generate_context_translation">Generate context translation</string>
     <string name="generating_context_translation">Generating context translation…</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into_0500a907">Get a translation that takes the surrounding text into account, with grammar notes.</string>
-    <string name="get_a_translation_that_takes_the_surrounding_text_into_435ca0fe">Get a translation that takes the surrounding text into account, with grammar notes. There you can also ask about the sentence.</string>
+    <string name="get_a_translation_that_takes_the_surrounding_text_into">Get a translation that takes the surrounding text into account, with grammar notes.</string>
     <string name="get_premium">Get Premium</string>
     <string name="global_settings_for_new_practice_rounds_set_0_to_disable_a">Global settings for new practice rounds. Set 0 to disable a level’s cooldown. Changes apply after Save cooldowns.</string>
     <string name="google_account">Google account</string>
@@ -1172,6 +1171,7 @@
     <string name="translate_now">Translate now</string>
     <string name="translate_the_sentence">Translate the sentence</string>
     <string name="translate_the_whole_sentence_around_your_selection">Translate the whole sentence around your selection.</string>
+    <string name="translate_with_the_surrounding_text_taken_into_account_with">Translate with the surrounding text taken into account, with grammar notes. There you can also ask about the sentence.</string>
     <string name="translated_by">Translated by: %1$s</string>
     <string name="translating_before_saving">Translating before saving…</string>
     <string name="translating_now_this_may_take_a_moment">Translating now — this may take a moment.</string>
