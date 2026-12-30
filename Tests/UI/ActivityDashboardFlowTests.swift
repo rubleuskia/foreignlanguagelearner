@@ -39,6 +39,49 @@ final class ActivityDashboardFlowTests: XCTestCase {
                        file: file, line: line)
     }
 
+    @MainActor private func openActivity(_ arguments: [String], tab: String = "Activity") -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--activity-fixture"] + arguments
+        app.launch()
+        app.waitForLibraryStartup()
+        app.selectTab(tab)
+        return app
+    }
+
+    @MainActor func testTheLimitsOfPremiumStandAboveTheReport() {
+        let app = openActivity(["--premium-fixture", "--premium-used-fixture", "--cloud-storage-fixture"])
+        let requests = app.descendants(matching: .any)["activity.limit.requests"].firstMatch
+        let hours = app.descendants(matching: .any)["activity.limit.hours"].firstMatch
+        let storage = app.descendants(matching: .any)["activity.limit.storage"].firstMatch
+        XCTAssertTrue(requests.waitForExistence(timeout: 10))
+        XCTAssertTrue(storage.waitForExistence(timeout: 10))
+        XCTAssertEqual(requests.label, "Requests this month: 4,250 of 5,000, 85%")
+        XCTAssertEqual(hours.label, "Synchronization hours this month: 3.5 of 20, 17%")
+        XCTAssertEqual(storage.label, "Your books in the cloud: 1.75 GB of 10 GB, 17%")
+        XCTAssertTrue(app.staticTexts["activity.limits.reset"].exists)
+        XCTAssertLessThan(storage.frame.maxY, app.segmentedControls["activity.period"].frame.minY)
+        capture(app, "Activity — Premium limits")
+    }
+
+    @MainActor func testTheFreePlanShowsItsRequests() {
+        let app = openActivity(["--premium-fixture"])
+        let requests = app.descendants(matching: .any)["activity.limit.requests"].firstMatch
+        XCTAssertTrue(requests.waitForExistence(timeout: 10))
+        XCTAssertEqual(requests.label, "Free requests: 40 of 100, 40%")
+        XCTAssertFalse(app.descendants(matching: .any)["activity.limit.hours"].exists, "The hours come with Premium")
+        XCTAssertFalse(app.descendants(matching: .any)["activity.limit.storage"].exists, "Nothing is kept in the cloud")
+        capture(app, "Activity — Free plan limits")
+    }
+
+    @MainActor func testTheLimitsInRussianAtAccessibilityTextSize() {
+        let app = openActivity(["--premium-fixture", "--premium-used-fixture", "--cloud-storage-fixture", "--test-russian-ui",
+                                "--reset-interface-language", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"],
+                               tab: "Активность")
+        XCTAssertTrue(app.descendants(matching: .any)["activity.limit.requests"].firstMatch.waitForExistence(timeout: 10))
+        capture(app, "Activity — Limits, Russian large text")
+    }
+
     @MainActor func testEmptyActivityHasRealZerosAndNoFutureNavigation() {
         let app = XCUIApplication()
         app.launchArguments = ["--uitesting"]
@@ -48,6 +91,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.descendants(matching: .any)["activity.card.words"].label.contains("0"))
         XCTAssertFalse(app.buttons["activity.next"].isEnabled)
+        XCTAssertFalse(app.descendants(matching: .any)["activity.limit.requests"].exists, "A guest has no limits to show")
         capture(app, "Activity — Empty")
     }
 
@@ -98,8 +142,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.startRound()
         XCTAssertTrue(app.buttons["learn.preview-learn"].waitForExistence(timeout: 5))
         app.buttons["learn.preview-learn"].tap()
-        app.buttons["learn.check"].tap()
-        app.buttons["learn.right"].tap()
+        app.answerTheOnlyCard()
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         app.selectTab("Activity")
@@ -122,8 +165,7 @@ final class ActivityDashboardFlowTests: XCTestCase {
         app.startRound()
         XCTAssertTrue(app.buttons["learn.preview-learn"].waitForExistence(timeout: 5))
         app.buttons["learn.preview-learn"].tap()
-        app.buttons["learn.check"].tap()
-        app.buttons["learn.right"].tap()
+        app.answerTheOnlyCard()
         XCTAssertTrue(app.staticTexts["Round complete"].waitForExistence(timeout: 5))
         app.buttons["Close"].tap()
         app.selectTab("Activity")

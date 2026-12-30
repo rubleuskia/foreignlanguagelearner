@@ -1305,6 +1305,9 @@
 "Synchronization hours this month: %@ of %d" = "Часы синхронизации в этом месяце: %@ из %d";
 "Your books in the cloud: %@ of %@" = "Ваши книги в облаке: %@ из %@";
 "Manage cloud storage" = "Управлять облачным хранилищем";
+"Premium limits" = "Лимиты Premium";
+"Free plan limits" = "Лимиты бесплатного плана";
+"New requests and hours start on %@." = "Новые запросы и часы появятся %@.";
 "The whole catalog, any number of own books and %d hours of audio synchronization a month." = "Весь каталог, любое количество личных книг и %d часов синхронизации аудио в месяц.";
 "%d contextual translations, explanations and questions a month." = "%d переводов с контекстом, объяснений и вопросов в месяц.";
 "Up to %d GB of your own books in the cloud." = "До %d ГБ своих книг в облаке.";

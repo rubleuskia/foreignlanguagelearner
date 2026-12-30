@@ -440,6 +440,7 @@
     <string name="free">Za darmo</string>
     <string name="free_books">Darmowe książki</string>
     <string name="free_limits_used">Wykorzystane za darmo</string>
+    <string name="free_plan_limits">Limity darmowego planu</string>
     <string name="free_requests_d_of_d">Darmowe zapytania: %1$d z %2$d</string>
     <string name="full_text">Pełny tekst</string>
     <string name="future_day">Przyszły dzień</string>
@@ -621,6 +622,7 @@
     <string name="new_entries">Nowe wpisy</string>
     <string name="new_phrase_remember_it">Nowa fraza · zapamiętaj ją</string>
     <string name="new_reading_words">Nowe słowa z czytania</string>
+    <string name="new_requests_and_hours_start_on">Nowe zapytania i godziny będą dostępne %1$s.</string>
     <string name="new_studied_words">Nowe przerobione słowa</string>
     <string name="new_unique_word_forms_d">Nowe unikalne formy słów: %1$d</string>
     <string name="new_words">Nowe słowa</string>
@@ -759,6 +761,7 @@
     <string name="premium_and_free_books">Premium i darmowe książki</string>
     <string name="premium_is_active">Premium jest aktywne</string>
     <string name="premium_is_not_on_sale_yet">Premium nie jest jeszcze w sprzedaży.</string>
+    <string name="premium_limits">Limity Premium</string>
     <string name="premium_synchronizes_up_to_d_hours_of_audio_a_month">Z Premium zsynchronizujesz do %1$d godzin audio miesięcznie.</string>
     <string name="prepared_zip_1f_mb">Gotowy ZIP: %1$.1f MB</string>
     <string name="preparing_audio_and_text">Przygotowywanie audio i tekstu</string>
