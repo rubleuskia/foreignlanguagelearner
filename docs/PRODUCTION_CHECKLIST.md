@@ -125,10 +125,12 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   then production gives Premium 1000 requests, aligns own files for free accounts within 100 MB and does not count downloads. The worker
   image must be rebuilt too: it is the worker that refuses a book longer than the hours left. An app older than the backend shows a
   general error where it should offer Premium.
-- [ ] **Deploy `OperatorStack` with `POST /v1/precise-translations` before an app build that has "More precise", then run `live-test backend`.** Why:
-  without the route the button only shows an error. Check that the project of the fallback key may use `gpt-6.1-sol`, and compare the prices of
-  Sol and Luna on OpenAI's pricing page: 30 requests must not cost less than one precise translation
-  ([benchmark](TRANSLATION_MODEL_BENCHMARK.md)).
+- [x] **Deploy `OperatorStack` with `POST /v1/precise-translations` before an app build that has "More precise", then run `live-test backend`.** Why:
+  without the route the button only shows an error. Done on 2026-12-31 through Cloud Control: `live-test backend` answered 5 of 5 requests, the
+  precise one included, with no provider failure, and the model check of the primary key passed.
+- [ ] **Check that the project of the fallback key may use `gpt-6.1-sol`, and compare the prices of Sol and Luna on OpenAI's pricing page.** Why:
+  the model check covers Sol only on the primary key, so a precise translation may fail when the server switches to the spare key; and 30
+  requests must not cost less than one precise translation ([benchmark](TRANSLATION_MODEL_BENCHMARK.md)).
 - [ ] **Raise the premium ceiling before the 150th subscriber.** `premiumDailyLimit` (25,000) is shared by all Premium users; past it
   everyone gets `429 ADMISSION_UNAVAILABLE`. Why: it is a cost ceiling sized for the first months, not for growth.
 - [ ] **Check the price of `gpt-6-luna` on OpenAI's own pricing page and keep prepaid credits without auto-recharge** on the provider
