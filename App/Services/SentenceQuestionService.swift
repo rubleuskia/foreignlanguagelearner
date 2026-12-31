@@ -14,6 +14,7 @@ extension SentenceQuestionServing {
 /// question in the same app run returns the kept answer without spending a question.
 actor SentenceQuestionService: SentenceQuestionServing {
     private var answers: [SentenceQuestionInput: SentenceQuestionAnswer] = [:]
+    private var generation = AnswerCache.generation
     /// The newest count from the server: a kept answer must not bring back the count it was given with.
     private var quota: SentenceQuestionQuota?
     private let client: AccountTranslationClient
@@ -24,6 +25,7 @@ actor SentenceQuestionService: SentenceQuestionServing {
 
     func ask(_ input: SentenceQuestionInput) async throws -> SentenceQuestionAnswer {
         try input.validate()
+        if generation != AnswerCache.generation { answers = [:]; generation = AnswerCache.generation }
         if let answer = answers[input] { return SentenceQuestionAnswer(answer: answer.answer, quota: quota) }
         try await ContextAnalysisSettings.requireCloudAnalysis()
         let answer = try await client.askSentence(input)

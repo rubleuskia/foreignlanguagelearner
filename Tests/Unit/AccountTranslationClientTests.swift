@@ -29,6 +29,16 @@ final class AccountTranslationClientTests: XCTestCase {
         XCTAssertEqual(body["target_language"] as? String, "ru")
     }
 
+    func testAPreciseTranslationIsTheSameRequestToItsOwnRoute() async throws {
+        let http = AccountTestHTTP([.reply(200, succeeded(context())), .reply(200, succeeded(context()))]), client = client(http)
+        let usual = try await client.analyze(try request()), precise = try await client.analyze(try request(), precise: true)
+        XCTAssertEqual(usual.directTranslation, precise.directTranslation)
+        let sent = await http.requests
+        XCTAssertEqual(sent.map { $0.url?.path }, ["/v1/context-analyses", "/v1/precise-translations"])
+        XCTAssertEqual(sent[0].httpBody, sent[1].httpBody)
+        XCTAssertNotEqual(sent[0].value(forHTTPHeaderField: "Idempotency-Key"), sent[1].value(forHTTPHeaderField: "Idempotency-Key"))
+    }
+
     func testRunningRequestIsPolledByTheSameKeyUntilItSucceeds() async throws {
         let sleeps = SleepRecorder()
         let http = AccountTestHTTP([.reply(202, state("running")), .reply(200, state("running")), .reply(200, succeeded(context()))])

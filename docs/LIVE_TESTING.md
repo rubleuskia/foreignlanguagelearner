@@ -1,11 +1,11 @@
 # Live tests of the model features
 
-How an agent checks contextual translation, word explanations, listening choices and sentence questions against the deployed backend and
+How an agent checks contextual translation, precise translation, word explanations, listening choices and sentence questions against the deployed backend and
 the real model without a person signing in. The reasons are in
 [the decision](../knowledgebase/decisions/2026-12-24-live-tests-sign-in-as-a-synthetic-cognito-user.md).
 
 The commands need a fresh `aws login` session of the project (profile `default`, or `--profile`). They run against production and spend
-OpenAI credits, a few cheap requests per run: use them after a change of the key, the model, the prompts or the backend, not in a loop.
+OpenAI credits, a few cheap requests and one precise translation per run (30 units of the trial): use them after a change of the key, the model, the prompts or the backend, not in a loop.
 
 ```bash
 RELEASE="dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release --"
@@ -38,4 +38,5 @@ do not read it.
 
 - The hosted Google and Apple sign-in, and the consent switch being off for a new account.
 - The operator's model `gpt-6.1-terra`: users, the test user included, are served by `trialModel` (`gpt-6-luna`).
+- The quality of the translations: that is [the benchmark](TRANSLATION_MODEL_BENCHMARK.md).
 - Exam assessments.

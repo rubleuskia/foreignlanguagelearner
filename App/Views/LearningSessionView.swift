@@ -567,6 +567,7 @@ struct LearningSessionView: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
         .background(NativeDesign.surface, in: RoundedRectangle(cornerRadius: NativeDesign.cornerRadius))
+        .task(id: entry.id) { contextual.refreshIfNeeded(entry, context: context, service: contextAnalysisService) }
     }
 
     /// The result in one sentence, when to come back, then what to return to and what moved up.

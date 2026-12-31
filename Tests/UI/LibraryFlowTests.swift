@@ -57,6 +57,28 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertFalse(app.buttons["learn.start"].exists)
     }
 
+    /// The question says what the reset costs, and nothing happens before the answer.
+    @MainActor
+    func testSavedAnswersAreResetOnlyAfterTheQuestion() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--learning-ux-fixture"]
+        app.launch()
+        app.openSettings()
+        let reset = app.buttons["settings.reset-answers"], status = app.staticTexts["settings.answers-status"]
+        for _ in 0..<6 where !(reset.exists && reset.isHittable) { app.swipeUp() }
+        reset.tap()
+        let question = app.alerts["Reset saved answers?"]
+        XCTAssertTrue(question.waitForExistence(timeout: 5))
+        XCTAssertTrue(question.staticTexts.element(boundBy: 1).label.contains("dictionary"))
+        let shot = XCTAttachment(screenshot: app.screenshot()); shot.name = "Reset question"; shot.lifetime = .keepAlways; add(shot)
+        question.buttons["Cancel"].tap()
+        XCTAssertTrue(status.label.contains("30 days"), status.label)
+        reset.tap()
+        question.buttons["Reset"].tap()
+        XCTAssertTrue(app.staticTexts["Saved answers were reset."].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testPracticeSettingsAreSeparateAndRequireExplicitSave() {
         continueAfterFailure = false

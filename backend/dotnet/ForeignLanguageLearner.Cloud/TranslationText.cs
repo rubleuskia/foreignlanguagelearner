@@ -14,6 +14,12 @@ public static class TranslationText
     /// <summary>The model every translation, word explanation and listening request runs on unless the deployment names another (the trial model).</summary>
     public const string DefaultModel = "gpt-6.1-terra";
 
+    /// <summary>The model of a <c>precise</c> request, for everyone: the only one that understood the hard sentences of
+    /// docs/TRANSLATION_MODEL_BENCHMARK.md.</summary>
+    public const string PreciseModel = "gpt-6.1-sol";
+    /// <summary>What a <c>precise</c> request costs of the trial or the Premium month: its model is about 24 times dearer than the cheapest.</summary>
+    public const int PreciseUnits = 30;
+
     /// <summary>The model and reasoning effort requested by a raw exam assessment body; absent fields take the defaults. Translation
     /// kinds never carry inference settings: the server chooses them (<see cref="DefaultModel"/>, <see cref="TranslationProtocol.DefaultEffort"/>).</summary>
     public static (string Model, string ReasoningEffort) InferenceSettings(JsonElement value, string defaultModel = DefaultModel)
@@ -26,8 +32,8 @@ public static class TranslationText
         return (model, effort);
     }
 
-    /// <summary>Validates a raw request body of a translation kind: <c>context</c>, <c>word</c>, <c>listening</c>, <c>question</c> or
-    /// <c>page</c>.</summary>
+    /// <summary>Validates a raw request body of a translation kind: <c>context</c>, <c>word</c>, <c>listening</c>, <c>question</c>,
+    /// <c>page</c> or <c>precise</c>.</summary>
     public static void ValidateInput(string kind, JsonElement value)
     {
         switch (kind)
@@ -46,12 +52,16 @@ public static class TranslationText
     /// <summary>Sentences of a page request that cost one unit of the trial or the Premium month.</summary>
     public const int PageSentencesPerUnit = 3;
 
-    /// <summary>What a validated request costs of the trial or the Premium month: one unit, and for a <c>page</c> one unit for every
+    /// <summary>What a validated request costs of the trial or the Premium month: one unit, <see cref="PreciseUnits"/> for
+    /// <c>precise</c>, and for a <c>page</c> one unit for every
     /// <see cref="PageSentencesPerUnit"/> sentences begun. A page is one call of the model with several times the output of a phrase,
     /// so it is counted by its size and still costs a third of the same sentences sent one by one.</summary>
-    public static int Units(string kind, JsonElement value) => kind == "page"
-        ? (value.Child("sentences").GetArrayLength() + PageSentencesPerUnit - 1) / PageSentencesPerUnit
-        : 1;
+    public static int Units(string kind, JsonElement value) => kind switch
+    {
+        "page" => (value.Child("sentences").GetArrayLength() + PageSentencesPerUnit - 1) / PageSentencesPerUnit,
+        "precise" => PreciseUnits,
+        _ => 1,
+    };
 
     /// <summary>Validates a raw page body (<c>POST /v1/page-translations</c>, docs/PARALLEL_TEXT.md): consecutive sentences of one page,
     /// translated together and returned one by one in the same order.</summary>
@@ -67,10 +77,11 @@ public static class TranslationText
     }
 
 
-    /// <summary>Validates a raw request body of a translation kind (<c>context</c> or <c>word</c>) and returns it typed. The body is
-    /// checked field by field because each failure has its own public error code.</summary>
+    /// <summary>Validates a raw request body of a translation kind (<c>context</c>, <c>precise</c> with the same body,
+    /// or <c>word</c>) and returns it typed. The body is checked field by field because each failure has its own public error code.</summary>
     public static TranslationInput ParseInput(string kind, JsonElement value)
     {
+        if (kind == "precise") kind = "context";
         if (kind is not ("context" or "word")) throw new CloudException("INVALID_REQUEST");
         var required = CommonFields.Append(kind == "context" ? "words_to_explain" : "lemma").ToArray();
         if (!HasFields(value, required)) throw new CloudException("INVALID_REQUEST");
@@ -200,7 +211,7 @@ public static class TranslationText
             }
             return;
         }
-        if (kind != "context" || !HasFields(value, ["phrase_translation", "word_explanations"]))
+        if (kind is not ("context" or "precise") || !HasFields(value, ["phrase_translation", "word_explanations"]))
             throw new CloudException("INVALID_OUTPUT");
         var expected = input.Array("words_to_explain").Select(item => item.GetString()).ToArray();
         Text(value.Child("phrase_translation"), expected.Length == 0 ? 2800 : 512);
@@ -229,7 +240,7 @@ public static class TranslationText
     {
         var (instructions, name, typed) = kind switch
         {
-            "context" => (TranslationPrompts.Context, "contextual_translation", JsonSerializer.SerializeToElement(ParseInput(kind, input), CloudJsonOptions.Wire)),
+            "context" or "precise" => (TranslationPrompts.Context, "contextual_translation", JsonSerializer.SerializeToElement(ParseInput(kind, input), CloudJsonOptions.Wire)),
             "word" => (TranslationPrompts.Word, "word_explanation", JsonSerializer.SerializeToElement(ParseInput(kind, input), CloudJsonOptions.Wire)),
             "listening" => (TranslationPrompts.Listening, "listening_choices", JsonSerializer.SerializeToElement(ParseListening(input), CloudJsonOptions.Wire)),
             "question" => (TranslationPrompts.Question, "sentence_question", JsonSerializer.SerializeToElement(ParseQuestion(input), CloudJsonOptions.Wire)),

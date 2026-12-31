@@ -309,6 +309,8 @@ struct TranscriptDocument: Sendable {
     var contextTranslationText: String?
     var contextAnalysisUpdatedAt: Date?
     var contextAnalysisRevision: Int = 0
+    /// The saved answers were reset: the phrase shows the translation it has and asks for a new one when it is opened.
+    var needsFreshTranslation: Bool = false
     var wordHelpItems: [WordHelpItem] = []
     var wordHelpUpdatedAt: Date?
     var selectedSenseText: String?
@@ -410,11 +412,17 @@ struct TranscriptDocument: Sendable {
     /// Can appear in practice at all: learnt phrases return for a monthly check.
     var isReviewEligible: Bool { targetLanguageCode == "ru" && hasTranslation && translationStatus == .ready }
 
+    /// The model made something this entry shows.
+    var hasModelTranslation: Bool {
+        translationOrigin == .openAI || contextSelectedTranslationText != nil || contextTranslationText != nil
+    }
+
     func invalidateGeneratedContextAnalysis() {
         contextAnalysisRevision += 1
         contextSelectedTranslationText = nil
         contextTranslationText = nil
         contextAnalysisUpdatedAt = nil
+        needsFreshTranslation = false
         wordHelpItems = []
         wordHelpUpdatedAt = nil
     }

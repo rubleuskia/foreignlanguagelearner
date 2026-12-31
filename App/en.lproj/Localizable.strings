@@ -651,3 +651,15 @@
 "Choose a synchronized book package with the same audio tracks in the same order." = "Choose a synchronized book package with the same audio tracks in the same order.";
 "The package text differs from this book. Replace the text separately before adding synchronization." = "The package text differs from this book. Replace the text separately before adding synchronization.";
 "Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Audio differs for %@. Choose a package made from the current recordings in the displayed order.";
+"More precise · %d requests" = "More precise · %d requests";
+"Precise translation" = "Precise translation";
+"Translating more precisely…" = "Translating more precisely…";
+"A precise translation takes %d requests, and you have fewer left." = "A precise translation takes %d requests, and you have fewer left.";
+"A more precise translation of a phrase uses %d requests." = "A more precise translation of a phrase uses %d requests.";
+"Reset saved answers" = "Reset saved answers";
+"Reset saved answers?" = "Reset saved answers?";
+"Reset" = "Reset";
+"Answers are kept on this device for %d days and do not use requests again." = "Answers are kept on this device for %d days and do not use requests again.";
+"Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay." = "Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay.";
+"Saved answers were reset." = "Saved answers were reset.";
+"Could not reset the saved answers. Try again." = "Could not reset the saved answers. Try again.";

@@ -23,7 +23,8 @@ The backend and both apps follow the three free books since the owner's walkthro
 | Reading, the dictionary, practice, translation on the device | no limit | no limit |
 
 One request is one word, phrase or question. A page of parallel text is sent as one request and costs one request for every three
-sentences ([page translation](PARALLEL_TEXT.md#6-backend-route-post-v1page-translations)). There is one model for everyone, no free trial,
+sentences ([page translation](PARALLEL_TEXT.md#6-backend-route-post-v1page-translations)). "More precise" on a phrase costs 30 requests,
+because it uses a dearer model. Everything else runs on one model for everyone. There is no free trial,
 no introductory offer and no Family Sharing.
 
 What each of these costs and how the prices hold against it is in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
@@ -38,7 +39,7 @@ on the Premium page and never numbers of their own.
 (`PremiumSnapshot.limits`), so the texts have them without a connection too; `PremiumModel.limits` is the one place the screens read. A
 guest who has never signed in on the device has no numbers, and every text then leaves them out: the Premium page says "The whole catalog
 and your own books", the note under the files of a synchronization and the sign-in sheets end before the sentence with the number. No
-user-visible text holds a number of a plan.
+other user-visible text holds a number of a plan.
 
 | Setting | Default | `library.limits` | What it bounds |
 | --- | --- | --- | --- |
@@ -53,7 +54,8 @@ user-visible text holds a number of a plan.
 | `trialDailyAttempts`, `premiumDailyAttempts` | 150, 600 | — | model requests one person may send a UTC day, failed ones included |
 | `trialDailyLimit`, `premiumDailyLimit` | 3000, 25,000 | — | requests of all free users and of all subscribers together a UTC day; an alarm at 80% |
 
-`library.limits.page_sentences_per_request` (3) is fixed in the code. What a person has used: `library.model_requests` for requests and
+`library.limits.page_sentences_per_request` (3) and `library.limits.precise_translation_requests` (30) are fixed in the code. The button
+"More precise" shows its price also to a guest, so 30 is the one number the app falls back to when it has no limits yet. What a person has used: `library.model_requests` for requests and
 `GET /v1/book-alignments/usage` for hours, books of the day and storage ([cloud alignment](CLOUD_BOOK_ALIGNMENT.md#limits)).
 
 ## When Premium ends

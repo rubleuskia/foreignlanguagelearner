@@ -30,7 +30,7 @@ options "Only sentences with new words" (on), "Audio first" (the narrator reveal
 translations as the audio advances; off on iOS, on on Android) and "Translate ahead" (off: the next three pages on
 unmetered networks only, never learning words). The page modes reserve the translation
 heights in the pagination itself, so page breaks and drawing always agree. New-word
-sentences are translated without word breakdown and cached on the device. Strict
+sentences are translated without word breakdown and cached on the device (on iOS for 30 days). Strict
 sentence-ending punctuation bounds sentences; a line or cue break of the subtitles does not, an empty line of plain text does. Yellow new-word highlights use dotted markers
 with a saved sentence translation; neighboring white words/spaces have no dots.
 Successful results atomically teach the sentence's new forms across books in that
@@ -46,7 +46,9 @@ phrase, and one button, "Add to Dictionary with answer", saves the selected phra
 (`DictionaryEntry.questions`, shown under "Questions and answers", searched, exported and backed up); it spends a request on a translation only
 when the device has none. Selections that differ only in the punctuation at their edges are one entry. On Android "Add to Dictionary with audio"
 saves the sentence and "Save answer" appends the question and answer to the note of that entry. On iOS the answers about a selection
-and to a question are kept on the device (`SelectionAnswer`, `SentenceAnswer`), and a request whose answer was lost is repeated with its idempotency key
+and to a question are kept on the device for 30 days (`SelectionAnswer`, `SentenceAnswer`; also `ListeningAnswer`, word explanations and sentence
+translations, all under `AnswerCache`; "Reset saved answers" in Settings forgets them and makes the phrases of the dictionary ask again when opened).
+"More precise" in the open card asks a stronger model about the phrase for 30 requests (`POST /v1/precise-translations`). A request whose answer was lost is repeated with its idempotency key
 (`PendingModelRequests`), so neither is paid for twice. On iOS a guest who taps "Ask" is offered to sign in.
 Vertical layout disables automatic work while retaining access to saved translations.
 Whole sentences support up to 1400 UTF-16 units (2800 for results); the

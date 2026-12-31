@@ -8,8 +8,10 @@
     <string name="a_book_that_is_being_synchronized_cannot_be_deleted_yet">Nie można usunąć książki, dopóki jest synchronizowana.</string>
     <string name="a_little_practice_every_day">Trochę ćwiczeń każdego dnia</string>
     <string name="a_month">%1$s miesięcznie</string>
+    <string name="a_more_precise_translation_of_a_phrase_uses_d_requests">Dokładne tłumaczenie frazy zużywa zapytań: %1$d.</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Tłumaczenie z kontekstem wymaga połączenia z siecią.</string>
     <string name="a_page_of_parallel_text_uses_one_request_for_every_d">Strona tekstu równoległego zużywa jedno zapytanie na każde %1$d zdania.</string>
+    <string name="a_precise_translation_takes_d_requests_and_you_have_fewer">Dokładne tłumaczenie wymaga zapytań: %1$d, a zostało ci mniej.</string>
     <string name="a_recovered_library_record_is_missing_its_book_files_keep">Brakuje plików odzyskanej książki. Nie usuwaj danych aplikacji, aby można ją było naprawić.</string>
     <string name="a_recovered_library_record_is_missing_its_resource_update">Brakuje plików aktualizacji %1$s odzyskanej książki.</string>
     <string name="a_short_round_from_your_saved_expressions">Krótka runda z zapisanych wyrażeń.</string>
@@ -75,6 +77,7 @@
     <string name="answer_saved">Odpowiedź zapisana</string>
     <string name="answered">Jest odpowiedź</string>
     <string name="answered_by_the_app_server">Odpowiedź przez serwer aplikacji</string>
+    <string name="answers_are_kept_on_this_device_for_d_days_and_do_not_use">Odpowiedzi są przechowywane na urządzeniu przez %1$d dni i nie zużywają ponownie zapytań.</string>
     <string name="apple_language_pack">Pakiet językowy Apple</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Na tym urządzeniu Apple Translate nie ma pakietu dla tej pary języków. Zobacz, jak uzyskać tłumaczenie, lub wpisz własne.</string>
     <string name="apple_translation_is_not_available_explain_in_context">Tłumaczenie Apple jest niedostępne. „Objaśnienie w kontekście” przetłumaczy z uwzględnieniem kontekstu.</string>
@@ -298,6 +301,7 @@
     <string name="could_not_prepare_cover_image">Nie udało się przygotować okładki.</string>
     <string name="could_not_read_selected_file">Nie udało się odczytać wybranego pliku.</string>
     <string name="could_not_read_the_book_text_use_matching_utf_8_txt_or_epub">Nie udało się odczytać tekstu książki. Użyj odpowiadającego plikowi audio TXT w UTF-8 lub EPUB.</string>
+    <string name="could_not_reset_the_saved_answers_try_again">Nie udało się wyczyścić zapisanych odpowiedzi. Spróbuj ponownie.</string>
     <string name="could_not_save">Nie udało się zapisać</string>
     <string name="could_not_save_audio_boundaries_please_try_again">Nie udało się zapisać granic audio. Spróbuj ponownie.</string>
     <string name="could_not_save_or_play">Nie udało się zapisać ani odtworzyć</string>
@@ -413,6 +417,7 @@
     <string name="essays">Eseje</string>
     <string name="every_book_here_comes_with_audio_and_synchronized_text_and">Każda książka ma tu nagranie i zsynchronizowany tekst, a konto nie jest potrzebne.</string>
     <string name="every_book_here_comes_with_audio_and_synchronized_text_more">Każda książka tutaj ma audio i zsynchronizowany tekst. Lista darmowych książek będzie się powiększać, a własne książki można dodać w każdej chwili.</string>
+    <string name="every_phrase_in_the_dictionary_translated_by_the_model">Wszystkie frazy w słowniku przetłumaczone przez model, także dokładnie, poproszą o tłumaczenie ponownie, gdy je otworzysz. Strony książek też. To zużyje zapytania. Tłumaczenia wpisane przez ciebie zostaną.</string>
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Wszystkie frazy odpoczywają. Wróć później lub dodaj odpoczywające frazy przy rozpoczęciu rundy.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Wszystkie frazy odpoczywają. Włącz „Dodaj odpoczywające frazy”, aby powtórzyć je teraz.</string>
     <string name="everything_is_ready">Wszystko gotowe</string>
@@ -602,6 +607,7 @@
     <string name="mode">Tryb</string>
     <string name="month">Miesiąc</string>
     <string name="more">Więcej</string>
+    <string name="more_precise_d_requests">Dokładniej · zapytania: %1$d</string>
     <string name="move_boundary">Przesuń granicę</string>
     <string name="move_guest_data_to_this_account">Przenieść dane gościa na to konto?</string>
     <string name="move_through_the_chapter">Przewijanie rozdziału</string>
@@ -763,6 +769,7 @@
     <string name="practice_settings">Ustawienia ćwiczeń</string>
     <string name="practise_your_phrases">Powtarzaj swoje frazy</string>
     <string name="practising">W powtórkach</string>
+    <string name="precise_translation">Dokładne tłumaczenie</string>
     <string name="preferred_meaning">Główne znaczenie</string>
     <string name="premium_and_free_books">Premium i darmowe książki</string>
     <string name="premium_is_active">Premium jest aktywne</string>
@@ -848,7 +855,10 @@
     <string name="replace_token">Zastąp token</string>
     <string name="report_a_sync_issue">Zgłoś problem z synchronizacją</string>
     <string name="requests_this_month_d_of_d">Zapytania w tym miesiącu: %1$d z %2$d</string>
+    <string name="reset">Wyczyść</string>
     <string name="reset_filter">Wyczyść filtr</string>
+    <string name="reset_saved_answers_2a3642c4">Wyczyścić zapisane odpowiedzi?</string>
+    <string name="reset_saved_answers_884d42b4">Wyczyść zapisane odpowiedzi</string>
     <string name="reset_tips">Zresetuj wskazówki</string>
     <string name="reset_to_automatic_boundaries">Przywróć automatyczne granice</string>
     <string name="resolve_before_restoring">Rozwiąż problemy przed przywróceniem</string>
@@ -886,6 +896,7 @@
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Zapisz słowo lub frazę z tłumaczeniem i kontekstem. Twoje frazy pojawią się w Słowniku do ćwiczeń.</string>
     <string name="save_to_your_dictionary">Zapisz w słowniku</string>
     <string name="save_token">Zapisz token</string>
+    <string name="saved_answers_were_reset">Zapisane odpowiedzi wyczyszczono.</string>
     <string name="saved_in_dictionary">Zapisano w słowniku</string>
     <string name="saved_phrases">Zapisane frazy</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: zapisane pozycje nie pasują do tego wydania</string>
@@ -1180,6 +1191,7 @@
     <string name="translate_with_the_surrounding_text_taken_into_account_with">Tłumaczenie uwzględniające otaczający tekst, z uwagami o gramatyce. Tam możesz też zapytać o zdanie.</string>
     <string name="translated_by">Przekład: %1$s</string>
     <string name="translating_before_saving">Tłumaczenie przed zapisaniem…</string>
+    <string name="translating_more_precisely">Tłumaczę dokładniej…</string>
     <string name="translating_now_this_may_take_a_moment">Trwa tłumaczenie — to może chwilę potrwać.</string>
     <string name="translating_page">Tłumaczenie strony…</string>
     <string name="translating_phrase">Tłumaczenie frazy…</string>

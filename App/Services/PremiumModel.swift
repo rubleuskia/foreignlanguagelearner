@@ -58,6 +58,8 @@ final class PremiumModel {
 
     /// The numbers of the plans: from the answer of this launch, else as the backend last gave them to this profile. `nil` for a
     /// guest and before the first answer: the texts then name no numbers.
+    /// Shown on the button before it is tapped. An operator has no plan and is counted the same.
+    var preciseTranslationRequests: Int { limits?.preciseTranslationRequests ?? 30 }
     var limits: PlanLimits? { allowance?.limits ?? storedLimits() }
 
     /// The line under "Get Premium" in Settings: what it gives.

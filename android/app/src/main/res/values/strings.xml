@@ -8,8 +8,10 @@
     <string name="a_book_that_is_being_synchronized_cannot_be_deleted_yet">Книгу нельзя удалить, пока она синхронизируется.</string>
     <string name="a_little_practice_every_day">Немного практики каждый день</string>
     <string name="a_month">%1$s в месяц</string>
+    <string name="a_more_precise_translation_of_a_phrase_uses_d_requests">Точный перевод фразы расходует запросов: %1$d.</string>
     <string name="a_network_connection_is_required_for_contextual_translation">Для перевода с контекстом нужно подключение к сети.</string>
     <string name="a_page_of_parallel_text_uses_one_request_for_every_d">Страница параллельного текста расходует один запрос на каждые %1$d предложения.</string>
+    <string name="a_precise_translation_takes_d_requests_and_you_have_fewer">На точный перевод нужно запросов: %1$d, а у вас осталось меньше.</string>
     <string name="a_recovered_library_record_is_missing_its_book_files_keep">У восстановленной книги не найдены файлы. Не удаляйте данные приложения, чтобы её можно было восстановить.</string>
     <string name="a_recovered_library_record_is_missing_its_resource_update">Для восстановленной книги не найдены файлы обновления %1$s.</string>
     <string name="a_short_round_from_your_saved_expressions">Короткий раунд с сохранёнными фразами.</string>
@@ -75,6 +77,7 @@
     <string name="answer_saved">Ответ сохранён</string>
     <string name="answered">Есть ответ</string>
     <string name="answered_by_the_app_server">Ответ через сервер приложения</string>
+    <string name="answers_are_kept_on_this_device_for_d_days_and_do_not_use">Ответы ИИ хранятся на устройстве %1$d дней и повторно запросы не расходуют.</string>
     <string name="apple_language_pack">Языковой пакет Apple</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">На этом устройстве у Apple Translate нет пакета для этой пары языков. Посмотрите, как получить перевод, или введите свой.</string>
     <string name="apple_translation_is_not_available_explain_in_context">Перевод Apple недоступен. «Разбор в контексте» переведёт с учётом контекста.</string>
@@ -298,6 +301,7 @@
     <string name="could_not_prepare_cover_image">Не удалось подготовить обложку.</string>
     <string name="could_not_read_selected_file">Не удалось прочитать выбранный файл.</string>
     <string name="could_not_read_the_book_text_use_matching_utf_8_txt_or_epub">Не удалось прочитать текст книги. Выберите соответствующий аудио TXT в UTF-8 или EPUB.</string>
+    <string name="could_not_reset_the_saved_answers_try_again">Не удалось сбросить сохранённые ответы. Попробуйте ещё раз.</string>
     <string name="could_not_save">Не удалось сохранить</string>
     <string name="could_not_save_audio_boundaries_please_try_again">Не удалось сохранить границы аудио. Повторите попытку.</string>
     <string name="could_not_save_or_play">Не удалось сохранить или воспроизвести</string>
@@ -413,6 +417,7 @@
     <string name="essays">Эссе</string>
     <string name="every_book_here_comes_with_audio_and_synchronized_text_and">Здесь у каждой книги есть аудио и синхронизированный текст, а аккаунт не нужен.</string>
     <string name="every_book_here_comes_with_audio_and_synchronized_text_more">У каждой книги здесь есть аудио и синхронизированный текст. Список бесплатных книг будет пополняться, а свои книги можно добавить в любой момент.</string>
+    <string name="every_phrase_in_the_dictionary_translated_by_the_model">Все фразы словаря, которые перевёл ИИ, в том числе точно, запросят перевод заново, когда вы их откроете. Страницы книг тоже. На это уйдут запросы. Переводы, которые вы написали сами, останутся.</string>
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Все фразы отдыхают. Вернитесь позже или добавьте фразы на отдыхе при старте раунда.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Все фразы отдыхают. Включите «Добавить фразы на отдыхе», чтобы повторить их сейчас.</string>
     <string name="everything_is_ready">Всё готово</string>
@@ -602,6 +607,7 @@
     <string name="mode">Режим</string>
     <string name="month">Месяц</string>
     <string name="more">Ещё</string>
+    <string name="more_precise_d_requests">Точнее · запросов: %1$d</string>
     <string name="move_boundary">Сдвинуть границу</string>
     <string name="move_guest_data_to_this_account">Перенести гостевые данные в этот аккаунт?</string>
     <string name="move_through_the_chapter">Перемотка по главе</string>
@@ -763,6 +769,7 @@
     <string name="practice_settings">Настройки тренировки</string>
     <string name="practise_your_phrases">Повторяйте свои фразы</string>
     <string name="practising">Повторяются</string>
+    <string name="precise_translation">Точный перевод</string>
     <string name="preferred_meaning">Основное значение</string>
     <string name="premium_and_free_books">Premium и бесплатные книги</string>
     <string name="premium_is_active">Premium активен</string>
@@ -848,7 +855,10 @@
     <string name="replace_token">Заменить токен</string>
     <string name="report_a_sync_issue">Сообщить о рассинхроне</string>
     <string name="requests_this_month_d_of_d">Запросы в этом месяце: %1$d из %2$d</string>
+    <string name="reset">Сбросить</string>
     <string name="reset_filter">Сбросить фильтр</string>
+    <string name="reset_saved_answers_2a3642c4">Сбросить сохранённые ответы?</string>
+    <string name="reset_saved_answers_884d42b4">Сбросить сохранённые ответы</string>
     <string name="reset_tips">Сбросить подсказки</string>
     <string name="reset_to_automatic_boundaries">Вернуть автоматические границы</string>
     <string name="resolve_before_restoring">Устраните проблемы перед восстановлением</string>
@@ -886,6 +896,7 @@
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Сохраните слово или фразу с переводом и контекстом. Фразы появятся в Словаре для тренировки.</string>
     <string name="save_to_your_dictionary">Сохраните в словарь</string>
     <string name="save_token">Сохранить токен</string>
+    <string name="saved_answers_were_reset">Сохранённые ответы сброшены.</string>
     <string name="saved_in_dictionary">Сохранено в словаре</string>
     <string name="saved_phrases">Сохранённые фразы</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: сохранённые позиции не подходят к этому изданию</string>
@@ -1180,6 +1191,7 @@
     <string name="translate_with_the_surrounding_text_taken_into_account_with">Перевод с учётом окружающего текста и пояснения по грамматике. Там же можно спросить о предложении.</string>
     <string name="translated_by">Перевод: %1$s</string>
     <string name="translating_before_saving">Перевод перед сохранением…</string>
+    <string name="translating_more_precisely">Перевожу точнее…</string>
     <string name="translating_now_this_may_take_a_moment">Идёт перевод — это может занять некоторое время.</string>
     <string name="translating_page">Перевод страницы…</string>
     <string name="translating_phrase">Перевод фразы…</string>

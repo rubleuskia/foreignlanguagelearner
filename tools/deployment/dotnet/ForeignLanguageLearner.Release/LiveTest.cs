@@ -37,7 +37,7 @@ internal static class LiveTest
         using (var api = new LiveTestApi(backend.ApiUrl, session.AccessToken))
         {
             // The trial is counted for life per user, so a used-up test user is replaced by a new one.
-            if (await api.RemainingRequests() < LiveTestRequest.All.Count) session = await user.Recreate();
+            if (await api.RemainingRequests() < LiveTestRequest.All.Sum(request => request.Units)) session = await user.Recreate();
         }
         switch (target)
         {
@@ -185,13 +185,19 @@ internal sealed class LiveTestUser(string profile, LiveTestBackend backend) : ID
 }
 
 /// <summary>One model request with the body the apps send.</summary>
-internal sealed record LiveTestRequest(string Path, object Body)
+internal sealed record LiveTestRequest(string Path, object Body, int Units = 1)
 {
     private const string Sentence = "Anna czyta książkę przy oknie.";
 
     public static IReadOnlyList<LiveTestRequest> All { get; } =
     [
         new("v1/context-analyses", new ContextBody { SelectedText = "czyta", Context = Sentence, Location = 5, Length = 5, WordsToExplain = ["czyta"] }),
+        // The dear model understands this one and the others do not (docs/TRANSLATION_MODEL_BENCHMARK.md).
+        new("v1/precise-translations", new ContextBody
+        {
+            SelectedText = "w odległej rwany stronie", Context = "Niech leży niczym suchy kwiat w odległej rwany stronie.", Location = 30, Length = 24,
+            WordsToExplain = ["odległej", "rwany", "stronie"],
+        }, Units: 30),
         new("v1/word-explanations", new WordBody { SelectedText = "książkę", Context = Sentence, Location = 11, Length = 7, Lemma = "książka" }),
         new("v1/listening-choices", new ListeningBody { Phrase = Sentence, Translation = "Анна читает книгу у окна." }),
         new("v1/sentence-questions", new QuestionBody { Sentence = Sentence, SelectedText = "książkę", Kind = "why_this_form" }),

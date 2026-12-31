@@ -8,8 +8,10 @@
     <string name="a_book_that_is_being_synchronized_cannot_be_deleted_yet">A book that is being synchronized cannot be deleted yet.</string>
     <string name="a_little_practice_every_day">A little practice, every day</string>
     <string name="a_month">%1$s a month</string>
+    <string name="a_more_precise_translation_of_a_phrase_uses_d_requests">A more precise translation of a phrase uses %1$d requests.</string>
     <string name="a_network_connection_is_required_for_contextual_translation">A network connection is required for contextual translation.</string>
     <string name="a_page_of_parallel_text_uses_one_request_for_every_d">A page of parallel text uses one request for every %1$d sentences.</string>
+    <string name="a_precise_translation_takes_d_requests_and_you_have_fewer">A precise translation takes %1$d requests, and you have fewer left.</string>
     <string name="a_recovered_library_record_is_missing_its_book_files_keep">A recovered library record is missing its book files. Keep the database for repair.</string>
     <string name="a_recovered_library_record_is_missing_its_resource_update">A recovered library record is missing its resource update %1$s.</string>
     <string name="a_short_round_from_your_saved_expressions">A short round from your saved expressions.</string>
@@ -75,6 +77,7 @@
     <string name="answer_saved">Answer saved</string>
     <string name="answered">Answered</string>
     <string name="answered_by_the_app_server">Answered by the app server</string>
+    <string name="answers_are_kept_on_this_device_for_d_days_and_do_not_use">Answers are kept on this device for %1$d days and do not use requests again.</string>
     <string name="apple_language_pack">Apple language pack</string>
     <string name="apple_translate_has_no_pack_for_this_language_pair_on_this">Apple Translate has no pack for this language pair on this device. See how to get translations or enter your own.</string>
     <string name="apple_translation_is_not_available_explain_in_context">Apple Translation is not available. Explain in context translates it with its context.</string>
@@ -298,6 +301,7 @@
     <string name="could_not_prepare_cover_image">Could not prepare cover image.</string>
     <string name="could_not_read_selected_file">Could not read selected file.</string>
     <string name="could_not_read_the_book_text_use_matching_utf_8_txt_or_epub">Could not read the book text. Use matching UTF-8 TXT or EPUB.</string>
+    <string name="could_not_reset_the_saved_answers_try_again">Could not reset the saved answers. Try again.</string>
     <string name="could_not_save">Could not save</string>
     <string name="could_not_save_audio_boundaries_please_try_again">Could not save audio boundaries. Please try again.</string>
     <string name="could_not_save_or_play">Could not save or play</string>
@@ -409,6 +413,7 @@
     <string name="essays">Essays</string>
     <string name="every_book_here_comes_with_audio_and_synchronized_text_and">Every book here comes with audio and synchronized text, and needs no account.</string>
     <string name="every_book_here_comes_with_audio_and_synchronized_text_more">Every book here comes with audio and synchronized text. More free books will appear in this list; your own books are always welcome.</string>
+    <string name="every_phrase_in_the_dictionary_translated_by_the_model">Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay.</string>
     <string name="every_phrase_is_resting_come_back_later_or_add_resting">Every phrase is resting. Come back later or add resting phrases when you start a round.</string>
     <string name="every_phrase_is_resting_turn_on_add_resting_phrases_to">Every phrase is resting. Turn on Add resting phrases to repeat them now.</string>
     <string name="everything_is_ready">Everything is ready</string>
@@ -598,6 +603,7 @@
     <string name="mode">Mode</string>
     <string name="month">Month</string>
     <string name="more">More</string>
+    <string name="more_precise_d_requests">More precise · %1$d requests</string>
     <string name="move_boundary">Move boundary</string>
     <string name="move_guest_data_to_this_account">Move guest data to this account?</string>
     <string name="move_through_the_chapter">Move through the chapter</string>
@@ -759,6 +765,7 @@
     <string name="practice_settings">Practice settings</string>
     <string name="practise_your_phrases">Practise your phrases</string>
     <string name="practising">Practising</string>
+    <string name="precise_translation">Precise translation</string>
     <string name="preferred_meaning">Preferred meaning</string>
     <string name="premium_and_free_books">Premium and free books</string>
     <string name="premium_is_active">Premium is active</string>
@@ -842,7 +849,10 @@
     <string name="replace_token">Replace token</string>
     <string name="report_a_sync_issue">Report a sync issue</string>
     <string name="requests_this_month_d_of_d">Requests this month: %1$d of %2$d</string>
+    <string name="reset">Reset</string>
     <string name="reset_filter">Reset filter</string>
+    <string name="reset_saved_answers_2a3642c4">Reset saved answers?</string>
+    <string name="reset_saved_answers_884d42b4">Reset saved answers</string>
     <string name="reset_tips">Reset tips</string>
     <string name="reset_to_automatic_boundaries">Reset to automatic boundaries</string>
     <string name="resolve_before_restoring">Resolve before restoring</string>
@@ -880,6 +890,7 @@
     <string name="save_the_word_or_phrase_with_its_translation_and_context">Save the word or phrase with its translation and context. Your phrases appear in Dictionary for practice.</string>
     <string name="save_to_your_dictionary">Save to your dictionary</string>
     <string name="save_token">Save token</string>
+    <string name="saved_answers_were_reset">Saved answers were reset.</string>
     <string name="saved_in_dictionary">Saved in Dictionary</string>
     <string name="saved_phrases">Saved phrases</string>
     <string name="saved_positions_do_not_match_this_edition">%1$s: saved positions do not match this edition</string>
@@ -1174,6 +1185,7 @@
     <string name="translate_with_the_surrounding_text_taken_into_account_with">Translate with the surrounding text taken into account, with grammar notes. There you can also ask about the sentence.</string>
     <string name="translated_by">Translated by: %1$s</string>
     <string name="translating_before_saving">Translating before saving…</string>
+    <string name="translating_more_precisely">Translating more precisely…</string>
     <string name="translating_now_this_may_take_a_moment">Translating now — this may take a moment.</string>
     <string name="translating_page">Translating page…</string>
     <string name="translating_phrase">Translating phrase…</string>

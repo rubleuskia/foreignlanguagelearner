@@ -35,6 +35,7 @@ struct DictionaryEntryRollbackSnapshot {
     private let contextTranslationText: String?
     private let contextAnalysisUpdatedAt: Date?
     private let contextAnalysisRevision: Int
+    private let needsFreshTranslation: Bool
     private let wordHelpItems: [WordHelpItem]
     private let wordHelpUpdatedAt: Date?
     private let selectedSenseText: String?
@@ -75,6 +76,7 @@ struct DictionaryEntryRollbackSnapshot {
         contextTranslationText = entry.contextTranslationText
         contextAnalysisUpdatedAt = entry.contextAnalysisUpdatedAt
         contextAnalysisRevision = entry.contextAnalysisRevision
+        needsFreshTranslation = entry.needsFreshTranslation
         wordHelpItems = entry.wordHelpItems
         wordHelpUpdatedAt = entry.wordHelpUpdatedAt
         selectedSenseText = entry.selectedSenseText
@@ -116,6 +118,7 @@ struct DictionaryEntryRollbackSnapshot {
         entry.contextTranslationText = contextTranslationText
         entry.contextAnalysisUpdatedAt = contextAnalysisUpdatedAt
         entry.contextAnalysisRevision = contextAnalysisRevision
+        entry.needsFreshTranslation = needsFreshTranslation
         entry.wordHelpItems = wordHelpItems
         entry.wordHelpUpdatedAt = wordHelpUpdatedAt
         entry.selectedSenseText = selectedSenseText

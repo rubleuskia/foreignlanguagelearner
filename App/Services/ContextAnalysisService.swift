@@ -2,11 +2,16 @@ import SwiftUI
 
 protocol ContextAnalysisServing: Sendable {
     func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult
+    /// The same request answered by the dearer model.
+    func analyzePrecisely(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult
     /// The sentences of one page translated by one request: one translation for each sentence, in the same order.
     func translatePage(_ request: PageTranslationRequest) async throws -> [String]
 }
 
 extension ContextAnalysisServing {
+    /// For the stand-ins of tests and fixtures, which know one answer.
+    func analyzePrecisely(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult { try await analyze(request) }
+
     /// For the stand-ins of tests and fixtures, which answer sentence by sentence: a page is its sentences one after another. The
     /// service of the app sends one request (`ContextAnalysisService.translatePage`).
     func translatePage(_ request: PageTranslationRequest) async throws -> [String] {
@@ -46,6 +51,20 @@ actor ContextAnalysisService: ContextAnalysisServing {
             if code != .cancelled, !(error is CancellationError) {
                 await DiagnosticLog.shared.record(.init(event: "context_analysis_failed", error: code,
                                                         requestID: request.requestID))
+            }
+            throw error
+        }
+    }
+
+    /// Asked for by a button of its own, so it does not wait in the queue of the usual requests.
+    nonisolated func analyzePrecisely(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
+        do {
+            try await ContextAnalysisSettings.requireCloudAnalysis()
+            return try await AccountTranslationClient.shared.analyze(request, precise: true)
+        } catch {
+            let code = (error as? ContextAnalysisError) ?? .unknown
+            if code != .cancelled, !(error is CancellationError) {
+                await DiagnosticLog.shared.record(.init(event: "precise_translation_failed", error: code, requestID: request.requestID))
             }
             throw error
         }

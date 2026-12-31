@@ -122,6 +122,7 @@ private struct RootView: View {
                 .environment(\.contextAnalysisService, contextAnalysisService)
                 .environment(\.wordExplanationService, wordExplanationService)
                 .environment(\.sentenceQuestionService, sentenceQuestionService)
+                .task(id: session.profileID) { try? AnswerCache.removeExpired(in: session.container.mainContext) }
         } else if let error = account.openError {
             ContentUnavailableView(AppLanguage.text("Could not open the library"), systemImage: "exclamationmark.triangle",
                                    description: Text(error))
@@ -215,6 +216,11 @@ private struct SelectionTranslationUIFixture: ContextAnalysisServing {
         try await Task.sleep(for: delay)
         return .init(directTranslation: "Кот", contextExplanation: "Kot — kot — кот\n\nma — mieć — имеет\n\nważny — ważny — важный"
             + "\n\npowód — powód — причина\n\nten — ten — этот\n\nduży — duży — большой")
+    }
+    func analyzePrecisely(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
+        if ProcessInfo.processInfo.arguments.contains("--precise-exhausted-fixture") { throw ContextAnalysisError.monthlyLimitReached }
+        let usual = try await analyze(request)
+        return .init(directTranslation: "Котик", contextExplanation: usual.contextExplanation)
     }
 }
 #endif
