@@ -191,9 +191,13 @@ struct VocabularyTranscriptView: View {
                 .id(ReaderSourceIdentity(text: document.text, scope: sourceScope, language: language))
         }
         // A selection belongs to one document: chapter, mode and layout changes drop it.
-        .onAppear { selection.clear() }
+        .onAppear {
+            selection.clear()
+            selection.sentenceTranslated = { [weak autoTranslation] in autoTranslation?.replaceTranslation(at: $0.range, with: $1) }
+        }
         .onDisappear { selection.clear() }
         .onChange(of: document.text) { _, _ in selection.clear() }
+        .onChange(of: selection.selection == nil) { _, closed in if closed { autoTranslation?.settleLayout() } }
         .onChange(of: vocabulary.revision) { _, _ in autoTranslation?.refresh() }
         .task(id: document.text) {
             let text = document.text

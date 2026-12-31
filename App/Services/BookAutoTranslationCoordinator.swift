@@ -220,6 +220,28 @@ import SwiftData
         translations.first { $0.range == range }
     }
 
+    /// Puts a precise translation of a whole sentence in the place of the one the page has. The page is laid out again by
+    /// `settleLayout` when the card is closed: a new layout drops the selection.
+    func replaceTranslation(at range: NSRange, with translation: String) {
+        guard let environment, let index = translations.firstIndex(where: { $0.range == range }),
+              translations[index].translation != translation else { return }
+        let sentence = translations[index]
+        let key = SentenceTranslation.key(text: sentence.text, sourceLanguage: environment.source.language, targetLanguage: "ru")
+        do {
+            guard let kept = try cached(key, context: environment.context) else { return }
+            kept.translation = translation
+            kept.createdAt = .now
+            try environment.context.save()
+        } catch {
+            environment.context.rollback()
+            storageError = ContextAnalysisError.persistence.userMessage
+            return
+        }
+        translations[index] = .init(range: range, text: sentence.text, translation: translation)
+        revision += 1
+        layoutDirty = true
+    }
+
     func retry() {
         if storageError != nil { storageError = nil; restoreTranslations() }
         guard enabled else { return }
@@ -463,7 +485,7 @@ import SwiftData
     }
 
     /// The pager lays the pages out again only once the visible page has nothing pending.
-    private func settleLayout() {
+    func settleLayout() {
         guard layoutDirty, pendingCount == 0 else { return }
         layoutDirty = false
         layoutRevision += 1

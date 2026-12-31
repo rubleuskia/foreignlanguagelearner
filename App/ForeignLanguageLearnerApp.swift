@@ -222,5 +222,6 @@ private struct SelectionTranslationUIFixture: ContextAnalysisServing {
         let usual = try await analyze(request)
         return .init(directTranslation: "Котик", contextExplanation: usual.contextExplanation)
     }
+    func translatePage(_ request: PageTranslationRequest) async throws -> [String] { request.sentences.map { _ in "Кот и кот." } }
 }
 #endif
