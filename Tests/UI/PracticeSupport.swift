@@ -42,6 +42,10 @@ extension XCUIApplication {
         right.tap()
     }
 
+    /// The app drops a touch that comes down less than 0.4 s after the one before (`LearningCardInput.seriesInterval`): a person
+    /// has not seen the card yet. XCTest sends two gestures in a row 0.37–0.43 s apart, so the second one needs a pause.
+    @MainActor func pauseBetweenTouches() { RunLoop.current.run(until: Date().addingTimeInterval(0.5)) }
+
     /// Preview actions that live in the "•••" menu of a new phrase.
     @MainActor func previewMenuAction(_ identifier: String) {
         let more = buttons["learn.preview-more"]

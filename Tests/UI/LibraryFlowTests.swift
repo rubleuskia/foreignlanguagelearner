@@ -279,7 +279,9 @@ final class LibraryFlowTests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["learn.swipe-hint"].firstMatch.exists)
         translation.tap()
         XCTAssertFalse(app.staticTexts["learn.original"].exists)
+        app.pauseBetweenTouches()
         translation.tap()
+        app.pauseBetweenTouches()
         // Swipe left means not remembered, matching the Wrong button on the left.
         translation.swipeLeft()
         let progress = app.descendants(matching: .any)["learn.completed"].firstMatch
