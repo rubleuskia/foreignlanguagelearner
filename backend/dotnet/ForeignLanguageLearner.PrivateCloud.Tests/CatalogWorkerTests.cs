@@ -74,6 +74,17 @@ public sealed class CatalogWorkerTests
         Assert.Equal(["fairy-tales", "short-stories"], WolneLekturySource.Normalize("test-book", detail)!.Shelves);
     }
 
+    /// <summary>The book of the same name and the poems of a withdrawn collection stay.</summary>
+    [Theory]
+    [InlineData("bajki-i-przypowiesci-lew-i-zwierzeta", false)]
+    [InlineData("keff-snajper-poemat-bez-dedykacji", false)]
+    [InlineData("szewczenko-kobziarz", false)]
+    [InlineData("tkaczyszyn-dycki-kamien-pelen-pokarmu", false)]
+    [InlineData("lew-i-zwierzeta", true)]
+    [InlineData("szewczenko-kobziarz-topola", true)]
+    public void ABookWhoseRecordingIsNotItsTextStaysOutOfTheCatalog(string slug, bool listed) =>
+        Assert.Equal(listed, WolneLekturySource.Normalize(slug, JsonSerializer.Deserialize<WlBookDetail>(Detail)!) is not null);
+
     [Theory]
     [InlineData("kandyd", "kandyd_001.mp3 kandyd_001.mp3 kandyd_002.mp3", "kandyd_001.mp3 kandyd_002.mp3")]
     [InlineData("wells-wehikul-czasu", "wells-wehikul-czasu_001_epilog.mp3 wells-wehikul-czasu_002_rozdzial-i.mp3 wells-wehikul-czasu_013_rozdzial-xii.mp3",
