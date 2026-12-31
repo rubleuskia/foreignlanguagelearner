@@ -395,6 +395,9 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 
 ## Backend and content
 
+- [ ] **Decide on the 42 published books whose text is partly not narrated.** Why: in the first group whole pieces of the book have no audio, so
+  the highlighting jumps over them. The groups and what to do with each are in [the triage](BOOK_TIMINGS_2026-12-31.md); check a repaired book with
+  "Проверить книги" on the page "Эвалы" of Cloud Control ([evals](EVALS.md)).
 - [x] **Replace the watermarked bundled covers.** (2026-12-22: the six JPEGs in `App/Resources/Covers` were
   Unsplash+ preview photographs with tiled watermarks, visible on every book card; they are now original
   illustrations drawn by a script, with no third-party licence. If photographic covers are wanted later,

@@ -142,15 +142,17 @@ internal static class LocalCatalogAlignment
     /// Publishes finished local results so the app can download them: uploads each archive to the library bucket under
     /// <c>library/catalog-results/&lt;job&gt;/local-&lt;sha&gt;/book.book.zip</c> and records the book's import job as succeeded.
     /// A <c>published.json</c> marks a published book. Books whose import is active or already succeeded in the cloud are left alone.
+    /// A book that fails <see cref="BookTimingCheck"/> is held back, with the reason in its <c>held.json</c>, until it is aligned again
+    /// or named in <paramref name="accepted"/>: someone listened to it and decided that it may be published as it is.
     /// </summary>
-    public static async Task<int> Publish(string catalogFile, string results, string jobsTable, string libraryBucket)
+    public static async Task<int> Publish(string catalogFile, string results, string jobsTable, string libraryBucket, IReadOnlyCollection<string> accepted)
     {
         var byId = (JsonSerializer.Deserialize<List<CatalogBook>>(await File.ReadAllTextAsync(catalogFile), BookJson.Storage)
             ?? throw new InvalidDataException("Empty catalog file")).ToDictionary(book => book.Id, StringComparer.Ordinal);
         using var dynamo = new AmazonDynamoDBClient(RegionEndpoint.EUNorth1);
         using var s3 = new AmazonS3Client(RegionEndpoint.EUNorth1);
         var jobs = new BookRepository(dynamo, jobsTable, TimeProvider.System);
-        int published = 0, skipped = 0, failed = 0;
+        int published = 0, skipped = 0, held = 0, failed = 0;
         foreach (var directory in Directory.EnumerateDirectories(results).Order(StringComparer.Ordinal))
         {
             var archive = Path.Combine(directory, "book.book.zip");
@@ -165,6 +167,11 @@ internal static class LocalCatalogAlignment
                 string sha;
                 await using (var stream = File.OpenRead(archive)) sha = Convert.ToHexStringLower(await SHA256.HashDataAsync(stream));
                 if (sha != result.Sha256) throw new InvalidDataException("archive checksum differs from result.json");
+                if (!accepted.Contains(book.Id) && await Hold(directory, result, sha))
+                {
+                    held++;
+                    continue;
+                }
                 var id = CatalogApi.ImportJobId(book.Id, book.SourceVersion);
                 if (await jobs.Find(id, default) is { } existing && (!existing.Status.IsTerminal() || existing.Status.IsSuccess()))
                 {
@@ -198,8 +205,28 @@ internal static class LocalCatalogAlignment
                 failed++;
             }
         }
-        Console.WriteLine($"published {published}, skipped {skipped}, failed {failed}");
+        Console.WriteLine($"published {published}, skipped {skipped}, held {held}, failed {failed}");
         return failed == 0 ? 0 : 1;
+    }
+
+    /// <summary>Whether the book fails the timing check. The verdict on an archive is kept in <c>held.json</c>, so a publisher that runs
+    /// in a loop reads a held archive once and lists it in <c>failures.jsonl</c> once.</summary>
+    internal static async Task<bool> Hold(string directory, LocalResult result, string sha)
+    {
+        var file = Path.Combine(directory, "held.json");
+        if (File.Exists(file))
+        {
+            if (JsonSerializer.Deserialize<HeldBook>(await File.ReadAllTextAsync(file))?.Sha256 == sha) return true;
+            File.Delete(file);
+        }
+        var failed = (await BookTimingCheck.Read(Path.Combine(directory, "book.book.zip"))).Where(chapter => chapter.Failed).ToArray();
+        if (failed.Length == 0) return false;
+        await File.WriteAllTextAsync(file, JsonSerializer.Serialize(new HeldBook(sha, failed), BookJson.Storage));
+        var worst = failed.MaxBy(chapter => chapter.LongestRun)!;
+        Console.WriteLine($"held {result.Id}: {failed.Length} chapters, {worst.Describe()}");
+        await RecordFailure(Path.GetDirectoryName(directory)!, new LocalFailure("timings", result.Id, result.Title, null, worst.Describe(),
+            DateTimeOffset.UtcNow.ToString("O")));
+        return true;
     }
 
     /// <summary>
@@ -262,7 +289,7 @@ internal static class LocalCatalogAlignment
         [property: JsonPropertyName("at")] string At);
 
     /// <summary>What a finished book left in its directory, next to <c>book.book.zip</c>.</summary>
-    private sealed record LocalResult(
+    internal sealed record LocalResult(
         [property: JsonPropertyName("id")] string Id,
         [property: JsonPropertyName("title")] string Title,
         [property: JsonPropertyName("source_version")] string SourceVersion,
@@ -271,4 +298,9 @@ internal static class LocalCatalogAlignment
         [property: JsonPropertyName("sha256")] string Sha256,
         [property: JsonPropertyName("seconds")] long Seconds,
         [property: JsonPropertyName("finished_at")] long FinishedAt);
+
+    /// <summary><c>held.json</c>: why the archive with this checksum was not published.</summary>
+    private sealed record HeldBook(
+        [property: JsonPropertyName("sha256")] string Sha256,
+        [property: JsonPropertyName("chapters")] IReadOnlyList<ChapterTimings> Chapters);
 }

@@ -34,6 +34,8 @@ try
             return await OperatorLogin.Run(options);
         case ["live-test", var target, .. var options]:
             return await LiveTest.Run(root, target, options);
+        case ["eval", .. var options]:
+            return await EvalCommand.Run(root, options);
         case ["prepare-book-library", var source, var destination]:
             return await BookLibrary.Prepare(source, destination, Path.Combine(root, "App/Resources/BookLibraryMetadata.json"));
         case ["ios-ci", var action, .. var options]:
@@ -71,13 +73,13 @@ try
                 Commands:
                   package-exam-web, package-operator, package-alignment
                   alignment-image, alignment-benchmark-local, alignment-benchmark-aws, cleanup-alignment-benchmark
-                  operator-login, live-test (backend, ios, android), prepare-book-library, cloud-releases
+                  operator-login, live-test (backend, ios, android), eval, prepare-book-library, cloud-releases
                   test-cloud, ci-coverage, tag-verified-main, ios-ci, ios-ci-gate, ios-signing-install, ios-signing-clean
                 """);
             return 2;
     }
 }
-catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException or JsonException or KeyNotFoundException or Win32Exception or TimeoutException or HttpRequestException or FormatException or Amazon.Runtime.AmazonServiceException)
+catch (Exception error) when (error is IOException or ArgumentException or InvalidOperationException or JsonException or KeyNotFoundException or Win32Exception or TimeoutException or HttpRequestException or FormatException or ForeignLanguageLearner.Cloud.InferenceFailure or Amazon.Runtime.AmazonServiceException)
 {
     Console.Error.WriteLine(error.Message);
     return 1;

@@ -250,6 +250,10 @@ Diagnostics use the configured project's existing permissions and disclose incom
 manual API submissions and deployment remain explicit operator actions. It supports the merged
 queue-based book workflow. See [usage and coverage](../docs/CLOUD_CONTROL_OBSERVABILITY.md).
 
+The page "Эвалы" measures quality on request: translations of the examples in `tools/evals` with the production prompts, judged by
+`gpt-6.1-sol`, and the word timings of locally aligned books. `catalog-publish` holds back a book whose text is partly not narrated.
+See [evals](../docs/EVALS.md).
+
 ## iOS CI and verified releases
 
 Backend releases use annotated SemVer-style Git tags such as `v0.0.1-backend.123`. The three-part

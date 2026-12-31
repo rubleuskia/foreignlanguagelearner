@@ -201,6 +201,11 @@ internal sealed record LiveTestRequest(string Path, object Body, int Units = 1)
         new("v1/word-explanations", new WordBody { SelectedText = "książkę", Context = Sentence, Location = 11, Length = 7, Lemma = "książka" }),
         new("v1/listening-choices", new ListeningBody { Phrase = Sentence, Translation = "Анна читает книгу у окна." }),
         new("v1/sentence-questions", new QuestionBody { Sentence = Sentence, SelectedText = "książkę", Kind = "why_this_form" }),
+        // Four sentences are two units: one for every three begun.
+        new("v1/page-translations", new PageBody
+        {
+            Sentences = ["— Kto tam?", "— To ja.", "Za drzwiami zapadła cisza.", "Anna otworzyła okno."],
+        }, Units: 2),
     ];
 
     internal abstract record LanguageBody
@@ -232,6 +237,11 @@ internal sealed record LiveTestRequest(string Path, object Body, int Units = 1)
     {
         [JsonPropertyName("phrase")] public required string Phrase { get; init; }
         [JsonPropertyName("dictionary_translation")] public required string Translation { get; init; }
+    }
+
+    internal sealed record PageBody : LanguageBody
+    {
+        [JsonPropertyName("sentences")] public required IReadOnlyList<string> Sentences { get; init; }
     }
 
     internal sealed record QuestionBody : LanguageBody

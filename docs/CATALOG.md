@@ -227,7 +227,8 @@ stays at zero. Books whose cloud job is active or already succeeded are skipped;
 Run it with `AWS_PROFILE` set to a profile whose `credential_process` is
 `aws configure export-credentials --profile default --format process`, not with keys exported once by `eval`. The SDK
 refreshes a process profile itself, while exported keys expire after about 15 minutes, which is less than the upload of
-a 1 GB archive takes from a home connection. Archives over 64 MB go up as a multipart upload (`ArchiveUpload`), and a part
+a 1 GB archive takes from a home connection. A book with long passages of text that the audio does not contain is
+held back: `held` in the output and `held.json` next to the archive, see [evals](EVALS.md#book-timings). Archives over 64 MB go up as a multipart upload (`ArchiveUpload`), and a part
 that fails is retried alone. Verified on
 2026-12-23: the API returned the job as `succeeded_with_review`, `/result` served a signed URL whose download
 matched the SHA-256, and the worker service stayed at 0/0.

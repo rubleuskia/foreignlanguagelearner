@@ -34,3 +34,6 @@ internal sealed record EcsTaskList([property: JsonPropertyName("taskArns")] IRea
 internal sealed record S3ObjectList([property: JsonPropertyName("Contents")] IReadOnlyList<S3ObjectKey>? Contents);
 
 internal sealed record S3ObjectKey([property: JsonPropertyName("Key")] string Key);
+
+/// <summary><c>secretsmanager get-secret-value</c>. The value is a credential: it is never logged or written to a report.</summary>
+internal sealed record SecretValue([property: JsonPropertyName("SecretString")] string? Text);

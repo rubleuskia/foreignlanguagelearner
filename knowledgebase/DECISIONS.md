@@ -30,6 +30,7 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2026-12-31 — [Evals are started by hand from Cloud Control; books without narration are held back from publication](decisions/2026-12-31-evals-are-started-by-hand-and-books-without-narration-are-held-back.md)
 - 2026-12-31 — [A precise translation is asked for and costs 30 requests; answers are kept for a month](decisions/2026-12-31-a-precise-translation-costs-30-requests-and-answers-are-kept-for-a-month.md)
 - 2026-12-30 — [iOS: an answer belongs to the phrase it was asked about](decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)
 - 2026-12-30 — [iOS: the explanation in context opens inside the selection card, upwards](decisions/2026-12-30-the-explanation-opens-inside-the-selection-card.md)

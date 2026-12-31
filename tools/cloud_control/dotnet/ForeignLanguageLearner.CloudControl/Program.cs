@@ -74,7 +74,7 @@ try
     var web = Path.Combine(root, "tools/cloud_control/web");
     app.MapGet("/", () => Page("index.html"));
     app.MapGet("/swagger", () => Page("swagger.html"));
-    foreach (var path in new[] { "app.js", "monitor.js", "sync.js", "feedback.js", "swagger.js", "style.css", "vendor/swagger-ui/swagger-ui-bundle.js", "vendor/swagger-ui/swagger-ui.css" })
+    foreach (var path in new[] { "app.js", "monitor.js", "sync.js", "feedback.js", "evals.js", "swagger.js", "style.css", "vendor/swagger-ui/swagger-ui-bundle.js", "vendor/swagger-ui/swagger-ui.css" })
         app.MapGet("/" + path, () => Results.File(Path.Combine(web, path), path.EndsWith(".js", StringComparison.Ordinal) ? "text/javascript; charset=utf-8" : "text/css; charset=utf-8"));
     app.MapGet("/api/state", async () => Results.Json(await control.State()));
     app.MapGet("/api/status", async () => Results.Json(await control.Status()));
@@ -130,7 +130,7 @@ try
         var started = login.Start(jobs.Configuration(), control.Invalidate);
         return Results.Json(started, statusCode: 202);
     });
-    foreach (var action in new[] { "refresh", "prepare", "deploy", "tests" })
+    foreach (var action in new[] { "refresh", "prepare", "deploy", "tests", "evals" })
         app.MapPost($"/api/{action}", async (HttpContext http) =>
         {
             // Keep the block body: an expression-bodied async lambda over HttpContext binds to RequestDelegate, which discards the

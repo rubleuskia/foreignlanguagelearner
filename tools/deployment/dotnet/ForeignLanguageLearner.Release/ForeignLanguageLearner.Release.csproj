@@ -11,7 +11,10 @@
     <PackageReference Include="AWSSDK.ECR" Version="4.0.1" />
     <!-- Resolves `aws login` (login_session) profiles; without it the SDK cannot load the default profile. -->
     <PackageReference Include="AWSSDK.Signin" Version="4.0.0.1" />
+    <!-- Evals send the prompts and check the answers with the production code. -->
+    <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.Release.Tests" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl.Tests" />
   </ItemGroup>
 </Project>

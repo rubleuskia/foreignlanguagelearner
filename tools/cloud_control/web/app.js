@@ -17,10 +17,10 @@ const baseTitle = document.title;
 
 const labels = {queued: 'В очереди', running: 'Выполняется', ready: 'План готов', consumed: 'Развёрнут', passed: 'Успешно', failed: 'Ошибка',
   warning: 'Требует внимания', interrupted: 'Прервано', skipped: 'Пропущено'};
-const actions = {refresh: 'Получение тегов', prepare: 'Подготовка плана', deploy: 'Деплой', tests: 'Проверки API'};
+const actions = {refresh: 'Получение тегов', prepare: 'Подготовка плана', deploy: 'Деплой', tests: 'Проверки API', evals: 'Эвалы'};
 const tones = {passed: 'good', ready: 'good', consumed: 'neutral', failed: 'bad', warning: 'warn', interrupted: 'warn', running: 'busy', queued: 'busy'};
 const tone = s => tones[s] || 'neutral';
-const pages = {overview: 'Обзор', releases: 'Релизы', operations: 'Операции', tests: 'Проверки API', errors: 'Ошибки и логи', alignment: 'Alignment', sync: 'Рассинхрон', feedback: 'Отзывы',
+const pages = {overview: 'Обзор', releases: 'Релизы', operations: 'Операции', tests: 'Проверки API', evals: 'Эвалы', errors: 'Ошибки и логи', alignment: 'Alignment', sync: 'Рассинхрон', feedback: 'Отзывы',
   storage: 'Файлы S3', costs: 'Расходы AWS', settings: 'Настройка'};
 
 // Stages written by the server into a record's `phases` (see OperationPhases in ControlOperations.cs). The weight is the share of the
@@ -46,6 +46,7 @@ const phases = {
     {id: 'resume', name: 'Возобновление приёма задач', weight: 1},
   ],
   tests: [{id: 'probes', name: 'Запросы к API', weight: 1}],
+  evals: [{id: 'evals', name: 'Ответы модели и их оценка', weight: 1}, {id: 'timings', name: 'Тайминги книг', weight: 1}],
 };
 
 // ---------- small helpers ----------
@@ -168,7 +169,7 @@ function tab(id, {scroll = true} = {}) {
   if (scroll) window.scrollTo({top: 0, behavior: 'instant'});
   window.dispatchEvent(new CustomEvent('cloud-tab', {detail: id}));
   if (id === 'overview') { refreshStatus(); window.loadOverviewActivity?.(); }
-  else if (['releases', 'tests', 'settings', 'operations'].includes(id)) refreshState(true);
+  else if (['releases', 'tests', 'evals', 'settings', 'operations'].includes(id)) refreshState(true);
 }
 document.querySelectorAll('[data-tab]').forEach(b => b.onclick = () => tab(b.dataset.tab));
 document.querySelectorAll('[data-goto]').forEach(b => b.onclick = () => tab(b.dataset.goto));
@@ -195,7 +196,8 @@ function cdkStacks(log) {
 
 /** The stages of an operation with their state and duration, and the overall progress (0..1). */
 function progressOf(job) {
-  const plan = phases[job.action] || [];
+  // An evals operation has one stage: either the translations or the books.
+  const plan = (phases[job.action] || []).filter(p => job.action !== 'evals' || p.id === (job.eval_set === 'timings' ? 'timings' : 'evals'));
   const marks = job.phases || [];
   const finished = !['queued', 'running'].includes(job.state);
   const failed = ['failed', 'interrupted'].includes(job.state);
@@ -217,6 +219,8 @@ function progressOf(job) {
   if (deploying && stacks?.total) deploying.fraction = Math.min(0.95, (stacks.done.length + (stacks.current ? 0.5 : 0)) / stacks.total);
   const probing = steps.find(s => s.id === 'probes' && s.state === 'running');
   if (probing && job.report?.cases) probing.fraction = Math.min(0.9, job.report.cases.length / 11);
+  const counted = steps.find(s => ['evals', 'timings'].includes(s.id) && s.state === 'running');
+  if (counted && job.total) counted.fraction = Math.min(0.98, job.done / job.total);
   const total = plan.reduce((sum, s) => sum + s.weight, 0) || 1;
   let done = 0;
   for (const step of steps) {
@@ -232,7 +236,7 @@ function progressOf(job) {
   return {steps, fraction, elapsed, typical, remaining, running, position, total: steps.length, stacks, recorded: marks.length > 0};
 }
 
-function jobTitle(job) { return (actions[job.action] || job.action) + (job.tag ? ' · ' + job.tag : ''); }
+function jobTitle(job) { return (actions[job.action] || job.action) + (job.eval_set ? ' · ' + (window.evalName?.(job) || job.eval_set) : '') + (job.tag ? ' · ' + job.tag : ''); }
 function stageLine(job, progress) {
   if (job.state === 'queued') return 'Ожидает запуска';
   if (!progress.running) return progress.recorded ? 'Запуск…' : 'Выполняется';
@@ -241,6 +245,7 @@ function stageLine(job, progress) {
     text += ` · стеков ${progress.stacks.done.length}/${progress.stacks.total}`;
     if (progress.stacks.current) text += ` · ${stackName(progress.stacks.current)}`;
   }
+  if (job.action === 'evals' && job.total) text += ` · ${job.done} из ${job.total}`;
   if (progress.running.id === 'probes' && job.report?.cases) text += ` · выполнено ${job.report.cases.length}`;
   return text;
 }
@@ -252,6 +257,7 @@ function outcomeLine(job) {
   if (job.action === 'prepare' && job.state === 'consumed') return 'План использован для деплоя.';
   if (job.action === 'deploy') return 'Стеки обновлены, smoke-проверки и метки версии в порядке.';
   if (job.action === 'tests') { const r = job.report; return r ? `Проверок: ${r.cases.length}, ошибок: ${r.cases.filter(c => c.state === 'failed').length}.` : 'Проверки завершены.'; }
+  if (job.action === 'evals') return window.evalOutcome?.(job) || 'Эвалы пройдены.';
   if (job.action === 'refresh') return 'Список тегов обновлён.';
   return labels[job.state] || job.state;
 }
@@ -304,6 +310,7 @@ function nextAction(job) {
   if (job.action === 'refresh' && job.state === 'passed') return {label: 'Выбрать версию', run: () => tab('releases')};
   if (job.action === 'deploy' && job.state !== 'running') return {label: 'Открыть обзор', run: () => tab('overview')};
   if (job.action === 'tests') return {label: 'Отчёт', run: () => tab('tests')};
+  if (job.action === 'evals') return {label: 'Отчёт', run: () => tab('evals')};
   return null;
 }
 
@@ -399,6 +406,7 @@ function renderOperation(opening = false) {
   if (job.plan_id) links.append(fact('План', button('Открыть план', () => showOperation(job.plan_id))));
   if (links.childElementCount) summary.append(links);
   if (job.report) { const box = element('div', null, 'rows'); summary.append(element('h3', 'Проверки API')); summary.append(reportSummary(job.report)); renderCases(box, job.report); summary.append(box); }
+  if ((job.eval || job.timings) && window.renderEvalResult) summary.append(window.renderEvalResult(job));
   if (job.resource_changes && window.renderResourceChanges) summary.append(window.renderResourceChanges(job.resource_changes));
   renderLog(opening);
 }
