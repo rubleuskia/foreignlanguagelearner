@@ -54,11 +54,10 @@ hard sentence wrong in 18 of 18 requests, with and without the slashes of the ve
 in 5 of them. The prices of Terra and Sol come from a third-party list and were not checked at OpenAI.
 
 One sentence decides the comparison, so it shows that Sol understands more, not how often readers will meet the difference. Add a
-sentence here whenever a reader reports a wrong translation: the selection, the context, the reference and what makes an answer wrong.
+sentence whenever a reader reports a wrong translation: the selection, the context, the reference and what makes an answer wrong.
 
 ## How to run it
 
-Send `POST https://api.openai.com/v1/responses` with the body `TranslationText.ProviderBody("context", …)` builds, changing only `model` and
-`reasoning.effort`; three answers per phrase, a few requests at a time. The whole table is about 150 requests and 10 cents. Read the key from
-Secrets Manager into the memory of the script, with the owner's permission, and never print or store it. Judge the answers by eye.
-The deployed route is checked by `live-test backend` ([live tests](LIVE_TESTING.md)), whose precise request is the hard sentence.
+The phrases are part of `tools/evals/context.json` and run with the other examples from Cloud Control or `eval --set context` ([evals](EVALS.md)); a
+sentence reported by a reader is added there. To try another reasoning effort, change `TranslationProtocol.DefaultEffort` locally. The deployed route is
+checked by `live-test backend` ([live tests](LIVE_TESTING.md)), whose precise request is the hard sentence.

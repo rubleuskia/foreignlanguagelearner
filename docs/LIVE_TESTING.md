@@ -1,11 +1,11 @@
 # Live tests of the model features
 
-How an agent checks contextual translation, precise translation, word explanations, listening choices and sentence questions against the deployed backend and
+How an agent checks contextual translation, precise translation, word explanations, listening choices, sentence questions and page translation against the deployed backend and
 the real model without a person signing in. The reasons are in
 [the decision](../knowledgebase/decisions/2026-12-24-live-tests-sign-in-as-a-synthetic-cognito-user.md).
 
 The commands need a fresh `aws login` session of the project (profile `default`, or `--profile`). They run against production and spend
-OpenAI credits, a few cheap requests and one precise translation per run (30 units of the trial): use them after a change of the key, the model, the prompts or the backend, not in a loop.
+OpenAI credits, a few cheap requests and one precise translation per run (36 units of the trial in all): use them after a change of the key, the model, the prompts or the backend, not in a loop.
 
 ```bash
 RELEASE="dotnet run --project tools/deployment/dotnet/ForeignLanguageLearner.Release --"
@@ -21,6 +21,8 @@ $RELEASE live-test android --device <adb serial>  # the same on an emulator or a
   data stays with the guest. Then drive the screens as in [the playbook](UI_PLAYBOOK.md). Run the command again when the session ends,
   and on Android also when the app opens as a guest right after a first install or cleared data (the command reports success all the same).
   Start with `backend`: when it fails, the apps cannot work.
+
+It says that production answers, not how good the answers are: that is measured by [the evals](EVALS.md).
 
 ## The test user
 

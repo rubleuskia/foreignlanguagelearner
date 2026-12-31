@@ -17,5 +17,7 @@
     <InternalsVisibleTo Include="ForeignLanguageLearner.BookWorker" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.PrivateCloud.Tests" />
     <InternalsVisibleTo Include="ForeignLanguageLearner.AlignmentTools" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl" />
+    <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl.Tests" />
   </ItemGroup>
 </Project>

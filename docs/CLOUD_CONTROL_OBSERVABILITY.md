@@ -89,6 +89,7 @@ incur normal AWS read/API charges. Keep the service bound to loopback and state 
 dotnet test tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl.Tests
 node --check tools/cloud_control/web/app.js
 node --check tools/cloud_control/web/monitor.js
+node --check tools/cloud_control/web/evals.js
 node --check tools/cloud_control/web/swagger.js
 ```
 

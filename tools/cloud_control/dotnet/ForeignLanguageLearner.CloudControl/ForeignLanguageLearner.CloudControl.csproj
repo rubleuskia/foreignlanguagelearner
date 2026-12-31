@@ -8,6 +8,7 @@
   <ItemGroup>
     <InternalsVisibleTo Include="ForeignLanguageLearner.CloudControl.Tests" />
     <ProjectReference Include="../../../deployment/dotnet/ForeignLanguageLearner.Release/ForeignLanguageLearner.Release.csproj" />
+    <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Books/ForeignLanguageLearner.Books.csproj" />
     <ProjectReference Include="../../../../backend/dotnet/ForeignLanguageLearner.Cloud/ForeignLanguageLearner.Cloud.csproj" />
   </ItemGroup>
   <ItemGroup>

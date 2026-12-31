@@ -15,6 +15,7 @@ internal sealed class ControlJobs
     private readonly string plans;
     private readonly string configuration;
     private readonly OperationJournal journal;
+    private readonly ControlEvals evals;
     private readonly SemaphoreSlim busy = new(1, 1);
     public CloudReleases Releases { get; }
     public SyncReportTriage Triage { get; }
@@ -27,6 +28,7 @@ internal sealed class ControlJobs
         operations = PrivateDirectory(Path.Combine(directory, "operations"));
         plans = PrivateDirectory(Path.Combine(directory, "plans"));
         journal = new OperationJournal(operations);
+        evals = new ControlEvals(root, directory);
         Releases = new CloudReleases(root);
         Triage = new SyncReportTriage(directory);
         foreach (var job in journal.Headers(all: true))
@@ -54,7 +56,7 @@ internal sealed class ControlJobs
         try
         {
             RequireNoLiveChild();
-            if (action is not ("refresh" or "prepare" or "deploy" or "tests")) throw new ControlError("Неизвестная операция.");
+            if (action is not ("refresh" or "prepare" or "deploy" or "tests" or "evals")) throw new ControlError("Неизвестная операция.");
             var config = action == "refresh" ? null : Configuration();
             PreparedPlan? plan = null;
             if (action == "deploy")
@@ -66,6 +68,7 @@ internal sealed class ControlJobs
             if (action == "tests" && mode == "inference" && body.Confirm.Value != "2")
                 throw new ControlError("Подтвердите до двух платных запросов вводом числа 2.");
             if (action == "tests" && mode is not ("smoke" or "inference")) throw new ControlError("Неизвестный набор тестов.");
+            if (action == "evals") ControlEvals.Validate(body);
             var job = new OperationQueued(id, action, "queued", Stamp(), config?.Account, config is not null ? ControlConfig.Region : null,
                 body.Tag.Value ?? plan?.Tag, "");
             journal.Create(job);
@@ -102,6 +105,7 @@ internal sealed class ControlJobs
             }
             else if (action == "prepare") await Prepare(run, config!, body);
             else if (action == "deploy") await Deploy(run, config!, body);
+            else if (action == "evals") await evals.Run(run, config!, body);
             else
             {
                 run.Phase("probes");
@@ -209,5 +213,7 @@ internal sealed record OperationRequest
     [JsonPropertyName("plan_id")] public Lenient<string> PlanId { get; init; }
     [JsonPropertyName("tag")] public Lenient<string> Tag { get; init; }
     [JsonPropertyName("mode")] public Lenient<string> Mode { get; init; }
+    /// <summary>The model of an <c>evals</c> run.</summary>
+    [JsonPropertyName("model")] public Lenient<string> Model { get; init; }
     [JsonPropertyName("confirm")] public Lenient<string> Confirm { get; init; }
 }

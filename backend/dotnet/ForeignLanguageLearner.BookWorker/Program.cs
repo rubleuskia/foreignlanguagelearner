@@ -11,13 +11,19 @@ return args switch
     ["catalog-export", "--table", var table, "--output", var output] => await LocalCatalogAlignment.Export(table, output),
     ["catalog-align", .. var options] => await CatalogAlign(options),
     ["catalog-publish", "--catalog", var catalog, "--results", var results, "--jobs-table", var jobs, "--library-bucket", var library] =>
-        await LocalCatalogAlignment.Publish(catalog, results, jobs, library),
+        await LocalCatalogAlignment.Publish(catalog, results, jobs, library, []),
+    ["catalog-publish", "--catalog", var catalog, "--results", var results, "--jobs-table", var jobs, "--library-bucket", var library,
+        "--accept-timings", var accepted] =>
+        await LocalCatalogAlignment.Publish(catalog, results, jobs, library, accepted.Split(',', StringSplitOptions.TrimEntries)),
+    ["catalog-check", "--results", var results] => await BookTimingCheck.Run(results, null),
+    ["catalog-check", "--results", var results, "--output", var output] => await BookTimingCheck.Run(results, output),
     ["catalog-index", "--table", var table, "--jobs-table", var jobs, "--library-bucket", var library] =>
         await CatalogRecognition.Index(table, jobs, library),
     _ => throw new ArgumentException(
         "Usage: worker | worker-contract | benchmark-local | benchmark-aws | catalog-export --table T --output FILE | " +
         "catalog-align --catalog FILE [--ids FILE] --output DIR [--model-dir DIR] [--parallel N] | " +
-        "catalog-publish --catalog FILE --results DIR --jobs-table T --library-bucket B | " +
+        "catalog-publish --catalog FILE --results DIR --jobs-table T --library-bucket B [--accept-timings ID,ID] | " +
+        "catalog-check --results DIR [--output FILE] | " +
         "catalog-index --table T --jobs-table T --library-bucket B"),
 };
 

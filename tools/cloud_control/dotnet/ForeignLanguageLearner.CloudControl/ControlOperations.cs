@@ -163,7 +163,7 @@ internal sealed record OperationInterrupted(
 internal sealed record OperationLog([property: JsonPropertyName("log")] string Log);
 
 /// <summary>The stages an operation has entered, in order; see <see cref="OperationJournal.Phase"/>. The stage names are the panel's
-/// progress vocabulary: refresh, verify, baseline, source, worker, package, synth, review, pause, deploy, checks, resume, probes.</summary>
+/// progress vocabulary: refresh, verify, baseline, source, worker, package, synth, review, pause, deploy, checks, resume, probes, evals, timings.</summary>
 internal sealed record OperationPhases([property: JsonPropertyName("phases")] IReadOnlyList<PhaseMark>? Phases);
 
 internal sealed record PhaseMark([property: JsonPropertyName("id")] string Id, [property: JsonPropertyName("at")] string At);

@@ -28,6 +28,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 
 - [OPERATOR_CLOUD.md](OPERATOR_CLOUD.md) — the operator (account) backend: what is included, free books and Premium, preparation, the Google OAuth client, publishing from the dashboard.
 - [LIVE_TESTING.md](LIVE_TESTING.md) — checking the model features against the real backend and model as the synthetic test user, without a person signing in.
+- [EVALS.md](EVALS.md) — measuring the quality of translations and book timings by hand from Cloud Control: the examples, the grading, when to run, how to add an example.
 - [TRANSLATION_MODEL_BENCHMARK.md](TRANSLATION_MODEL_BENCHMARK.md) — the sentences to try on a translation model or prompt, the hard one first, and the results of 2026-12-31.
 - [CLOUD_CONTROL.md](CLOUD_CONTROL.md) — the local Cloud Control panel: connecting AWS, release tags, prepare, deploy, roll back, API suites.
 - [CLOUD_CONTROL_OBSERVABILITY.md](CLOUD_CONTROL_OBSERVABILITY.md) — diagnostics and manual API tests in the panel.
@@ -60,6 +61,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 
 ## Research and reports
 
+- [BOOK_TIMINGS_2026-12-31.md](BOOK_TIMINGS_2026-12-31.md) — the 42 locally aligned books whose text is partly not narrated, by cause, and what to do with each group (RU).
 - [PREMIUM_ECONOMICS_2026-12.md](PREMIUM_ECONOMICS_2026-12.md) — what a model request, an hour of alignment and a download cost, the margin of Premium at $5.99 / $39.99, and what each limit bounds (RU, 2026-12-25).
 - [LANGUAGE_LEARNING_MARKET_RESEARCH.md](LANGUAGE_LEARNING_MARKET_RESEARCH.md) — the market of listening and vocabulary tools (RU, 2026-09-17).
 - [SUBTITLE_CONVERSION_REPORT.md](SUBTITLE_CONVERSION_REPORT.md) — the subtitle utility and the Latarnik conversion (2026-09).

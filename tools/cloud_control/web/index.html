@@ -4,7 +4,7 @@
   <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="control-token" content="{{CONTROL_TOKEN}}">
   <title>Cloud Control · FLL</title>
-  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/monitor.js" defer></script><script src="/sync.js" defer></script><script src="/feedback.js" defer></script>
+  <link rel="stylesheet" href="/style.css"><script src="/app.js" defer></script><script src="/monitor.js" defer></script><script src="/sync.js" defer></script><script src="/feedback.js" defer></script><script src="/evals.js" defer></script>
 </head>
 <body>
 <svg class="sprite" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -38,6 +38,7 @@
     <button data-tab="operations"><svg><use href="#i-list"/></svg><span>Операции</span><em id="nav-operation-badge" class="nav-badge busy" hidden></em></button>
     <div class="nav-label">Наблюдение</div>
     <button data-tab="tests"><svg><use href="#i-check"/></svg><span>Проверки API</span></button>
+    <button data-tab="evals"><svg><use href="#i-layers"/></svg><span>Эвалы</span></button>
     <button data-tab="errors"><svg><use href="#i-alert"/></svg><span>Ошибки и логи</span></button>
     <button data-tab="alignment"><svg><use href="#i-wave"/></svg><span>Alignment</span></button>
     <button data-tab="sync"><svg><use href="#i-sync"/></svg><span>Рассинхрон</span><em id="nav-sync-badge" class="nav-badge" hidden></em></button>
@@ -159,7 +160,7 @@
       <div class="page-heading">
         <div><h1>Операции</h1><p>История подготовок, деплоев и проверок. Хранится локально в .cloud-control/operations.</p></div>
         <div class="heading-actions segmented" role="group" aria-label="Фильтр операций">
-          <button data-filter="all" aria-pressed="true">Все</button><button data-filter="deploy" aria-pressed="false">Деплой</button><button data-filter="prepare" aria-pressed="false">Планы</button><button data-filter="tests" aria-pressed="false">Проверки</button><button data-filter="problems" aria-pressed="false">Проблемы</button>
+          <button data-filter="all" aria-pressed="true">Все</button><button data-filter="deploy" aria-pressed="false">Деплой</button><button data-filter="prepare" aria-pressed="false">Планы</button><button data-filter="tests" aria-pressed="false">Проверки</button><button data-filter="evals" aria-pressed="false">Эвалы</button><button data-filter="problems" aria-pressed="false">Проблемы</button>
         </div>
       </div>
       <article class="panel"><div id="operations" class="table-scroll empty">Операций ещё не было</div></article>
@@ -175,6 +176,22 @@
         <article class="panel test-card"><span class="icon-block amber"><svg><use href="#i-coin"/></svg></span><h2>Сквозная проверка</h2><p>Контекстный перевод и объяснение слова, получение результата, проверка схемы и повтор ключа.</p><p class="hint">До двух новых платных операций для тестового пользователя. После деплоя автоматически не запускается.</p><button id="inference-tests" class="secondary operation-button">Запустить с подтверждением</button></article>
       </div>
       <article class="panel"><div class="panel-heading"><h2>Последний отчёт</h2><span id="test-report-time" class="muted">—</span></div><div id="test-summary" class="summary-strip" hidden></div><div id="test-report" class="rows empty">Проверки ещё не запускались</div></article>
+    </section>
+
+    <!-- ЭВАЛЫ -->
+    <section id="evals" class="page" hidden>
+      <div class="page-heading">
+        <div><h1>Эвалы</h1><p>Качество переводов модели и таймингов книг. Запускаются только вручную.</p></div>
+      </div>
+      <div class="grid-2">
+        <article class="panel test-card"><span class="icon-block amber"><svg><use href="#i-coin"/></svg></span><h2>Переводы</h2><p>Промпты этой версии панели на примерах из <code>tools/evals</code>. Каждый пример спрашивается три раза, смысл оценивает более сильная модель.</p>
+          <div class="form-grid eval-form"><label>Набор<select id="eval-set"><option value="all">Все примеры</option><option value="context">Перевод в контексте</option><option value="page">Перевод страницы</option></select></label><label>Модель<select id="eval-model"><option value="gpt-6-luna">gpt-6-luna — пользователи</option><option value="gpt-6.1-terra">gpt-6.1-terra — операторы</option><option value="gpt-6.1-sol">gpt-6.1-sol — точный перевод</option></select></label></div>
+          <p class="hint">Запросы идут напрямую в OpenAI и тратят его кредиты. Лимиты пользователей и прод не затрагиваются.</p><button id="run-evals" class="primary operation-button">Запустить с подтверждением</button></article>
+        <article class="panel test-card"><span class="icon-block"><svg><use href="#i-wave"/></svg></span><h2>Тайминги книг</h2><p>Ищет в книгах, выровненных на этом компьютере, главы, где слова текста не звучат в аудио.</p><p class="hint">Бесплатно, занимает секунды, ничего не меняет. Ту же проверку делает публикация: плохая книга не выкладывается.</p><button id="run-timings" class="secondary operation-button">Проверить книги</button></article>
+      </div>
+      <article class="panel"><div class="panel-heading"><h2>Переводы: запуски</h2><span class="muted">Сравнивать можно запуски с одинаковыми примерами</span></div><div id="eval-history" class="table-scroll empty">Эвалы ещё не запускались</div></article>
+      <article class="panel"><div class="panel-heading"><h2>Переводы: последний отчёт</h2><span id="eval-time" class="muted">—</span></div><div id="eval-report" class="panel-body empty">Отчёта ещё нет</div></article>
+      <article class="panel"><div class="panel-heading"><h2>Тайминги: последний отчёт</h2><span id="timings-time" class="muted">—</span></div><div id="timings-report" class="panel-body empty">Отчёта ещё нет</div></article>
     </section>
 
     <!-- ФАЙЛЫ -->

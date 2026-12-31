@@ -39,3 +39,9 @@ or either authenticated CDK assembly. Plan the replacement before re-enabling a 
 
 Image digest/worker-contract checks, verified release tags, authentication and deployment
 plan review remain enforced. Removing the manual gate does not establish acoustic quality.
+
+## Quality checks beyond the manual evals (2026-12-31)
+
+- Decide whether the cloud worker should warn a person whose own book has long unnarrated passages; now only `catalog-publish` checks.
+- Compare the judge of the translation evals with about 50 ratings by a person before using small differences or an automatic run.
+- Add data sets for questions about a sentence and word explanations, and a set of hand-timed words that shows small shifts of alignment.

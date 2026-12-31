@@ -157,6 +157,12 @@ a second submission. Only a known success is replayed to check idempotency. Firs
 stops the suite before the second feature; pending/unknown keys remain in the report. Restart never
 resubmits work. Each newly confirmed inference run is a separate paid intent. Deletion, real media uploads and alignment quality remain separate acceptance procedures.
 
+## Quality checks
+
+The page **Эвалы** measures translations (paid, confirmed by typing `eval`) and checks the word timings of the books aligned on this computer (free).
+Both are started by hand, change nothing in AWS and never block a deployment. A translation run uses the prompts of the checkout the panel runs
+from and needs `secretsmanager:GetSecretValue` on the configured OpenAI secret; the key stays in memory. See [EVALS.md](EVALS.md).
+
 ## Validation and operator data
 
 The dashboard includes local Swagger/manual API tests, S3 file sizes, AWS costs/credits,
@@ -168,6 +174,7 @@ Swagger Execute can submit real API work and is never run automatically.
 dotnet test tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl.Tests
 node --check tools/cloud_control/web/app.js
 node --check tools/cloud_control/web/monitor.js
+node --check tools/cloud_control/web/evals.js
 node --check tools/cloud_control/web/sync.js
 node --check tools/cloud_control/web/swagger.js
 dotnet test tools/deployment/dotnet/ForeignLanguageLearner.Release.Tests
