@@ -66,6 +66,10 @@ release. It creates `fll-book-library-<project ID>-eu-north-1` with encryption, 
 access blocked and HTTPS enforced. The operator CDK assembly imports this bucket and grants its
 handler read-only access to `library/*`; it cannot publish or delete books.
 
+The text of a package must not contain the verse marks of the Wolne Lektury XML (a slash after the last word of a line, "leżą,/"): the readers
+show them as they are. `prepare-book-library` rejects such a text. The TXT of Wolne Lektury has no verse marks, but it encloses the stage
+directions of plays in free-standing slashes ("/ na boku /"); those are accepted.
+
 Prepare publication with:
 
 ```sh

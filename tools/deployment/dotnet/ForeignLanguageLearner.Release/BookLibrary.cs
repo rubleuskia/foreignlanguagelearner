@@ -43,6 +43,9 @@ internal static partial class BookLibrary
                 using var reader = new StreamReader(Entry(zip, text).Open(), new UTF8Encoding(false, true), detectEncodingFromByteOrderMarks: false);
                 var canonical = (await reader.ReadToEndAsync()).Replace("\uFEFF", "", StringComparison.Ordinal).Normalize();
                 var normalized = Spaces().Replace(canonical, " ").Trim(' ');
+                // The XML of Wolne Lektury ends a line of verse with a slash; the reader would show it, and it would get into saved phrases.
+                if (VerseMark().Match(normalized) is { Success: true } mark)
+                    throw new InvalidDataException($"Verse line mark in the text of {file}: {mark.Value}");
                 var identity = normalized + "\0" + string.Join('\0', tracks.Select(track => Field(track.Id, "id")));
                 fingerprint = Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(identity)));
             }
@@ -75,6 +78,9 @@ internal static partial class BookLibrary
 
     [GeneratedRegex(@"\A[a-z0-9-]{1,120}\z", RegexOptions.CultureInvariant)]
     private static partial Regex StableId();
+
+    [GeneratedRegex(@"[^\s/]+/(?=\s|\z)", RegexOptions.CultureInvariant)]
+    private static partial Regex VerseMark();
 
     [GeneratedRegex(@"[\s\u001C-\u001F]+", RegexOptions.CultureInvariant)]
     private static partial Regex Spaces();
