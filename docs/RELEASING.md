@@ -54,6 +54,8 @@ the Apple Distribution certificate of the team in the keychain and Xcode signed 
 4. `xcodebuild -exportArchive -archivePath build/release/App.xcarchive -exportOptionsPlist <plist> -exportPath build/release/ipa -allowProvisioningUpdates`
    with `method` `app-store-connect`, `signingStyle` `automatic`, the `teamID`, `manageAppVersionAndBuildNumber` `false` and `destination`
    `export`. Check the version and the signature of the `.ipa`, then repeat with `destination` `upload`.
+   The first export works from the certificate alone and says nothing about the account. `Failed to Use Accounts` with `missing Xcode-Token`
+   on the upload means that the Apple session of Xcode has expired: sign in again in Xcode → Settings → Accounts and repeat only the upload.
 
 The tests the workflow runs first do not run here: run those that cover the changes before the upload.
 6. For App Store, the lane uploads a binary and prepares the version without submitting for review or releasing it. Finish the listing and select/submit the build in App Store Connect.
