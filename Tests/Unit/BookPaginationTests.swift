@@ -118,6 +118,24 @@ final class BookPaginationTests: XCTestCase {
         XCTAssertEqual(PhraseAudioTiming.range(for: range, in: source, duration: 4), 0...4)
     }
 
+    /// The scrolling reader once showed the blank line between two cues, so a sentence broke in the middle.
+    @MainActor func testScrollingReaderJoinsCuesAndKeepsParagraphsOfUntimedText() {
+        func shown(_ document: TranscriptDocument) -> String {
+            let coordinator = TranscriptTextView(document: document, activeSegment: nil, following: .constant(false),
+                                                 followGeneration: 0, onSelectionBegan: {}).makeCoordinator()
+            let view = TranscriptTextView.makeTextView(frame: CGRect(x: 0, y: 0, width: 390, height: 600))
+            coordinator.apply(to: view)
+            return view.text
+        }
+        let timed = TranscriptDocument(segments: [
+            .init(start: 0, end: 2, text: "ani królika\nnoszącego"), .init(start: 2, end: 4, text: "w kieszeni zegarek.")
+        ])
+        XCTAssertFalse(shown(timed).contains("\n"))
+        XCTAssertEqual((shown(timed) as NSString).substring(with: timed.ranges[1]), "w kieszeni zegarek.")
+        let plain = TranscriptDocument(segments: [.init(start: nil, end: nil, text: "First paragraph.\n\nSecond paragraph.")])
+        XCTAssertEqual(shown(plain), plain.text)
+    }
+
     func testUntimedBookRetainsParagraphs() {
         let source = TranscriptDocument(segments: [.init(start: nil, end: nil, text: "First paragraph.\n\nSecond paragraph.")])
         XCTAssertEqual(BookTextPagination.readingText(source), source.text)

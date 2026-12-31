@@ -178,3 +178,19 @@ iOS has one card for a selection with the explanation inside it, answers saved w
 which Android ignores and does not write back), and a ⋮ menu cut down to the files of own books and the tutorial of catalog books
 ([decision](../knowledgebase/decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)). Android keeps its dock and sheet,
 puts answers into the note of the sentence and compares phrases exactly. Port `questions` first: an Android backup restored on iOS has no answers.
+
+## Updating a book that is already on the device (requested 2026-12-31)
+
+A corrected package reaches only people who add the book after its publication: the apps keep the copy they have, and
+`BuiltinLibraryService.commit` returns the existing book. Today the only way to get the new text is to delete the book, which also deletes its
+phrases, and to add it again.
+
+Wanted: the backend says that a book has a newer version, and the app shows a popup with a button that updates the text and the alignment.
+
+- **Backend:** the version of the content in the answers of the built-in library and of the catalog. `sha256` and `contentFingerprint` (library)
+  and `source_version` (catalog) exist, but none of them means "the same source, corrected alignment"; choose one field for both.
+- **App:** remember the version a book was added from, compare it when the catalog is refreshed, offer the update once per version, and let the
+  person postpone it. The audio is downloaded again only when it changed.
+- **What must survive:** saved phrases with their context and audio ranges, the reading position, completed chapters and the read words. Positions
+  are UTF-16 offsets in the chapter, so a changed text needs them mapped to the new one (by word index: a correction rarely changes the words).
+- Applies to iOS and Android; books added from the reader's own files are not affected.

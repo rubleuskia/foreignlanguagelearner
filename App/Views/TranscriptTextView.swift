@@ -241,7 +241,8 @@ struct TranscriptTextView: UIViewRepresentable {
                 resetFollow(in: view)
                 isApplyingProgrammaticUpdate = true
                 (view.layoutManager as? TranscriptLayoutManager)?.clearDecorations()
-                view.text = parent.document.text
+                // A page comes with its text ready; the scrolling reader takes the whole document, whose cues are not paragraphs.
+                view.text = parent.isBookPage ? parent.document.text : BookTextPagination.readingText(parent.document)
                 view.selectedRange = NSRange(location: 0, length: 0)
                 view.setContentOffset(CGPoint(x: 0, y: -view.adjustedContentInset.top), animated: false)
                 isApplyingProgrammaticUpdate = false
