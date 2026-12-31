@@ -18,12 +18,12 @@ public static class TranslationProtocol
         "gpt-6-luna" or "gpt-6.1-terra" => "none", _ => "low",
     };
 
-    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, <c>word</c>, <c>listening</c> or
-    /// <c>question</c>. Any other kind is a programming error.</summary>
+    /// <summary>The strict JSON schema of the model output for a translation kind: <c>context</c>, <c>precise</c>, <c>word</c>,
+    /// <c>listening</c> or <c>question</c>. Any other kind is a programming error.</summary>
     public static JsonSchemaNode Schema(string kind) => kind switch
     {
         "listening" => JsonSchemaNode.Object(("distractors", JsonSchemaNode.Array(JsonSchemaNode.String, minItems: 4, maxItems: 4))),
-        "context" => JsonSchemaNode.Object(
+        "context" or "precise" => JsonSchemaNode.Object(
             ("phrase_translation", JsonSchemaNode.String),
             ("word_explanations", JsonSchemaNode.Array(JsonSchemaNode.Strings("source_word", "lemma", "meaning")))),
         "word" => JsonSchemaNode.Object(

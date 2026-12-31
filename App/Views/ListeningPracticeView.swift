@@ -7,6 +7,7 @@ struct ListeningPracticeView: View {
     let entries: [DictionaryEntry]
     let books: [LearningItem]
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.modelContext) private var context
     @State private var cards: [Card] = []
     @State private var prepared = false
     @State private var index = 0
@@ -237,10 +238,17 @@ struct ListeningPracticeView: View {
         guard prepared, index < cards.count else { return }
         let card = cards[index]
         error = nil
+        if let kept = ListeningAnswer.find(card.input, in: context) {
+            correct = kept.correct
+            options = ([kept.correct] + kept.distractors).shuffled()
+            return
+        }
         if Self.usesAccountChoices(for: card.input) {
             loading = true
             do {
                 let result = try await AccountTranslationClient.shared.listeningChoices(card.input)
+                // Paid for, so they are kept even when the card has been left meanwhile.
+                ListeningAnswer.keep(result, for: card.input, in: context)
                 try Task.checkCancellation()
                 correct = result.correct
                 options = ([result.correct] + result.distractors).shuffled()

@@ -18,7 +18,7 @@ actor URLSessionContextAnalysisHTTPClient: ContextAnalysisHTTPClient {
     }
 }
 
-/// Body of `v1/context-analyses` and `v1/word-explanations` on the account backend. The field set is the contract: the server
+/// Body of `v1/context-analyses`, `v1/precise-translations` and `v1/word-explanations` on the account backend. The field set is the contract: the server
 /// chooses the model and prompts and rejects any other field.
 struct TranslationPayload: Encodable, Sendable {
     let schemaVersion = 1
@@ -158,14 +158,15 @@ actor AccountTranslationClient {
         self.pollingBudget = pollingBudget; self.pending = pending; self.sleep = sleep
     }
 
-    func analyze(_ request: ContextAnalysisRequest) async throws -> ContextualPhraseResult {
+    /// `precise` runs on the dearer model and costs `PlanLimits.preciseTranslationRequests`; the body and the answer are the same.
+    func analyze(_ request: ContextAnalysisRequest, precise: Bool = false) async throws -> ContextualPhraseResult {
         let payload = TranslationPayload(request)
         try payload.validate(kind: "context")
         struct Value: Decodable, Sendable {
             let phrase_translation: String
             let word_explanations: [ContextAnalysisReply.Word]
         }
-        let reply = try await run("v1/context-analyses", body: Self.encode(payload), as: Value.self)
+        let reply = try await run(precise ? "v1/precise-translations" : "v1/context-analyses", body: Self.encode(payload), as: Value.self)
         return try ContextAnalysisReply.result(translation: reply.result.phrase_translation,
             rows: reply.result.word_explanations, request: request, requestID: reply.requestID)
     }

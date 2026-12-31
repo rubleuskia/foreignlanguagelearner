@@ -28,6 +28,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 
 - [OPERATOR_CLOUD.md](OPERATOR_CLOUD.md) — the operator (account) backend: what is included, free books and Premium, preparation, the Google OAuth client, publishing from the dashboard.
 - [LIVE_TESTING.md](LIVE_TESTING.md) — checking the model features against the real backend and model as the synthetic test user, without a person signing in.
+- [TRANSLATION_MODEL_BENCHMARK.md](TRANSLATION_MODEL_BENCHMARK.md) — the sentences to try on a translation model or prompt, the hard one first, and the results of 2026-12-31.
 - [CLOUD_CONTROL.md](CLOUD_CONTROL.md) — the local Cloud Control panel: connecting AWS, release tags, prepare, deploy, roll back, API suites.
 - [CLOUD_CONTROL_OBSERVABILITY.md](CLOUD_CONTROL_OBSERVABILITY.md) — diagnostics and manual API tests in the panel.
 - [CLOUD_ROLLOUT.md](CLOUD_ROLLOUT.md) — the two-stage rollout: the private operator backend (deployed) and the paid service (not implemented).

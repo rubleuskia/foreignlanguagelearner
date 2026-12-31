@@ -28,7 +28,15 @@ final class SelectionTranslationCoordinator {
         let request: ContextAnalysisRequest
     }
 
+    enum PreciseStatus: Equatable { case idle, translating, failed(ContextAnalysisError) }
+
     let preview: SelectionTranslationPreview
+    /// The answers this one belongs to; after a reset it is not shown again.
+    let generation = AnswerCache.generation
+    /// The translation shown is the one of the dearer model.
+    private(set) var isPrecise = false
+    /// The precise translation on its way; the usual one stays on the screen meanwhile and after a failure.
+    private(set) var preciseStatus: PreciseStatus = .idle
     private(set) var status: SelectionTranslationStatus = .idle
     private(set) var selectedTranslation: String?
     private(set) var contextExplanation: String?
@@ -125,6 +133,7 @@ final class SelectionTranslationCoordinator {
         entry.contextSelectedTranslationText = selectedTranslation
         entry.contextTranslationText = contextExplanation
         entry.contextAnalysisUpdatedAt = .now
+        entry.needsFreshTranslation = false
     }
 
     /// Fill the already saved entry with the contextual result, unless the user
@@ -211,11 +220,12 @@ final class SelectionTranslationCoordinator {
                  message: ContextAnalysisError.invalidOutput.userMessage)
             return
         }
-        if let request { keep(request.request, translation: direct, explanation: explanation) }
+        if let request, let answers { SelectionAnswer.keep(direct, explanation: explanation, for: request.request, in: answers) }
         show(translation: direct, explanation: explanation)
     }
 
-    private func show(translation: String, explanation: String) {
+    private func show(translation: String, explanation: String, precise: Bool = false) {
+        isPrecise = precise
         selectedTranslation = translation
         contextExplanation = explanation
         status = .ready
@@ -226,12 +236,44 @@ final class SelectionTranslationCoordinator {
         fillSavedEntry()
     }
 
-    /// A failure to keep the answer only means that it is asked for again.
-    private func keep(_ request: ContextAnalysisRequest, translation: String, explanation: String) {
-        guard let answers, SelectionAnswer.find(SelectionAnswer.key(for: request), in: answers) == nil else { return }
-        let answer = SelectionAnswer(request: request, translation: translation, explanation: explanation)
-        answers.insert(answer)
-        do { try answers.save() } catch { answers.delete(answer) }
+    /// Asks the dearer model about the phrase that already has its usual translation. The answer is paid for with many requests,
+    /// so the task holds this coordinator and finishes when the card is closed.
+    func translatePrecisely(service: any ContextAnalysisServing, context: ModelContext) {
+        guard status == .ready, !isPrecise, preciseStatus != .translating else { return }
+        answers = context
+        let request: ContextAnalysisRequest
+        do { request = try makeRequest() } catch {
+            preciseStatus = .failed(error as? ContextAnalysisError ?? .unknown)
+            return
+        }
+        preciseStatus = .translating
+        Task {
+            do {
+                let result = try await service.analyzePrecisely(request)
+                let translation = result.directTranslation.trimmingCharacters(in: .whitespacesAndNewlines)
+                let explanation = result.contextExplanation.trimmingCharacters(in: .whitespacesAndNewlines)
+                guard !translation.isEmpty else { throw ContextAnalysisError.invalidOutput }
+                SelectionAnswer.keep(translation, explanation: explanation, precise: true, for: request, in: context)
+                preciseStatus = .idle
+                show(translation: translation, explanation: explanation, precise: true)
+                fillEntryOfThisSentence(in: context)
+            } catch is CancellationError {
+                preciseStatus = .idle
+            } catch {
+                let code = error as? ContextAnalysisError ?? .unknown
+                preciseStatus = code == .cancelled ? .idle : .failed(code)
+            }
+        }
+    }
+
+    /// A phrase saved earlier from the same place gets the precise translation too, unless the learner wrote their own.
+    private func fillEntryOfThisSentence(in context: ModelContext) {
+        guard savedEntryID == nil,
+              let entry = DictionaryEntry.find(preview.selectedText, language: preview.sourceLanguageCode, in: context),
+              entry.contextText == preview.context?.text, entry.contextSelectionLocation == preview.context?.selection.location,
+              entry.translationOrigin != .manual, entry.translationOrigin != .imported else { return }
+        apply(to: entry)
+        do { try context.save() } catch { errorMessage = ContextAnalysisError.persistence.userMessage }
     }
 
     func fail(token: UUID, previewID: UUID, message: String, code: ContextAnalysisError = .invalidOutput) {
@@ -254,15 +296,9 @@ final class SelectionTranslationCoordinator {
                                                          selection: context.selection)
         sourceSentence = sentence?.text
         contextUnavailable = false
-        revision += 1
-        var analysisRequest: ContextAnalysisRequest
+        let analysisRequest: ContextAnalysisRequest
         do {
-            analysisRequest = try ContextAnalysisRequestBuilder.build(.init(
-                subject: .preview(preview.id), revision: revision,
-                expectedSelectedText: preview.selectedText, context: context,
-                sourceLanguage: preview.sourceLanguageCode,
-                targetLanguage: preview.targetLanguageCode
-            ))
+            analysisRequest = try makeRequest()
         } catch let error as ContextAnalysisError {
             reportFailure(error.userMessage, code: error)
             return
@@ -271,7 +307,7 @@ final class SelectionTranslationCoordinator {
             return
         }
         if let answers, let known = SelectionAnswer.find(SelectionAnswer.key(for: analysisRequest), in: answers) {
-            show(translation: known.translation, explanation: known.explanation)
+            show(translation: known.translation, explanation: known.explanation, precise: known.isPrecise)
             return
         }
         let snapshot = RequestSnapshot(token: analysisRequest.requestID,
@@ -297,6 +333,16 @@ final class SelectionTranslationCoordinator {
                            message: ContextAnalysisError.unknown.userMessage, code: .unknown)
             }
         }
+    }
+
+    private func makeRequest() throws -> ContextAnalysisRequest {
+        revision += 1
+        return try ContextAnalysisRequestBuilder.build(.init(
+            subject: .preview(preview.id), revision: revision,
+            expectedSelectedText: preview.selectedText, context: preview.context,
+            sourceLanguage: preview.sourceLanguageCode,
+            targetLanguage: preview.targetLanguageCode
+        ))
     }
 
     private func cancel(token: UUID, previewID: UUID) {
@@ -326,7 +372,7 @@ final class SelectionTranslationCache {
     func coordinator(for preview: SelectionTranslationPreview) -> SelectionTranslationCoordinator {
         if let last {
             let previous = last.preview
-            if previous.selectedText == preview.selectedText,
+            if last.generation == AnswerCache.generation, previous.selectedText == preview.selectedText,
                previous.cachedTranslation == preview.cachedTranslation,
                previous.context == preview.context,
                previous.sourceItemID == preview.sourceItemID,

@@ -5,6 +5,9 @@ struct ContextualTranslationSettingsView: View {
     @AppStorage(AppLanguage.key) private var interfaceLanguage = AppLanguage.deviceDefault
     @AppStorage(ContextAnalysisSettings.cloudAnalysisEnabledKey)
     private var cloudAnalysisEnabled = false
+    @Environment(\.modelContext) private var context
+    @State private var asksReset = false
+    @State private var resetResult: String?
     @State private var account = AccountModel.shared
     @State private var premium = PremiumModel.shared
 
@@ -31,6 +34,11 @@ struct ContextualTranslationSettingsView: View {
                     : "Selected text and bounded context are sent through our backend to OpenAI."))
                     .font(.caption).foregroundStyle(Theme.textSecondary)
                     .accessibilityIdentifier("settings.provider-description")
+                Button(AppLanguage.text("Reset saved answers"), role: .destructive) { asksReset = true }
+                    .accessibilityIdentifier("settings.reset-answers")
+                Text(resetResult ?? AppLanguage.format("Answers are kept on this device for %d days and do not use requests again.", AnswerCache.days))
+                    .font(.caption).foregroundStyle(Theme.textSecondary)
+                    .accessibilityIdentifier("settings.answers-status")
             }
             Section("Interface language") {
                 Picker("Interface language", selection: $interfaceLanguage) {
@@ -54,7 +62,20 @@ struct ContextualTranslationSettingsView: View {
             Section { DisclosureGroup("Diagnostics") { ExportLogsButton() } }
         }.themeRows() }
         .nativeForm()
+        .alert(AppLanguage.text("Reset saved answers?"), isPresented: $asksReset) {
+            Button(AppLanguage.text("Reset"), role: .destructive, action: resetAnswers)
+            Button(AppLanguage.text("Cancel"), role: .cancel) {}
+        } message: {
+            Text(AppLanguage.text("Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay."))
+        }
         .interfaceTitle("Settings")
         .task(id: account.profile.id) { await premium.refresh() }
+    }
+
+    private func resetAnswers() {
+        do {
+            try AnswerCache.reset(in: context)
+            resetResult = AppLanguage.text("Saved answers were reset.")
+        } catch { resetResult = AppLanguage.text("Could not reset the saved answers. Try again.") }
     }
 }

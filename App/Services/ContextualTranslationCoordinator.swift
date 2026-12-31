@@ -36,6 +36,8 @@ final class ContextualTranslationCoordinator {
     private struct Request {
         let entryID: UUID
         let revision: Int
+        /// Asked for by the app and not by the learner: a failure says nothing and leaves the earlier translation.
+        let quiet: Bool
     }
 
     private(set) var status: ContextualTranslationStatus = .idle
@@ -54,8 +56,16 @@ final class ContextualTranslationCoordinator {
     private var modelContext: ModelContext?
     private var contextTask: Task<Void, Never>?
 
-    func translateContext(for entry: DictionaryEntry, context: ModelContext,
-                          service: any ContextAnalysisServing, allowPhraseFallback: Bool = false) {
+    /// After a reset of the saved answers a phrase asks for its translation again when it is opened. Until the new one comes, and
+    /// without a connection or requests, it shows the one it has.
+    func refreshIfNeeded(_ entry: DictionaryEntry, context: ModelContext, service: any ContextAnalysisServing) {
+        guard entry.needsFreshTranslation, status != .translatingContext, ContextAnalysisSettings.isCloudAnalysisEnabled() else { return }
+        translateContext(for: entry, context: context, service: service, allowPhraseFallback: true, quiet: true)
+    }
+
+    /// `fresh` asks the model again although the answer is kept on the device; a precise answer is not replaced by a usual one.
+    func translateContext(for entry: DictionaryEntry, context: ModelContext, service: any ContextAnalysisServing,
+                          allowPhraseFallback: Bool = false, fresh: Bool = false, quiet: Bool = false) {
         let savedSentence = ContextSentenceExtractor.sentence(for: entry)
         guard let sentence = savedSentence ?? (allowPhraseFallback
             ? ContextSentence(text: entry.text, selection: NSRange(location: 0, length: (entry.text as NSString).length))
@@ -71,8 +81,8 @@ final class ContextualTranslationCoordinator {
         modelContext = context
         entry.contextAnalysisRevision += 1
         try? context.save()
-        let snapshot = Request(entryID: entry.id, revision: entry.contextAnalysisRevision)
-        var analysisRequest: ContextAnalysisRequest
+        let snapshot = Request(entryID: entry.id, revision: entry.contextAnalysisRevision, quiet: quiet)
+        let analysisRequest: ContextAnalysisRequest
         do {
             analysisRequest = try ContextAnalysisRequestBuilder.build(.init(
                 subject: .dictionaryEntry(entry.id), revision: snapshot.revision,
@@ -83,17 +93,22 @@ final class ContextualTranslationCoordinator {
                 targetLanguage: entry.targetLanguageCode
             ))
         } catch let error as ContextAnalysisError {
-            show(error)
+            if !quiet { show(error) }
             return
         } catch {
-            show(.unknown)
+            if !quiet { show(.unknown) }
             return
         }
         request = snapshot
+        if let known = SelectionAnswer.find(SelectionAnswer.key(for: analysisRequest), in: context), !fresh || known.isPrecise {
+            completeContext(snapshot, selected: known.translation, explanation: known.explanation)
+            return
+        }
         status = .translatingContext
         contextTask = Task { [weak self] in
             do {
                 let result = try await service.analyze(analysisRequest)
+                SelectionAnswer.keep(result.directTranslation, explanation: result.contextExplanation, for: analysisRequest, in: context)
                 try Task.checkCancellation()
                 self?.completeContext(snapshot, selected: result.directTranslation,
                                       explanation: result.contextExplanation)
@@ -130,6 +145,13 @@ final class ContextualTranslationCoordinator {
         }
         let previous = (entry.contextSelectedTranslationText, entry.contextTranslationText,
                         entry.contextAnalysisUpdatedAt)
+        let replaced = (entry.translationText, entry.translationUpdatedAt)
+        if entry.needsFreshTranslation, entry.translationOrigin == .openAI {
+            entry.translationText = selected
+            entry.translationUpdatedAt = .now
+        }
+        let wasStale = entry.needsFreshTranslation
+        entry.needsFreshTranslation = false
         entry.contextSelectedTranslationText = selected
         entry.contextTranslationText = explanation
         entry.contextAnalysisUpdatedAt = .now
@@ -142,6 +164,8 @@ final class ContextualTranslationCoordinator {
             entry.contextSelectedTranslationText = previous.0
             entry.contextTranslationText = previous.1
             entry.contextAnalysisUpdatedAt = previous.2
+            (entry.translationText, entry.translationUpdatedAt) = replaced
+            entry.needsFreshTranslation = wasStale
             fail(request, .persistence)
             Task { await DiagnosticLog.shared.record(.init(event: "dictionary_save_failed", error: .persistence)) }
         }
@@ -155,7 +179,7 @@ final class ContextualTranslationCoordinator {
     private func fail(_ request: Request, _ error: ContextAnalysisError) {
         guard self.request?.revision == request.revision else { return }
         contextTask = nil
-        show(error)
+        if request.quiet { status = .idle } else { show(error) }
         self.request = nil
     }
 

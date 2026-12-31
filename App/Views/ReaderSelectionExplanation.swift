@@ -4,6 +4,8 @@ import SwiftUI
 /// meaning of each word. The translation itself stands above, under the phrase.
 struct ReaderSelectionExplanation: View {
     @Environment(\.contextAnalysisService) private var service
+    @Environment(\.modelContext) private var context
+    @State private var premium = PremiumModel.shared
     let coordinator: SelectionTranslationCoordinator
     /// The translation of the sentence the page already has.
     let sentenceTranslation: String?
@@ -51,7 +53,7 @@ struct ReaderSelectionExplanation: View {
         switch coordinator.status {
         case .idle, .preparing: HStack { ProgressView(); Text("Preparing translation…") }
         case .translating: HStack { ProgressView(); Text("Translating phrase…") }
-        case .ready: EmptyView()
+        case .ready: precise
         case .failed(let message):
             VStack(alignment: .leading, spacing: 8) {
                 Text(AppLanguage.text(message)).foregroundStyle(Theme.textSecondary)
@@ -65,6 +67,47 @@ struct ReaderSelectionExplanation: View {
                 }
             }
         }
+    }
+
+    /// The dearer model on request: for verse and old texts the usual one does not understand.
+    @ViewBuilder private var precise: some View {
+        if coordinator.isPrecise {
+            Label(AppLanguage.text("Precise translation"), systemImage: "checkmark.seal")
+                .font(.subheadline).foregroundStyle(Theme.textSecondary)
+                .accessibilityIdentifier("reader.explanation.is-precise")
+        } else if coordinator.preciseStatus == .translating {
+            HStack { ProgressView(); Text(AppLanguage.text("Translating more precisely…")) }
+        } else {
+            VStack(alignment: .leading, spacing: 8) {
+                if case .failed(let error) = coordinator.preciseStatus {
+                    Text(preciseFailure(error)).foregroundStyle(Theme.textSecondary)
+                        .accessibilityIdentifier("reader.explanation.precise-failure")
+                    if error.needsPremium { PremiumOfferButton(identifier: "reader.explanation.premium", retry: translatePrecisely) }
+                }
+                if allowsPrecise {
+                    Button(action: translatePrecisely) {
+                        Label(AppLanguage.format("More precise · %d requests", premium.preciseTranslationRequests), systemImage: "sparkles")
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).foregroundStyle(Theme.accent)
+                    .accessibilityIdentifier("reader.explanation.precise")
+                }
+            }
+        }
+    }
+
+    private var allowsPrecise: Bool {
+        guard case .failed(let error) = coordinator.preciseStatus else { return true }
+        return error.allowsRetry
+    }
+
+    private func translatePrecisely() { coordinator.translatePrecisely(service: service, context: context) }
+
+    /// The plan may still have requests for everything else, so the usual "all used" would be wrong.
+    private func preciseFailure(_ error: ContextAnalysisError) -> String {
+        error == .trialExhausted || error == .monthlyLimitReached
+            ? AppLanguage.format("A precise translation takes %d requests, and you have fewer left.", premium.preciseTranslationRequests)
+            : AppLanguage.text(error.userMessage)
     }
 
     private func section(_ title: LocalizedStringKey, @ViewBuilder content: () -> some View) -> some View {

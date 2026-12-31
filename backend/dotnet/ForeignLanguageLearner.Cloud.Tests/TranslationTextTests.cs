@@ -36,6 +36,21 @@ public sealed class TranslationTextTests
     }
 
     [Fact]
+    public void APreciseTranslationIsTheContextRequestForThirtyUnits()
+    {
+        var input = JsonSerializer.SerializeToElement(Request());
+        TranslationText.ValidateInput("precise", input);
+        var effort = TranslationProtocol.DefaultEffort(TranslationText.PreciseModel);
+        var precise = TranslationText.ProviderBody("precise", input, TranslationText.PreciseModel, 2048, effort);
+        var context = TranslationText.ProviderBody("context", input, TranslationText.PreciseModel, 2048, effort);
+        Assert.Equal(JsonSerializer.Serialize(context), JsonSerializer.Serialize(precise));
+        Assert.Equal(("gpt-6.1-sol", "low"), (precise.Model, effort));
+        Assert.Equal(30, TranslationText.Units("precise", input));
+        Assert.Equal("INVALID_OUTPUT", Assert.Throws<CloudException>(() =>
+            TranslationText.ValidateOutput("precise", JsonSerializer.SerializeToElement(new { phrase_translation = "кот", word_explanations = Array.Empty<object>() }), input)).Code);
+    }
+
+    [Fact]
     public void ListeningKeepsTheDictionaryAnswerAndRejectsDuplicateChoices()
     {
         var input = JsonSerializer.SerializeToElement(new

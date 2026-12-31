@@ -35,7 +35,8 @@ public sealed record InferenceCredentials(string ApiKey, string? FallbackApiKey,
 
 /// <summary>
 /// Calls the primary key and, when it fails for a reason of the key, its project or its model
-/// (<see cref="InferenceFailureReasons.AllowsFallback"/>), repeats the request once on the fallback key with the fallback model.
+/// (<see cref="InferenceFailureReasons.AllowsFallback"/>), repeats the request once on the fallback key with the fallback model,
+/// or with its own model when <c>keepModel</c> is set.
 /// Every failed attempt and every fallback answer is written as a CloudWatch embedded metric (namespace <see cref="Namespace"/>), so
 /// alarms see a revoked key or an exhausted budget even though the request itself settles normally.
 /// </summary>
@@ -44,7 +45,7 @@ public sealed class InferenceFailover(OpenAiResponse primary, OpenAiResponse? fa
     public const string Namespace = "FLL/Inference";
 
     public async Task<(JsonElement Result, TokenUsage Usage)> Generate<TBody>(TBody body, Func<JsonElement, JsonElement> validate,
-        CancellationToken cancellation) where TBody : notnull
+        CancellationToken cancellation, bool keepModel = false) where TBody : notnull
     {
         var model = ModelOf(body);
         try { return await primary.Generate<object>(body, validate, cancellation); }
@@ -53,7 +54,7 @@ public sealed class InferenceFailover(OpenAiResponse primary, OpenAiResponse? fa
             telemetry.Failure(error, "primary", model);
             if (fallback is null || !error.Reason.AllowsFallback()) throw;
         }
-        var degraded = Degrade(body, fallbackModel);
+        object degraded = keepModel ? body : Degrade(body, fallbackModel);
         var degradedModel = ModelOf(degraded);
         try
         {

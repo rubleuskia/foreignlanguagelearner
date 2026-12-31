@@ -65,7 +65,7 @@ answer is `429 DOWNLOAD_LIMIT_REACHED`. The numbers behind these defaults are in
 
 **Units and attempts.** A model request costs one unit of the trial, of the Premium month and of the daily limit of all users together; a
 [page translation](PARALLEL_TEXT.md#6-backend-route-post-v1page-translations) costs one unit for every three sentences begun and is admitted
-only when all of them fit. Units of a request that fails or has an unknown outcome are given back, so each person also has a number of
+only when all of them fit. A precise translation (`POST /v1/precise-translations`) costs 30 units in the same way. Units of a request that fails or has an unknown outcome are given back, so each person also has a number of
 requests a UTC day that is never given back: `trialDailyAttempts` (default 150) without Premium and `premiumDailyAttempts` (default 600)
 with it (Lambda env `TRIAL_DAILY_ATTEMPTS`, `PREMIUM_DAILY_ATTEMPTS`; counter `attemptday:{UTC day}:{trial key}`, 48 h TTL). The answer
 is `429 DAILY_ATTEMPTS_REACHED`; a used-up trial or month answers first, and a repeated request with the same idempotency key is not
@@ -102,9 +102,11 @@ back in the same transaction as the trial refund. The envelope of a question req
 
 The model path has no SQS: it makes one OpenAI Responses API POST per key using `gpt-6.1-terra` for operators and `trialModel` for users,
 `reasoning.effort: none`, `store: false`, strict JSON Schema and a 2048-token output cap. The server
-chooses the model and owns the prompts (`TranslationPrompts`): translation, word explanation, listening,
-sentence question and page translation bodies (`POST /v1/context-analyses`, `/v1/word-explanations`, `/v1/listening-choices`,
+chooses the model and owns the prompts (`TranslationPrompts`): translation, precise translation, word explanation, listening,
+sentence question and page translation bodies (`POST /v1/context-analyses`, `/v1/precise-translations`, `/v1/word-explanations`, `/v1/listening-choices`,
 `/v1/sentence-questions`, `/v1/page-translations`) carry no `model` or `reasoning_effort`, and a body that sends them is rejected. Exam assessments keep their contract's settings.
+A precise translation has the body, prompt and answer of a context analysis and runs for everyone on `gpt-6.1-sol` with effort `low`
+([why](TRANSLATION_MODEL_BENCHMARK.md)), on the fallback key too, so the project of that key needs access to the model.
 The server also validates the returned JSON against the existing contract. A configurable 18-second HTTP
 timeout fits within the 28-second Lambda/30-second integration. A timeout or 5xx is an unknown outcome and is never retried; a known provider
 rejection or invalid output fails the operation.
@@ -151,7 +153,7 @@ A refused key also drops the cached credential, so a rotated secret is read on t
 
 <a id="daily-model-check"></a>
 **Daily model check.** These alarms need a request to fail first. The Lambda `ModelCheck` runs every day at 06:00 UTC without one: it lists
-the models of each key (`GET /v1/models`, no tokens spent) and looks up the operators' model and `trialModel` on the primary key and
+the models of each key (`GET /v1/models`, no tokens spent) and looks up the operators' model, `trialModel` and `gpt-6.1-sol` on the primary key and
 `fallback_model` on the fallback key. A refused key, an unreadable secret or a missing model raises the provider alarm of the same reason,
 each day until it is fixed. OpenAI announces the shutdown of a generally available model at least six months ahead in the field `shutdown_date`:
 

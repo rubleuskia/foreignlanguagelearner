@@ -88,6 +88,8 @@ struct DictionaryEntryPage: View {
                 hasAutoStarted = true
                 showsBreakdown = true
                 contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
+            } else {
+                contextual.refreshIfNeeded(entry, context: context, service: contextAnalysisService)
             }
         }
         .onChange(of: focusedField) { previous, _ in
@@ -399,7 +401,9 @@ struct DictionaryEntryPage: View {
         } else {
             Button(AppLanguage.text(entry.contextTranslationText == nil ? "Translate in Context" : "Refresh Context Translation"),
                    systemImage: "character.book.closed") {
-                contextual.translateContext(for: entry, context: context, service: contextAnalysisService)
+                // "Refresh" asks the model again; the first translation may already be on the device.
+                contextual.translateContext(for: entry, context: context, service: contextAnalysisService,
+                                            fresh: entry.contextTranslationText != nil)
             }
             .tint(Theme.accent)
             .frame(minHeight: 44)

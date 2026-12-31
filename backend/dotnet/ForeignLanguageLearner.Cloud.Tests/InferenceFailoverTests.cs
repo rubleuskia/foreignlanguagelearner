@@ -55,6 +55,20 @@ public sealed class InferenceFailoverTests
         Assert.Equal(1, served.RootElement.GetProperty("FallbackServed").GetInt32());
     }
 
+    /// <summary>A precise translation is paid as one of its model: a cheaper model must not answer it.</summary>
+    [Fact]
+    public async Task ARequestThatKeepsItsModelIsRepeatedWithItOnTheFallbackKey()
+    {
+        using var transport = new KeyedTransport(new() { ["primary"] = (HttpStatusCode.TooManyRequests, "{}"), ["spare"] = (HttpStatusCode.OK, Completed) });
+        using var client = new HttpClient(transport);
+        var failover = new InferenceFailover(new OpenAiResponse(client, "primary"), new OpenAiResponse(client, "spare"), "gpt-6-luna",
+            new InferenceTelemetry("operator", _ => { }));
+        await failover.Generate<object>(Body(), value => value, default, keepModel: true);
+        Assert.Equal(["primary", "spare"], transport.Keys);
+        Assert.Equal((transport.Models[0], transport.Efforts[0]), (transport.Models[1], transport.Efforts[1]));
+        Assert.NotEqual("gpt-6-luna", transport.Models[1]);
+    }
+
     [Theory]
     [InlineData(500)]
     [InlineData(400)]

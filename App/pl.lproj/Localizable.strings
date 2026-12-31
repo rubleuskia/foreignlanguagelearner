@@ -1370,3 +1370,15 @@
 "Choose a synchronized book package with the same audio tracks in the same order." = "Wybierz pakiet z synchronizacją, w którym są te same ścieżki audio w tej samej kolejności.";
 "The package text differs from this book. Replace the text separately before adding synchronization." = "Tekst pakietu różni się od tekstu książki. Najpierw osobno zastąp tekst, potem dodaj synchronizację.";
 "Audio differs for %@. Choose a package made from the current recordings in the displayed order." = "Audio „%@” się różni. Wybierz pakiet utworzony z obecnych nagrań w pokazanej kolejności.";
+"More precise · %d requests" = "Dokładniej · zapytania: %d";
+"Precise translation" = "Dokładne tłumaczenie";
+"Translating more precisely…" = "Tłumaczę dokładniej…";
+"A precise translation takes %d requests, and you have fewer left." = "Dokładne tłumaczenie wymaga zapytań: %d, a zostało ci mniej.";
+"A more precise translation of a phrase uses %d requests." = "Dokładne tłumaczenie frazy zużywa zapytań: %d.";
+"Reset saved answers" = "Wyczyść zapisane odpowiedzi";
+"Reset saved answers?" = "Wyczyścić zapisane odpowiedzi?";
+"Reset" = "Wyczyść";
+"Answers are kept on this device for %d days and do not use requests again." = "Odpowiedzi są przechowywane na urządzeniu przez %d dni i nie zużywają ponownie zapytań.";
+"Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay." = "Wszystkie frazy w słowniku przetłumaczone przez model, także dokładnie, poproszą o tłumaczenie ponownie, gdy je otworzysz. Strony książek też. To zużyje zapytania. Tłumaczenia wpisane przez ciebie zostaną.";
+"Saved answers were reset." = "Zapisane odpowiedzi wyczyszczono.";
+"Could not reset the saved answers. Try again." = "Nie udało się wyczyścić zapisanych odpowiedzi. Spróbuj ponownie.";

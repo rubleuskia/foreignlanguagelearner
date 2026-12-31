@@ -179,6 +179,12 @@ which Android ignores and does not write back), and a ⋮ menu cut down to the f
 ([decision](../knowledgebase/decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)). Android keeps its dock and sheet,
 puts answers into the note of the sentence and compares phrases exactly. Port `questions` first: an Android backup restored on iOS has no answers.
 
+### Android: "More precise", the month of saved answers and their reset (2026-12-31)
+
+iOS asks a stronger model about a phrase for 30 requests, keeps every answer of the model for 30 days, listening choices included, and has
+"Reset saved answers" in Settings ([decision](../knowledgebase/decisions/2026-12-31-a-precise-translation-costs-30-requests-and-answers-are-kept-for-a-month.md)).
+The route and the strings are ready for Android. Port them with the selection card above, and check there what is paid for twice.
+
 ## Updating a book that is already on the device (requested 2026-12-31)
 
 A corrected package reaches only people who add the book after its publication: the apps keep the copy they have, and

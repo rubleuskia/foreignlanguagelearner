@@ -222,7 +222,7 @@ public sealed class GooglePurchasesTests
     {
         var limits = new PlanLimits
         {
-            TrialRequests = 100, PremiumRequests = 5000, QuestionsPerDay = 30, PageSentencesPerRequest = 3, AlignmentHours = 20, AlignmentsPerDay = 10,
+            TrialRequests = 100, PremiumRequests = 5000, QuestionsPerDay = 30, PageSentencesPerRequest = 3, PreciseTranslationRequests = 30, AlignmentHours = 20, AlignmentsPerDay = 10,
             StorageGigabytes = 10, DownloadGigabytesPerDay = 5,
         };
         var allowance = JsonSerializer.SerializeToElement(new LibraryAllowance
@@ -234,7 +234,7 @@ public sealed class GooglePurchasesTests
         Assert.Equal(PurchaseAccount.Token(Anna).ToString("D"), allowance.Child("google_purchases").Text("account_id"));
         Assert.Equal("lalka", Assert.Single(allowance.GetProperty("free_catalog_books").EnumerateArray()).GetString());
         // The numbers of both plans come with every answer; the free places of the earlier plan are gone.
-        Assert.Equal("""{"trial_requests":100,"premium_requests":5000,"questions_per_day":30,"page_sentences_per_request":3,"alignment_hours":20,"alignments_per_day":10,"storage_gigabytes":10,"download_gigabytes_per_day":5}""",
+        Assert.Equal("""{"trial_requests":100,"premium_requests":5000,"questions_per_day":30,"page_sentences_per_request":3,"precise_translation_requests":30,"alignment_hours":20,"alignments_per_day":10,"storage_gigabytes":10,"download_gigabytes_per_day":5}""",
             allowance.GetProperty("limits").GetRawText());
         Assert.False(allowance.TryGetProperty("catalog_books", out _) || allowance.TryGetProperty("personal_books", out _));
     }

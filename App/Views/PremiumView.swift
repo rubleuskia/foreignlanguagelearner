@@ -108,6 +108,7 @@ struct PremiumView: View {
                     if let limits = model.limits {
                         Text(AppLanguage.format("Up to %d questions a day and %d GB of downloads a day.", limits.questionsPerDay, limits.downloadGigabytesPerDay))
                         Text(AppLanguage.format("A page of parallel text uses one request for every %d sentences.", limits.pageSentencesPerRequest))
+                        Text(AppLanguage.format("A more precise translation of a phrase uses %d requests.", model.preciseTranslationRequests))
                     }
                 }
                 .font(.footnote).foregroundStyle(Theme.textSecondary)

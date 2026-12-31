@@ -70,6 +70,7 @@ internal static class OperatorFunctions
                 "GET /v1/requests/{id}" => Respond(200, await Status(request.Path("id") ?? "")),
                 "GET /v1/requests/by-key/{key}" => Respond(200, await Status(OperatorRepository.RequestId(owner, request.Path("key") ?? ""))),
                 "POST /v1/context-analyses" => await Submit("context"),
+                "POST /v1/precise-translations" => await Submit("precise"),
                 "POST /v1/word-explanations" => await Submit("word"),
                 "POST /v1/listening-choices" => await Submit("listening"),
                 "POST /v1/sentence-questions" => await Submit("question"),
@@ -178,7 +179,9 @@ internal static class OperatorFunctions
                         var model = await Provider(context, cancellation);
                         // The server chooses the model of translation kinds; exam assessments keep their contract's settings.
                         // Requests of users, free and Premium, run on the trial model (default the cheapest, gpt-6-luna).
-                        var chosen = access.IsOperator ? TranslationText.DefaultModel : TrialModel();
+                        // A precise translation is asked for by name and runs on its own model for everyone.
+                        var precise = kind == "precise";
+                        var chosen = precise ? TranslationText.PreciseModel : access.IsOperator ? TranslationText.DefaultModel : TrialModel();
                         var (id, effort) = assessment is null
                             ? (chosen, TranslationProtocol.DefaultEffort(chosen))
                             : TranslationText.InferenceSettings(payload);
@@ -188,7 +191,7 @@ internal static class OperatorFunctions
                             if (assessment is not null) return ExamJson.ToElement(assessment.ValidateResult(value, payload));
                             TranslationText.ValidateOutput(kind, value, payload);
                             return value;
-                        }, cancellation);
+                        }, cancellation, keepModel: precise); // Its price is that of its model: the fallback key may not answer with a cheaper one.
                         if (assessment is not null) await assessment.Store(owner, assessment.Receipt(payload), AssessmentResultInput.Read(result), cancellation);
                         row = await repository.Finish(row, OperatorRequestState.Succeeded, cancellation, result, tokens);
                         context.Logger.LogLine(PrivateCloudJson.Serialize(new ModelCompletedLog
@@ -258,7 +261,7 @@ internal static class OperatorFunctions
         try { credentials = await Credentials(telemetry, "check-primary", deadline.Token); }
         catch (InferenceFailure) { return new ModelCheckResult(false); }
         List<ModelCheckTarget> targets =
-            [new("check-primary", new OpenAiModels(Http, credentials.ApiKey), [TranslationText.DefaultModel, TrialModel()])];
+            [new("check-primary", new OpenAiModels(Http, credentials.ApiKey), [TranslationText.DefaultModel, TrialModel(), TranslationText.PreciseModel])];
         if (credentials.FallbackApiKey is { } key) targets.Add(new("check-fallback", new OpenAiModels(Http, key), [credentials.FallbackModel]));
         return new ModelCheckResult(await new ModelRetirementCheck(telemetry, Clock).Run(targets, deadline.Token));
     }
@@ -276,7 +279,8 @@ internal static class OperatorFunctions
     private static PlanLimits PlanLimits() => new()
     {
         TrialRequests = Limit("TRIAL_REQUESTS", 100), PremiumRequests = Limit("PREMIUM_REQUESTS", 5000), QuestionsPerDay = QuestionDailyLimit(),
-        PageSentencesPerRequest = TranslationText.PageSentencesPerUnit, AlignmentHours = BookFunctions.AlignmentLimits().PremiumHours,
+        PageSentencesPerRequest = TranslationText.PageSentencesPerUnit, PreciseTranslationRequests = TranslationText.PreciseUnits,
+        AlignmentHours = BookFunctions.AlignmentLimits().PremiumHours,
         AlignmentsPerDay = BookFunctions.AlignmentLimits().DailyRequests, StorageGigabytes = Limit("PREMIUM_STORAGE_GIGABYTES", 10),
         DownloadGigabytesPerDay = Limit("DOWNLOAD_DAILY_GIGABYTES", 5),
     };

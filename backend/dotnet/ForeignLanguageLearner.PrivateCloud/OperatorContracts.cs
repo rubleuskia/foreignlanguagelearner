@@ -145,6 +145,8 @@ internal sealed record PlanLimits
     [JsonPropertyName("questions_per_day")] public required int QuestionsPerDay { get; init; }
     /// <summary>Sentences of a page translation that cost one request.</summary>
     [JsonPropertyName("page_sentences_per_request")] public required int PageSentencesPerRequest { get; init; }
+    /// <summary>Requests that one precise translation of a phrase costs.</summary>
+    [JsonPropertyName("precise_translation_requests")] public required int PreciseTranslationRequests { get; init; }
     /// <summary>Audio hours of own books aligned per UTC month with Premium.</summary>
     [JsonPropertyName("alignment_hours")] public required int AlignmentHours { get; init; }
     /// <summary>Own books sent for alignment per UTC day.</summary>

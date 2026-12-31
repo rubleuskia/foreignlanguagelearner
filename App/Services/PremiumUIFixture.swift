@@ -27,7 +27,8 @@ final class PremiumUIFixture: @unchecked Sendable {
 
     /// The numbers the stub backend gives; the screens show these and have none of their own.
     static let limits = PlanLimits(trialRequests: 100, premiumRequests: 5000, questionsPerDay: 30, pageSentencesPerRequest: 3,
-                                   alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5)
+                                   alignmentHours: 20, alignmentsPerDay: 10, storageGigabytes: 10, downloadGigabytesPerDay: 5,
+                                   preciseTranslationRequests: 30)
 
     private let lock = NSLock()
     private static let used = has("--premium-used-fixture")

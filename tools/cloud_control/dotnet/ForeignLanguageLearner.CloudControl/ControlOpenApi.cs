@@ -34,12 +34,12 @@ internal static class ControlOpenApi
             {
                 ["name"] = match.Groups[1].Value, ["in"] = "path", ["required"] = true, ["schema"] = Text(),
             }).ToArray());
-            if (method == "POST" && Ends(path, "context-analyses", "word-explanations", "sentence-questions", "alignments"))
+            if (method == "POST" && Ends(path, "context-analyses", "precise-translations", "word-explanations", "sentence-questions", "alignments"))
                 parameters.Add(new JsonObject { ["name"] = "Idempotency-Key", ["in"] = "header", ["required"] = true,
                     ["schema"] = new JsonObject { ["type"] = "string", ["format"] = "uuid" } });
             if (method == "GET" && path == "/v1/book-alignments") parameters.Add(new JsonObject { ["name"] = "cursor", ["in"] = "query", ["schema"] = Text() });
             var title = path.Contains("sync-reports", StringComparison.Ordinal) ? "Отчёты о рассинхроне" : path.Contains("feedback", StringComparison.Ordinal) ? "Отзывы" : path.Contains("book-alignments", StringComparison.Ordinal) ? "Книжный alignment" : path.Contains("alignments", StringComparison.Ordinal) ? "Alignment"
-                : new[] { "analyses", "explanations", "questions", "requests" }.Any(part => path.Contains(part, StringComparison.Ordinal)) ? "Переводы" : "Профиль и библиотека";
+                : new[] { "analyses", "translations", "explanations", "questions", "requests" }.Any(part => path.Contains(part, StringComparison.Ordinal)) ? "Переводы" : "Профиль и библиотека";
             var responses = new JsonObject();
             foreach (var (code, description) in new[] { ("200", "Результат"), ("202", "Принято"), ("400", "Некорректный запрос"), ("401", "Нужен вход"),
                 ("403", "Нет доступа"), ("404", "Не найдено"), ("409", "Конфликт состояния"), ("500", "Ошибка API") })
@@ -54,7 +54,8 @@ internal static class ControlOpenApi
             if (method == "POST")
             {
                 var media = new JsonObject { ["schema"] = Body(path) };
-                if (Ends(path, "context-analyses", "word-explanations")) media["example"] = JsonSerializer.SerializeToNode(ControlHealth.Sample(path.EndsWith("context-analyses", StringComparison.Ordinal) ? "context" : "word"));
+                if (Ends(path, "context-analyses", "precise-translations", "word-explanations"))
+                    media["example"] = JsonSerializer.SerializeToNode(ControlHealth.Sample(Ends(path, "word-explanations") ? "word" : "context"));
                 else if (Ends(path, "sentence-questions")) media["example"] = JsonSerializer.SerializeToNode(new QuestionSample());
                 operation["requestBody"] = new JsonObject { ["required"] = true, ["content"] = new JsonObject { ["application/json"] = media } };
                 operation["description"] = "Реальный запрос к выбранному AWS API. Переводы расходуют квоту провайдера; start ставит задачу в очередь.";
@@ -130,15 +131,15 @@ internal static class ControlOpenApi
             return Schema(new JsonObject { ["language"] = Language(), ["profile_id"] = Enum("base-guided-v1"), ["allow_untimed_words"] = Primitive("boolean"),
                 ["text"] = Schema(new JsonObject { ["size_bytes"] = Integer(), ["sha256"] = Hash() }),
                 ["audio"] = Schema(new JsonObject { ["extension"] = Enum("mp3", "m4a", "wav"), ["size_bytes"] = Integer(), ["sha256"] = Hash() }) });
-        if (Ends(path, "/context-analyses", "/word-explanations"))
+        if (Ends(path, "/context-analyses", "/precise-translations", "/word-explanations"))
         {
             var props = new JsonObject
             {
                 ["schema_version"] = new JsonObject { ["type"] = "integer", ["enum"] = new JsonArray(1) }, ["selected_text"] = Text(), ["context"] = Text(),
                 ["selection_location_utf16"] = Integer(0), ["selection_length_utf16"] = Integer(), ["source_language"] = Language(), ["target_language"] = Enum("ru"),
             };
-            if (path.EndsWith("context-analyses", StringComparison.Ordinal)) props["words_to_explain"] = ArrayOf(Text());
-            else props["lemma"] = Text();
+            if (Ends(path, "word-explanations")) props["lemma"] = Text();
+            else props["words_to_explain"] = ArrayOf(Text());
             var fields = props.Select(field => field.Key).ToArray();
             props["model"] = Text();
             props["reasoning_effort"] = Enum("none", "minimal", "low", "medium", "high", "xhigh");

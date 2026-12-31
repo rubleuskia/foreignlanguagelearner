@@ -53,6 +53,33 @@ final class PhraseInContextFlowTests: XCTestCase {
         XCTAssertEqual(card.frame.minY, closed.minY, accuracy: 40)
     }
 
+    /// The price stands on the button; the precise translation takes the place of the usual one.
+    @MainActor func testAPhraseIsTranslatedMorePrecisely() {
+        let app = selectAWord("--selection-translation-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        let precise = app.buttons["reader.explanation.precise"], translation = app.staticTexts["reader.selection.translation"]
+        XCTAssertTrue(precise.waitForExistence(timeout: 5))
+        XCTAssertTrue(precise.label.contains("30"), precise.label)
+        XCTAssertEqual(translation.label, "Кот")
+        attach(app, "More precise")
+        precise.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["reader.explanation.is-precise"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(translation.label, "Котик")
+        XCTAssertFalse(precise.exists)
+        attach(app, "Precise translation")
+    }
+
+    @MainActor func testTooFewRequestsForAPreciseTranslationLeaveTheUsualOne() {
+        let app = selectAWord("--selection-translation-fixture", "--precise-exhausted-fixture")
+        app.buttons["reader.selection.explain"].tap()
+        XCTAssertTrue(app.buttons["reader.explanation.precise"].waitForExistence(timeout: 5))
+        app.buttons["reader.explanation.precise"].tap()
+        let failure = app.staticTexts["reader.explanation.precise-failure"]
+        XCTAssertTrue(failure.waitForExistence(timeout: 5))
+        XCTAssertTrue(failure.label.contains("30"), failure.label)
+        XCTAssertEqual(app.staticTexts["reader.selection.translation"].label, "Кот")
+    }
+
     /// The words beside the selection stand in the card; a tap on one makes a phrase and closes the explanation.
     @MainActor func testAWordBesideTheSelectionExtendsIt() {
         for layout in ["pages", "vertical"] {

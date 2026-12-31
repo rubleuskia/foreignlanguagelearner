@@ -19,12 +19,14 @@ struct PlanLimits: Codable, Sendable, Equatable {
     let storageGigabytes: Int
     /// Gigabytes of books a person may download a UTC day.
     let downloadGigabytesPerDay: Int
+    /// Requests one precise translation of a phrase costs; absent in the answer of an earlier backend.
+    var preciseTranslationRequests: Int? = nil
 
     enum CodingKeys: String, CodingKey {
         case trialRequests = "trial_requests", premiumRequests = "premium_requests", questionsPerDay = "questions_per_day"
         case pageSentencesPerRequest = "page_sentences_per_request", alignmentHours = "alignment_hours"
         case alignmentsPerDay = "alignments_per_day", storageGigabytes = "storage_gigabytes"
-        case downloadGigabytesPerDay = "download_gigabytes_per_day"
+        case downloadGigabytesPerDay = "download_gigabytes_per_day", preciseTranslationRequests = "precise_translation_requests"
     }
 }
 
