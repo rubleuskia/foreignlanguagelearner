@@ -142,6 +142,45 @@ final class ReadingVocabularyFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["reader.selection.explain"].waitForExistence(timeout: 5))
     }
 
+    /// The precise translation of a whole sentence is the only one left: in the open card, in the closed one and on the page.
+    @MainActor func testAPreciseTranslationOfAWholeSentenceReplacesTheOneOfThePage() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["--uitesting", "--reading-vocabulary-fixture", "--selection-translation-fixture", "-reader.text-layout", "pages"]
+        app.launch()
+        XCTAssertTrue(app.buttons["library.continue"].waitForExistence(timeout: 10))
+        openReader(app)
+        XCTAssertTrue(app.staticTexts["reader.page-number"].waitForExistence(timeout: 10))
+        app.readerOption("reader.parallel-text.under").tap()
+        let page = app.readerPage(startingWith: "Kot i kot")
+        XCTAssertTrue(page.waitForExistence(timeout: 10))
+        page.waitUntilStill()
+        let word = page.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 12, dy: 13))
+        word.tap()
+        let sentence = app.staticTexts["reader.selection.sentence-translation"], next = app.buttons["reader.selection.next-word"]
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5))
+        XCTAssertEqual(sentence.label, "Кот и кот.")
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Kot i"].waitForExistence(timeout: 5))
+        next.tap()
+        XCTAssertTrue(app.staticTexts["Kot i kot"].waitForExistence(timeout: 5))
+        app.buttons["reader.selection.explain"].tap()
+        XCTAssertTrue(app.buttons["reader.explanation.precise"].waitForExistence(timeout: 5))
+        XCTAssertEqual(sentence.label, "Кот и кот.")
+        app.buttons["reader.explanation.precise"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["reader.explanation.is-precise"].firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(sentence.label, "Котик")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Precise sentence"; shot.lifetime = .keepAlways; add(shot)
+        app.buttons["reader.selection.close"].tap()
+        page.waitUntilStill()
+        let after = XCTAttachment(screenshot: app.screenshot())
+        after.name = "Page after"; after.lifetime = .keepAlways; add(after)
+        word.tap()
+        XCTAssertTrue(sentence.waitForExistence(timeout: 5))
+        XCTAssertEqual(sentence.label, "Котик", "another word of the sentence shows its new translation")
+    }
+
     @MainActor func testTextLayoutSwitchKeepsReadingPlaceAndSavedChoice() throws {
         continueAfterFailure = false
         let app = XCUIApplication()

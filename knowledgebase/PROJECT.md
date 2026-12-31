@@ -48,7 +48,7 @@ when the device has none. Selections that differ only in the punctuation at thei
 saves the sentence and "Save answer" appends the question and answer to the note of that entry. On iOS the answers about a selection
 and to a question are kept on the device for 30 days (`SelectionAnswer`, `SentenceAnswer`; also `ListeningAnswer`, word explanations and sentence
 translations, all under `AnswerCache`; "Reset saved answers" in Settings forgets them and makes the phrases of the dictionary ask again when opened).
-"More precise" in the open card asks a stronger model about the phrase for 30 requests (`POST /v1/precise-translations`). A request whose answer was lost is repeated with its idempotency key
+"More precise" in the open card asks a stronger model about the phrase for 30 requests (`POST /v1/precise-translations`); for a whole sentence the answer also replaces its translation on the page. A request whose answer was lost is repeated with its idempotency key
 (`PendingModelRequests`), so neither is paid for twice. On iOS a guest who taps "Ask" is offered to sign in.
 Vertical layout disables automatic work while retaining access to saved translations.
 Whole sentences support up to 1400 UTF-16 units (2800 for results); the
