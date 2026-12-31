@@ -118,6 +118,36 @@ private actor DeferredSentenceFixture: ContextAnalysisServing {
         XCTAssertEqual(coordinator.translations.count, 2)
     }
 
+    /// The page would go on showing the translation that the learner has just paid to replace.
+    func testAPreciseTranslationOfASentenceReplacesTheOneOfThePage() async throws {
+        let (container, item, vocabulary) = try await fixture()
+        let coordinator = BookAutoTranslationCoordinator(), service = SentenceAnalysisFixture()
+        let text = "Cats run. Cats sleep."
+        coordinator.open(itemID: item.id)
+        coordinator.setMode(.tap)
+        show(coordinator, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        try await waitFor { coordinator.pendingCount == 0 && coordinator.translations.count == 2 }
+        let layout = coordinator.layoutRevision, first = coordinator.translations[0].range
+        coordinator.replaceTranslation(at: first, with: "Кошки бегут.")
+        XCTAssertEqual(coordinator.translations.map(\.translation), ["Кошки бегут.", "Перевод: Cats sleep."])
+        XCTAssertEqual(coordinator.layoutRevision, layout, "a new layout would drop the selection under the open card")
+        coordinator.settleLayout()
+        XCTAssertEqual(coordinator.layoutRevision, layout + 1)
+        coordinator.replaceTranslation(at: NSRange(location: 3, length: 2), with: "ничего")
+
+        let reopened = BookAutoTranslationCoordinator()
+        show(reopened, text: text, item: item, vocabulary: vocabulary, context: container.mainContext, service: service)
+        XCTAssertEqual(reopened.translations.map(\.translation), ["Кошки бегут.", "Перевод: Cats sleep."])
+        let pages = await service.pages.count
+        XCTAssertEqual(pages, 1)
+    }
+
+    func testTheSameSentenceIsRecognisedWithoutItsOuterMarks() {
+        let sentence = "/ Niech leży niczym suchy kwiat/ w odległej rwany stronie."
+        XCTAssertTrue(SentenceQuestionRequest.isWhole("Niech leży niczym suchy kwiat/ w odległej rwany stronie", of: sentence))
+        XCTAssertFalse(SentenceQuestionRequest.isWhole("w odległej rwany stronie", of: sentence))
+    }
+
     func testStrictPunctuationSplitsPolishDialogueAndPreservesUTF16Source() {
         let expected = [
             "😀 A jak on umiał podnosić ducha!...",

@@ -85,6 +85,8 @@ struct SentenceQuestionRequest: Identifiable {
     /// A guest tapped Ask.
     var offersSignIn = false
     var translationCache = SelectionTranslationCache()
+    /// Tells the page that a whole sentence of it has a precise translation.
+    @ObservationIgnored var sentenceTranslated: ((ReaderSentence, String) -> Void)?
 
     func update(_ selection: ReaderTextSelection?) {
         // A new selection supersedes the previous "Added · Undo" toast.
@@ -189,6 +191,8 @@ private struct ReaderSelectionDock: View {
     @State private var onDevice = OnDeviceQuickTranslation()
     /// Set while the card is open upwards with the explanation in context.
     @State private var explanation: SelectionTranslationCoordinator?
+    /// The precise translation of the whole sentence; `selection` still carries the one the page had.
+    @State private var preciseSentence: String?
     @State private var saveError: String?
     private static let explanationID = "explanation"
     /// As in the player it covers: any larger, five actions would take the page away from the text.
@@ -228,6 +232,7 @@ private struct ReaderSelectionDock: View {
                 if let value, onDevice.text == selection.text { quickTranslation = value; missing = nil }
             }
             .onChange(of: onDevice.failed) { _, failed in if failed, onDevice.text == selection.text { missing = .unavailable } }
+            .onChange(of: explanation?.isPrecise == true) { _, precise in if precise { keepPreciseSentence() } }
             .onDisappear { stopAudio(); leaveExplanation() }
             .alert("Could not save or play", isPresented: Binding(
                 get: { saveError != nil || playback.errorMessage != nil },
@@ -323,7 +328,7 @@ private struct ReaderSelectionDock: View {
                 VStack(spacing: 16) {
                     textLines.multilineTextAlignment(.center).frame(maxWidth: .infinity)
                     if let explanation {
-                        ReaderSelectionExplanation(coordinator: explanation, sentenceTranslation: selection.sentence?.translation, ask: ask)
+                        ReaderSelectionExplanation(coordinator: explanation, sentenceTranslation: sentenceTranslation, ask: ask)
                             .font(.body)
                             .id(Self.explanationID)
                     }
@@ -340,6 +345,9 @@ private struct ReaderSelectionDock: View {
         .scrollBounceBehavior(.basedOnSize)
         .scrollIndicatorsFlash(onAppear: true)
     }
+
+    /// Under a precise translation of the whole sentence the usual one, which may contradict it, is not shown.
+    private var sentenceTranslation: String? { preciseSentence ?? selection.sentence?.translation }
 
     private var translation: String? { explanation?.selectedTranslation ?? savedTranslation ?? quickTranslation }
 
@@ -374,7 +382,7 @@ private struct ReaderSelectionDock: View {
                     .foregroundStyle(Theme.textSecondary)
                     .dynamicTypeSize(...Self.largestControl)
             }
-            if explanation == nil, let sentence = selection.sentence?.translation, sentence != translation {
+            if explanation == nil, let sentence = sentenceTranslation, sentence != translation {
                 Text(sentence)
                     .font(pad ? .title3 : .callout)
                     .foregroundStyle(Theme.textSecondary)
@@ -467,6 +475,7 @@ private struct ReaderSelectionDock: View {
         stopAudio()
         // Another selection closes the explanation: only the learner asks for a paid one.
         leaveExplanation()
+        preciseSentence = nil
         let next = makePreview(selection)
         preview = next
         audio = nil
@@ -528,6 +537,13 @@ private struct ReaderSelectionDock: View {
         coordinator.start(service: contextAnalysisService, context: context)
     }
 
+    private func keepPreciseSentence() {
+        guard let translation = explanation?.selectedTranslation, let sentence = selection.sentence, sentence.translation != nil,
+              SentenceQuestionRequest.isWhole(selection.text, of: sentence.text) else { return }
+        preciseSentence = translation
+        model.sentenceTranslated?(sentence, translation)
+    }
+
     /// A request under way goes on, since it is paid for; a failed one is made again the next time.
     private func leaveExplanation() {
         if case .failed = explanation?.status { explanation?.dismiss() }
@@ -543,14 +559,14 @@ private struct ReaderSelectionDock: View {
             guard let whole = makePreview(sentence.selection) else { return }
             let isWhole = SentenceQuestionRequest.isWhole(selection.text, of: sentence.text)
             var subject = explanation
-            if isWhole, explanation.selectedTranslation == nil, let translation = sentence.translation {
+            if isWhole, explanation.selectedTranslation == nil, let translation = sentenceTranslation {
                 // The page already has the translation of the whole sentence.
                 var translated = preview
                 translated.cachedTranslation = translation
                 subject = SelectionTranslationCoordinator(preview: translated)
             }
             model.question = SentenceQuestionRequest(
-                sentence: sentence.text, sentenceTranslation: sentence.translation, selectedText: isWhole ? nil : selection.text,
+                sentence: sentence.text, sentenceTranslation: sentenceTranslation, selectedText: isWhole ? nil : selection.text,
                 sourceLanguage: preview.sourceLanguageCode, targetLanguage: preview.targetLanguageCode,
                 subject: .selection(subject), audio: { PhraseAudioRequest(preview: whole, items: $0) })
         }
