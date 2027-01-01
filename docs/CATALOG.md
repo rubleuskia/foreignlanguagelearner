@@ -35,6 +35,9 @@ Tracks keep the provider's order, except that a file listed twice is taken once 
 text are moved (`WolneLekturySource.MisplacedTracks`): alignment needs the audio in the order of the text, and a misplaced chapter
 longer than 180 seconds fails the book with `INSUFFICIENT_ANCHORS`.
 
+A book whose recording does not narrate its text is kept out by its slug (`WolneLekturySource.Withdrawn`), so a refresh does not bring it
+back. To withdraw a book at once, add the slug and delete its record from the active generation; its prepared result stays in the library bucket.
+
 ## App and book format
 
 Catalog combines provider metadata with the existing prepared library titles. It does not reconcile editions by title. Default shelves show root works, with nested works reachable through collections and global search. Provider genres remain available while broad genre memberships determine shelves.

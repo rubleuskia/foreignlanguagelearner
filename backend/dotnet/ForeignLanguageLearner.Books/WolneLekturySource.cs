@@ -40,6 +40,18 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         ["wells-wehikul-czasu"] = ("wells-wehikul-czasu_001_epilog.mp3", "wells-wehikul-czasu_013_rozdzial-xii.mp3"),
     };
 
+    /// <summary>
+    /// Books kept out of the catalog, because their recording does not narrate their text. Checked by listening on 2026-12-31
+    /// (docs/BOOK_TIMINGS_2026-12-31.md). A slug leaves this list when the provider has the right recording.
+    /// </summary>
+    private static readonly HashSet<string> Withdrawn = new(StringComparer.Ordinal)
+    {
+        "bajki-i-przypowiesci-lew-i-zwierzeta", // another fable of the same name, which "lew-i-zwierzeta" has rightly
+        "keff-snajper-poemat-bez-dedykacji", // the song "Blues pod tytułem Snajper"
+        "szewczenko-kobziarz", // only the translator's foreword; the poems are books of their own
+        "tkaczyszyn-dycki-kamien-pelen-pokarmu", // five poems of the whole collection
+    };
+
     /// <summary>The audiobook listing; entries that are not objects read as <c>null</c>.</summary>
     public async Task<IReadOnlyList<WlListingItem?>> Listing(CancellationToken cancellation)
     {
@@ -146,10 +158,10 @@ internal sealed partial class WolneLekturySource(HttpClient http)
         return (length, Convert.ToHexStringLower(digest.GetHashAndReset()));
     }
 
-    /// <summary>The catalog record of a provider book, or null when the book is not a Polish audiobook with a text.</summary>
+    /// <summary>The catalog record of a provider book, or null when the book is withdrawn or not a Polish audiobook with a text.</summary>
     public static CatalogBook? Normalize(string slug, WlBookDetail detail, IReadOnlyList<SourceValidator>? validators = null)
     {
-        if (detail.Language != "pol" || detail.Preview) return null;
+        if (Withdrawn.Contains(slug) || detail.Language != "pol" || detail.Preview) return null;
         var tracks = new List<CatalogTrack>();
         var media = detail.Media ?? [];
         for (var index = 0; index < media.Count; index++)
