@@ -203,7 +203,7 @@ stages itself, allow 2,000,000,000 bytes of input; see [catalog long books](CATA
 validates audio with FFprobe, normalizes tracks, joins them in the manifest's client-selected
 order, and creates one M4A timeline. Guided multilingual base alignment produces subtitles and
 word timings. It decodes the timeline once to a raw 16 kHz PCM file in the job's scratch directory,
-transcribes it in windows of at most 20 minutes, locates matching passages (exact `difflib` up to 20,000
+transcribes it in windows of at most 20 minutes, locates matching passages (longest common subsequence up to 40,000
 words, otherwise split first at words that occur once in both the text and the transcription) and aligns
 each ≤3-minute passage read from that file, so memory does not grow with the length of the book. Cue/word validation precedes publication of an importable single-track book ZIP.
 ML runs in a child process so losing the lease or stopping the service terminates inference.

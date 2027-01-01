@@ -6,7 +6,6 @@ time. Only the transcribed words (text and times) of the whole book stay in memo
 """
 import bisect
 import collections
-import difflib
 import math
 import os
 import re
@@ -17,9 +16,13 @@ SAMPLE_RATE = 16000
 # Longest stretch transcribed at once. A window boundary can split one spoken word, which only costs
 # an anchor; the forced alignment itself never crosses a passage taken from the decoded file.
 WINDOW_SECONDS = 1200
-# Word sequences up to this length are matched exactly with difflib; its cost grows about quadratically, so a long book is
-# first split at words that occur once in both sequences (patience matching) and difflib runs only between those anchors.
-EXACT_MATCH_WORDS = 20000
+# Word sequences up to this length are matched optimally; the time grows with the product of the lengths (6 s for 40,000 words), so
+# a longer book is first split at words that occur once in both sequences (patience matching).
+EXACT_MATCH_WORDS = 40000
+# Silence kept after the last word of a text whose end was recognized.
+TAIL_SECONDS = 1.0
+# Largest table of a common subsequence kept in memory whole; larger ones are halved first (Hirschberg).
+TABLE_CELLS = 4_000_000
 
 
 class PcmAudio:
@@ -99,37 +102,80 @@ def _single_positions(words):
     return {word: index for index, word in enumerate(words) if counts[word] == 1}
 
 
+def common_subsequence(book, heard):
+    """(book index, heard index) pairs of a longest common subsequence of two integer arrays, in order.
+
+    The longest run of equal words, which difflib takes first, may be a refrain heard at another place, and everything between is
+    then matched around it. The longest subsequence over the whole text has no such choice to get wrong.
+    """
+    import numpy
+
+    def lengths(a, b):
+        row = numpy.zeros(len(b) + 1, dtype=numpy.int32)
+        for value in a:
+            row[1:] = numpy.maximum.accumulate(numpy.maximum(row[1:], row[:-1] + (b == value)))
+        return row
+
+    def table(a, b, a_start, b_start):
+        rows = numpy.zeros((len(a) + 1, len(b) + 1), dtype=numpy.int32)
+        for index, value in enumerate(a):
+            rows[index + 1, 1:] = numpy.maximum.accumulate(numpy.maximum(rows[index, 1:], rows[index, :-1] + (b == value)))
+        found, i, j = [], len(a), len(b)
+        while i and j:
+            if a[i - 1] == b[j - 1]:
+                i, j = i - 1, j - 1
+                found.append((a_start + i, b_start + j))
+            elif rows[i - 1, j] >= rows[i, j - 1]:
+                i -= 1
+            else:
+                j -= 1
+        return found[::-1]
+
+    pairs, pending = [], [(0, len(book), 0, len(heard))]
+    while pending:
+        a_start, a_end, b_start, b_end = pending.pop()
+        a, b = book[a_start:a_end], heard[b_start:b_end]
+        if not len(a) or not len(b):
+            continue
+        if len(a) == 1 or len(a) * len(b) <= TABLE_CELLS:
+            pairs.extend(table(a, b, a_start, b_start))
+            continue
+        half = len(a) // 2
+        split = int(numpy.argmax(lengths(a[:half], b) + lengths(a[half:][::-1], b[::-1])[::-1]))
+        pending.append((a_start + half, a_end, b_start + split, b_end))
+        pending.append((a_start, a_start + half, b_start, b_start + split))
+    return pairs
+
+
 def matching_blocks(book, heard, exact=None):
     """difflib-style (book index, heard index, size) runs of equal words, ending with the (len, len, 0) sentinel."""
+    import numpy
     exact = EXACT_MATCH_WORDS if exact is None else exact
-    blocks = []
+    numbers = {}
+    # A token without letters (a dash) matches nothing: empty words get numbers of their own on each side.
+    a_ids = numpy.array([numbers.setdefault(word, len(numbers)) if word else -1 for word in book], dtype=numpy.int32)
+    b_ids = numpy.array([numbers.setdefault(word, len(numbers)) if word else -2 for word in heard], dtype=numpy.int32)
+    pairs = []
 
     def match(a_start, a_end, b_start, b_end):
-        if a_start >= a_end or b_start >= b_end:
-            return
-        if a_end - a_start <= exact and b_end - b_start <= exact:
-            matcher = difflib.SequenceMatcher(None, book[a_start:a_end], heard[b_start:b_end], autojunk=False)
-            blocks.extend((a + a_start, b + b_start, size) for a, b, size in matcher.get_matching_blocks() if size)
-            return
-        anchors = unique_anchors(book[a_start:a_end], heard[b_start:b_end])
+        anchors = [] if max(a_end - a_start, b_end - b_start) <= exact else unique_anchors(book[a_start:a_end], heard[b_start:b_end])
         if not anchors:
-            matcher = difflib.SequenceMatcher(None, book[a_start:a_end], heard[b_start:b_end], autojunk=False)
-            blocks.extend((a + a_start, b + b_start, size) for a, b, size in matcher.get_matching_blocks() if size)
+            pairs.extend((a + a_start, b + b_start) for a, b in common_subsequence(a_ids[a_start:a_end], b_ids[b_start:b_end]))
             return
         a_next, b_next = a_start, b_start
         for a, b in anchors:
             match(a_next, a_start + a, b_next, b_start + b)
-            blocks.append((a_start + a, b_start + b, 1))
+            pairs.append((a_start + a, b_start + b))
             a_next, b_next = a_start + a + 1, b_start + b + 1
         match(a_next, a_end, b_next, b_end)
 
     match(0, len(book), 0, len(heard))
     merged = []
-    for a, b, size in blocks:
+    for a, b in pairs:
         if merged and merged[-1][0] + merged[-1][2] == a and merged[-1][1] + merged[-1][2] == b:
-            merged[-1] = (merged[-1][0], merged[-1][1], merged[-1][2] + size)
+            merged[-1] = (merged[-1][0], merged[-1][1], merged[-1][2] + 1)
         else:
-            merged.append((a, b, size))
+            merged.append((a, b, 1))
     return merged + [(len(book), len(heard), 0)]
 
 
@@ -152,7 +198,13 @@ def plan_chunks(text, transcription, duration, target_seconds=20):
             if (source_index > cuts[-1][0] and start - cuts[-1][1] >= target_seconds
                     and start < duration):
                 cuts.append((source_index, start))
-    cuts.append((len(book), duration))
+    # After the text the recording goes on with credits. When the last words were recognized, the last passage ends with them:
+    # otherwise the engine may spread those words over the credits.
+    end = duration
+    a, b, size = blocks[-2] if len(blocks) > 1 else (0, 0, 0)
+    if size >= 4 and not any(normalize(word) for word in book[a + size:]):
+        end = min(duration, float(words[b + size - 1]["end"]) + TAIL_SECONDS)
+    cuts.append((len(book), end if end > cuts[-1][1] else duration))
     if any(end - start > 180 for (_, start), (_, end) in zip(cuts, cuts[1:])):
         raise ValueError("Insufficient matching transcript anchors. Use shorter matching excerpts.")
     return cuts

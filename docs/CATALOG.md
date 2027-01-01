@@ -90,11 +90,12 @@ What changed so every one of them fits:
   16 kHz PCM file next to the job, transcribes it in windows of at most 20 minutes and aligns each ≤3-minute
   passage from that file. Only the transcribed words stay in memory, so peak memory is set by the window,
   not by the length of the book (measurements below).
-- **Matching time.** Locating the passages used one `difflib` match over the whole book, which grows about
-  quadratically: on a synthetic 460,000-word book (≈50 h) it had not finished after 17 minutes on a laptop.
-  Sequences longer than 20,000 words are now split at words that occur once in both the text and the
-  transcription (patience matching) and matched exactly between them: 1.2 s for 460,000 words, with the same
-  passage count as before at 25,000 and 100,000 words.
+- **Matching.** Passages are located by a longest common subsequence of the words of the text and of the transcription
+  (`guided.common_subsequence`, memory bounded by halving). Until 2027-01-01 `difflib` did it, which takes the longest equal run first:
+  in verse with a refrain that run could join one stanza of the text to another one heard, and the highlight then lagged by more than a minute.
+  The time grows with the product of the lengths (1.6 s for 20,000 words, 6 s for 40,000 on a laptop), so a book of more than 40,000 words is
+  first split at words that occur once in both the text and the transcription (patience matching).
+- **Credits.** When the last words of the text were recognized, the last passage ends one second after them and not with the recording.
 
 The worker task had 2 vCPU, 8 GiB and 40 GiB of ephemeral storage when these figures were taken; it runs on 8 vCPU and
 16 GiB since 2026-12-24 (`CLOUD_BOOK_ALIGNMENT.md`).
@@ -218,6 +219,10 @@ threads equally.
 Measured on 2026-12-23 on an Apple M5 Pro (18 cores, 24 GB), CPU inference, Whisper base: a 25-minute book took
 77 seconds with one process (about 0.05 of the audio length, about nine times faster than the 2-vCPU Fargate task),
 peak 1.4 GB.
+
+`catalog-cut-text --results results --output repaired` repairs the finished books whose recording lacks a piece of the text
+(`CatalogTextCuts.Known`, [the triage](BOOK_TIMINGS_2026-12-31.md)): it cuts the piece, aligns that chapter again with its own audio and
+writes the archive and `result.json` to the other directory. It changes neither `results` nor anything in AWS.
 
 `catalog-publish --catalog catalog.json --results results --jobs-table <BooksRequests table> --library-bucket <library bucket>`
 makes finished local books visible to the app. It verifies each archive against `result.json` and the catalog's
