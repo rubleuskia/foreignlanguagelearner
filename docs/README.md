@@ -11,6 +11,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [MEDIA_LIBRARY.md](MEDIA_LIBRARY.md) — the media library: book packages, tracks, languages, import and resource menu, dictionary language rules.
 - [BOOK_LIBRARY.md](BOOK_LIBRARY.md) — the curated built-in audiobook library downloaded through the operator API.
 - [CATALOG.md](CATALOG.md) — the Wolne Lektury discovery catalog: routes, shared jobs, long books, limits.
+- [OPEN_CATALOG_PLAN.md](OPEN_CATALOG_PLAN.md) — the plan, not implemented yet, for three free books of the learner's choice from the whole catalog, with the proposed popular top 20 (RU).
 - [CLOUD_BOOK_ALIGNMENT.md](CLOUD_BOOK_ALIGNMENT.md) — aligning an own book (audio plus text) in the cloud: workflow, limits, worker image, recovery.
 - [PURCHASES.md](PURCHASES.md) — Premium as an App Store and Google Play subscription: StoreKit 2 and Play Billing in the apps, verification and notifications in the backend, stand-ins for tests and Debug builds.
 - [PARALLEL_TEXT.md](PARALLEL_TEXT.md) — parallel text modes and "Ask about the sentence" on iOS, Android and the backend (the authoritative contract).
