@@ -30,6 +30,9 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2027-01-02 — [Without Premium an account chooses three books from the whole catalog, for good](decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md)
+- 2027-01-02 — [Catalog books added with Premium stay when it ends, and Premium adds at most 15 a month](decisions/2027-01-02-catalog-books-added-with-premium-stay-when-it-ends.md)
+- 2027-01-02 — [A book download needs a key beside its address](decisions/2027-01-02-a-book-download-needs-a-key-beside-its-address.md)
 - 2026-12-31 — [Evals are started by hand from Cloud Control; books without narration are held back from publication](decisions/2026-12-31-evals-are-started-by-hand-and-books-without-narration-are-held-back.md)
 - 2026-12-31 — [A precise translation is asked for and costs 30 requests; answers are kept for a month](decisions/2026-12-31-a-precise-translation-costs-30-requests-and-answers-are-kept-for-a-month.md)
 - 2026-12-30 — [iOS: an answer belongs to the phrase it was asked about](decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)
@@ -41,14 +44,14 @@ superseded_by: <file name>     # optional
 - 2026-12-29 — [Book files in S3 have no expiry](decisions/2026-12-29-book-files-in-s3-have-no-expiry.md)
 - 2026-12-27 — [A broken book download is resumed, on iOS with the resume data of URLSession](decisions/2026-12-27-a-broken-book-download-is-resumed.md)
 - 2026-12-26 — [An automatic phrase clip is at most two minutes](decisions/2026-12-26-an-automatic-phrase-clip-is-at-most-two-minutes.md)
-- 2026-12-26 — [Only three chosen books are free; the rest of the catalog and own books need Premium](decisions/2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md)
+- 2026-12-26 — [Only three chosen books are free; the rest of the catalog and own books need Premium](decisions/2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md) — superseded by the 2027-01-02 decision about three books of one's choice
 - 2026-12-26 — [Premium has no free trial](decisions/2026-12-26-premium-has-no-free-trial.md)
 - 2026-12-26 — [The App Store upload is built with Xcode 27; the tests stay on Xcode 26 until the xcode-27 image runs simulators normally](decisions/2026-12-26-the-upload-is-built-with-xcode-27-the-tests-stay-on-xcode-26-for-now.md)
 - 2026-12-26 — [Manual phrase audio boundaries stay within ten seconds of the automatic clip](decisions/2026-12-26-manual-phrase-audio-boundaries-stay-within-ten-seconds-of-the-automatic-clip.md)
 - 2026-12-26 — [Own audio that is a catalog book is recognized by its files](decisions/2026-12-26-own-audio-that-is-a-catalog-book-is-recognized-by-its-files.md)
-- 2026-12-25 — [Catalog books added with Premium close when Premium ends, also offline](decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md)
+- 2026-12-25 — [Catalog books added with Premium close when Premium ends, also offline](decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md) — superseded by the 2027-01-02 decision that they stay
 - 2026-12-25 — [Own files are aligned only with Premium, and downloads have a daily budget](decisions/2026-12-25-own-files-are-aligned-only-with-premium-and-downloads-have-a-daily-budget.md)
-- 2026-12-25 — [A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka](decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)
+- 2026-12-25 — [A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka](decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md) — superseded by the 2027-01-02 decision about three books of one's choice
 - 2026-12-25 — [Settings is the fifth tab, and the bar of the library has the plus only](decisions/2026-12-25-settings-is-a-tab-and-the-library-bar-has-the-plus-only.md)
 - 2026-12-25 — [A guest sees the whole catalog, and Premium is offered after the free books, not before](decisions/2026-12-25-a-guest-sees-the-whole-catalog-and-pays-nothing-before-the-free-books-are-used.md) — superseded by the 2026-12-26 decision that only three chosen books are free
 - 2026-12-25 — [Consent to cloud analysis is asked at the first Explain or Ask](decisions/2026-12-25-consent-to-cloud-analysis-is-asked-at-the-first-explain-or-ask.md)

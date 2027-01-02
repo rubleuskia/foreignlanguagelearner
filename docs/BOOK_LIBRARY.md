@@ -7,11 +7,10 @@ live in device-only Keychain entries; the session renews automatically.
 ## API
 
 - `GET /v1/library/books` → `{schema_version: 1, books: [{id, title, language, bytes, sha256, ...metadata}]}`.
-- `GET /v1/library/books/{id}/download` → `{schema_version: 1, url, expires_in: 900, bytes, sha256}`.
+- `GET /v1/library/books/{id}/download` → `{schema_version: 1, url, headers, expires_in: 900, bytes, sha256}`.
 
-Both routes require the existing Cognito JWT scope and the live `operator` group check. Only catalog IDs can be downloaded. S3 is private; signed URLs are bearer
-credentials usable for 15 minutes, even if the Cognito session is subsequently revoked. Do not log
-or share URLs. Downloads stream to disk, verify byte count and SHA-256, then open the existing
+Both routes require the existing Cognito JWT scope and the live `operator` group check. Only catalog IDs can be downloaded. S3 is private.
+See [the download address](#the-download-address) for what `url` and `headers` are. Downloads stream to disk, verify byte count and SHA-256, then open the existing
 complete ZIP import wizard. The ordinary manifest, synchronization, vocabulary, preview and commit
 validation all apply. Cancel/retry and expired-token errors are available in the library screen.
 ZIPs are removed after the import sheet closes. Imported files remain available offline.
@@ -48,15 +47,16 @@ the metadata file when publishing new books; the app does not scrape web pages a
 every recording licence of a book; both apps show them on the catalog, free-library and book pages. Licences come from the source page and the
 MP3 tags of every track, because one recording can mix licences. The API does not return this field, so add it with every new title.
 
-## Free books without sign-in
+## The download address
 
-`GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download` have no JWT authorizer. They serve
-only the IDs in `FREE_LIBRARY_BOOKS` (CDK context `freeLibraryBooks`, comma-separated, also settable in Cloud Control; the same list
-is the whole catalog of an account without Premium, see [purchases](PURCHASES.md#what-premium-changes);
-default `carroll-alicja-w-krainie-czarow`, `katarynka` and `robinson-crusoe`, see
-[the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md)), from the same catalog and with the same 15-minute presigned URLs. The
-apps use them when no operator is signed in (iOS on the free shelf of the Catalog tab, Android also in its Built-in library), so the first-run tutorial book downloads without an account.
-The anonymous routes share the request rate and the handler concurrency of [the operator API](OPERATOR_CLOUD.md#capacity).
+`url` is a presigned S3 address usable for 15 minutes, even if the Cognito session is revoked meanwhile. It is signed together with a random
+32-byte key: the download must send `headers` (`{"x-download-key": "…"}`) exactly as given, also when it is resumed. The address shows only
+the name of the header, so passed on alone it is refused by S3 with 403. The key is neither stored nor logged; do not log it or the address
+in an app. The results of `GET /v1/book-alignments/{id}/result` (catalog and own books) are signed in the same way (`DownloadAddress`).
+It is no single-use link: the same app may repeat the request while the address is valid, which resuming needs
+([decision](../knowledgebase/decisions/2027-01-02-a-book-download-needs-a-key-beside-its-address.md)).
+
+There is no download without a sign-in.
 
 ## Storage and publishing
 

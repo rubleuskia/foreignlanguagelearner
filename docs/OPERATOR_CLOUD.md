@@ -30,7 +30,7 @@ confirming the live session and subject. Roles are Cognito groups, read from the
 | `user` | any signed-in Google account | `GET /v1/me`, `/v1/health`, translation, word explanation, listening and sentence question requests (`POST /v1/sentence-questions`) and their status, within the free trial or the Premium month; feedback (`/v1/feedback`); the catalog; its imports and alignment of own files need Premium (below) |
 | `operator` | members of the group `operator` | everything: also the whole library, exams, sync reports, catalog refresh and alignment without limits, with model requests against `dailyModelLimit` instead of the trial |
 
-Without a sign-in only the free books ([BOOK_LIBRARY.md](BOOK_LIBRARY.md)), the metadata of the prepared catalog books ([CATALOG.md](CATALOG.md))
+Without a sign-in only the metadata of the prepared catalog books ([CATALOG.md](CATALOG.md))
 and the store notifications answer. Any other route answers `403 OPERATOR_REQUIRED` for a `user`. The free trial is `trialRequests`
 (default 100) model requests per person for life, run on `trialModel` (default `gpt-6-luna`); a request
 counts when admitted and is given back if it fails or its outcome is unknown. The counter is keyed by a
@@ -45,15 +45,26 @@ month answers `429 MONTHLY_LIMIT_REACHED`. When Premium ends, what is left of th
 have their own ceiling, `premiumDailyLimit` (default 25,000, enough for 150 people who use their month evenly) per UTC day, so free users cannot use it up. The Cognito subject owns the operator's requests
 and data. Removing a user from the group takes effect on their next token (at most 15 minutes). Runtime roles have resource-scoped access and do not receive AWS admin access.
 
-**Free books and Premium.** A `user` without Premium may add only the catalog books in `freeLibraryBooks` (CDK context,
-default `carroll-alicja-w-krainie-czarow`, `katarynka`, `robinson-crusoe`; Lambda env `FREE_LIBRARY_BOOKS` of both the operator and the
-book Lambda), the same books a guest downloads without signing in. `POST /v1/catalog/books/{id}/import` and the download of its result answer
-`403 PREMIUM_REQUIRED` for every other book; a book whose result is not ready answers `409 BOOK_NOT_PREPARED` first. An active Premium
-entitlement (`entitlement:{trial key}`) opens the whole catalog and [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits). The backend keeps no
-list of the books a person has: there are no free places to count (they existed until 2026-12-29, with `POST /v1/library/personal-books`).
-`GET /v1/me` returns `library: {premium, premium_expires_at, free_catalog_books, model_requests, limits, purchases, google_purchases}`,
-absent for operators: `free_catalog_books` lists the catalog ids everyone keeps [when Premium ends](PURCHASES.md#when-premium-ends), `limits`
-the numbers of both plans ([limits](PURCHASES.md#limits)), `purchases` is absent until the App Store is configured, `google_purchases` until
+**Catalog books and Premium.** Every account chooses `freeCatalogBooks` (CDK context, default 3, 1..100) books from the whole catalog, for good.
+An active Premium entitlement (`entitlement:{trial key}`) adds up to `premiumCatalogBooks` (default 15, 1..1000) new ones a UTC month and
+opens [aligning own files](CLOUD_BOOK_ALIGNMENT.md#limits). A work shorter than `shortWorkMinutes` (default 10, 1..120) counts in neither
+limit; one without a readable length counts. Lambda env: `FREE_CATALOG_BOOKS`, `PREMIUM_CATALOG_BOOKS`, `SHORT_WORK_MINUTES`.
+
+- **When a place is taken.** `POST /v1/catalog/books/{id}/import` takes it in one conditional write, so simultaneous requests cannot pass a
+  limit. Adding a book again takes nothing, and a book whose result is not ready answers `409 BOOK_NOT_PREPARED` before anything is written.
+- **Refusals.** `403 CATALOG_BOOK_LIMIT` without a free place, `403 CATALOG_MONTH_LIMIT` when the Premium month is used up.
+  `403 PREMIUM_REQUIRED` is left for own files.
+- **Download.** `…/result` of a catalog book needs the book to have been added, with Premium too: the ids of the shared jobs follow from the
+  public catalog, so otherwise a download would go around the monthly limit. The refusal is `403 CATALOG_BOOK_LIMIT`.
+- **What is stored.** `books:catalog:{trial key}` in the operator table, no TTL: `book_ids` (every book that took a place, on either plan),
+  `m#{yyyy-MM}` (those of a Premium month) and `b#{book id}` = `{added_at, by}` for every book, `by` being `place`, `short` or `premium`. It is
+  the history of additions: the server does not see a book deleted on a device. After Premium its books count against the free places, so who
+  added one has two left and who added three or more has none ([why](../knowledgebase/decisions/2027-01-02-catalog-books-added-with-premium-stay-when-it-ends.md)).
+
+`GET /v1/me` returns `library: {premium, premium_expires_at, catalog_books, added_catalog_books, catalog_month, model_requests, limits, purchases,
+google_purchases}`, absent for operators. `catalog_books: {limit, used, remaining}` are the free places (`used` may pass `limit` after Premium),
+`added_catalog_books` the ids of every book the person has added, `catalog_month: {limit, used, remaining, resets_at}` the Premium month or
+`null` without Premium, `limits` the numbers of both plans ([limits](PURCHASES.md#limits)); `purchases` is absent until the App Store is configured, `google_purchases` until
 Google Play is. Purchases write the entitlement through `POST /v1/purchases/apple` and `/google`, and the public `/apple/notifications` and
 `/google/notifications` under the same path: see [purchases](PURCHASES.md). A `user` cannot refresh the catalog, start cloud alignment of
 catalog books, see unprepared ones or other people's jobs. Own books imported on the device never reach the server, so that they need
@@ -62,6 +73,12 @@ Premium is checked by the apps; the catalog and the limits on aligning own files
 `PREMIUM_ALIGNMENT_HOURS`, `ALIGNMENT_DAILY_LIMIT`, `PREMIUM_STORAGE_GIGABYTES`). Every account, with Premium too, may be given
 `downloadDailyGigabytes` (CDK context, default 5, 1..1000; Lambda env `DOWNLOAD_DAILY_GIGABYTES`) of book archives per UTC day; then the
 answer is `429 DOWNLOAD_LIMIT_REACHED`. The numbers behind these defaults are in [the economics of Premium](PREMIUM_ECONOMICS_2026-12.md).
+
+**What the log counts.** The apps have no analytics; these events name neither the person nor the book. The book Lambda logs
+`catalog_book_added` (`by`), `catalog_place_taken` (`used`, `limit`, `popular`, `last`), `catalog_limit_reached` and `catalog_month_limit_reached`
+(`limit`); metric filters turn them into `CatalogPlaceTaken`, `CatalogFirstPlaceTaken`, `CatalogLastPlaceTaken` and `CatalogLimitReached` in
+`FLL/Catalog`. The last one counts attempts, not people. The operator Lambda logs `premium_started` (`store`, `places_used`) when a subscription is
+first recorded and active, not for a renewal or a changed plan: `PremiumStarted` and `PremiumStartedAtLimit` in `FLL/Operator`. None has an alarm.
 
 **Units and attempts.** A model request costs one unit of the trial, of the Premium month and of the daily limit of all users together; a
 [page translation](PARALLEL_TEXT.md#6-backend-route-post-v1page-translations) costs one unit for every three sentences begun and is admitted
@@ -323,7 +340,7 @@ changes in a deployment, which a new `appleSignInKeyId` causes. Removing the set
 
 After deployment, the overview displays API URL, Cognito pool/client IDs, the hosted login URL, the
 operator group, model and SNS topic. Sign in once with the operator's Google account (Settings → Account in the app, or the helper below); the
-new pool user has no role yet, so the app shows only the free books. Then grant the role:
+new pool user has no role yet, so the app treats it as an ordinary account. Then grant the role:
 
 ```sh
 aws cognito-idp admin-add-user-to-group --region eu-north-1 --user-pool-id POOL_ID_FROM_OUTPUT \

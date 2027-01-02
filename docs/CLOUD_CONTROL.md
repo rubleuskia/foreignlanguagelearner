@@ -106,8 +106,8 @@ enables a browser notification when an operation ends.
    compatibility before deployment. See [worker image and recovery](CLOUD_BOOK_ALIGNMENT.md#release-and-validation).
 2. Open the plan (**Просмотреть изменения**), including the CDK diff and IAM/deletion/replacement effects. Unexpected stacks,
    environment or unauthenticated application routes block the plan; the only routes allowed without the JWT authorizer
-   are the anonymous free-book routes `GET /v1/library/free-books` and `GET /v1/library/free-books/{id}/download`
-   (exact keys, see [BOOK_LIBRARY.md](BOOK_LIBRARY.md#free-books-without-sign-in)) and the store server notifications
+   are the catalog's metadata for a guest, `GET /v1/catalog/public-books` and `GET /v1/catalog/public-books/{id}`
+   (exact keys, see [CATALOG.md](CATALOG.md#api-and-storage)), and the store server notifications
    `POST /v1/purchases/apple/notifications` and `POST /v1/purchases/google/notifications`, which the handler accepts only
    with Apple's or Google's signature (see [PURCHASES.md](PURCHASES.md)). Oversized diffs that cannot be
    reviewed in the panel also block it. Already-deployed components cannot be silently omitted by

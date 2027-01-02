@@ -38,7 +38,7 @@ without line breaks. Keep the paragraph boundaries of the EPUB in the package an
 about 1,550 books. Playback and saved places depend on offsets in this text, so the format needs a version.
 
 **Count transferred bytes, not signed addresses (deferred 2026-12-25).** The daily download budget counts what `…/result` signs. An address
-can be fetched again for 15 minutes, and the three free books of a guest are not counted. Serving books through CloudFront with signed
+can be fetched again by the same app for 15 minutes. Serving books through CloudFront with signed
 cookies and reading its logs would count real transfer; decide after the first month's S3 data-transfer bill.
 
 **Recognize a catalog book whose audio was re-encoded.** Own audio is compared with the catalog by the SHA-256 of each file

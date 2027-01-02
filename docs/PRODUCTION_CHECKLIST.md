@@ -102,6 +102,22 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   succeeded, before 11 of 12. Details: [capacity](OPERATOR_CLOUD.md#capacity).
 - [x] **Deploy `BooksApi` with 1024 MB and measure the first opening of the catalog.** Done 2026-12-25 (`v0.0.1-backend.545`): 2.1 to 2.4 seconds on a new
   instance, before 5.3, and 0.2 to 0.5 on a running one, before 0.4 to 1.0, seen from a Mac. The function itself needs 1 second of the first, before 4.7.
+- [ ] **Check the download key on the real bucket before deploying the server of 2027-01-02.** With a presigned address of any book: the query has
+  `X-Amz-SignedHeaders=host;x-download-key`; a request without the header and with another value answers 403; with it, a `Range` request goes on.
+  Then on devices: a broken download is resumed on iOS (`resumeData` must keep the header; otherwise use own `Range` requests) and on Android.
+  Why: the signature is tested only locally, and a mistake here stops every book download. See
+  [the download address](BOOK_LIBRARY.md#the-download-address).
+- [ ] **Deploy `OperatorStack` and `OperatorAlignment` with three books of one's choice together with the app builds that know them.** Start Cloud
+  Control from the same version and remove `freeLibraryBooks` from its settings: the new version does not know it. First delete the old test records
+  `books:catalog:*` in the operator table (after looking at them): books of December in `book_ids` would take places. Then open the first page of
+  `GET /v1/catalog/public-books` without a token: it must have `popular` with 20 ids, `plan`, and no `popular_books_missing` in the log. Why: the builds before the change need
+  `library.free_catalog_books` and the routes `free-books`, which are gone.
+- [ ] **After that deployment check the limits on the live backend:** a fourth book answers `403 CATALOG_BOOK_LIMIT`, a work shorter than 10 minutes is
+  still added, and the record of the account has the id, date and grounds of every book. Why: tested with DynamoDB Local only.
+- [ ] **Listen to the 20 popular books against their text:** the beginning, the middle and the end. Why: they are offered to every new person, and the
+  387 books aligned in AWS were never checked by ear; *Katarynka* is marked `review-required`.
+- [ ] **Check the rights to the popular books:** the licences of the recordings and the status of the translations in the USA
+  ([decision](../knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md)).
 - [ ] **Deploy `OperatorAlignment` with the open catalog before an app build that shows the catalog to guests.** Cloud Control must be started from the
   same version: an older one refuses the two routes without a sign-in. Then open `GET /v1/catalog/public-books` without a token, and the Catalog tab as
   a guest. Why: until the deploy a guest sees an error above the free books. See [CATALOG.md](CATALOG.md).
@@ -109,11 +125,11 @@ a secret, a deployment step, a legal page, a limit to measure) adds an item here
   the list, the package of `wl-katarynka-3dab91e1` was added to the library, and `catalog.json` keeps the other nine. Without a token the API lists the three
   books and gives a working download link for each. Details: [BOOK_LIBRARY.md](BOOK_LIBRARY.md#katarynka-2026-12-26). Why:
   [the decision](../knowledgebase/decisions/2026-12-25-a-guest-gets-three-free-books-whose-rights-are-clear-everywhere.md).
-- [ ] **As a guest, download each of the three free books in the app, and listen to *Katarynka* against its text.** Why: only the API was checked after the
+- [x] **As a guest, download each of the three free books in the app, and listen to *Katarynka* against its text.** Obsolete since 2027-01-02: a guest downloads nothing, and no books are named as free ([decision](../knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md)). Why it was here: only the API was checked after the
   publication, and the package is marked `review-required`: nobody has confirmed its synchronization by ear.
-- [ ] **Look at the covers of the three free books on a device** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library after
+- [x] **Look at the covers of the three free books on a device** (*Alicja*, *Katarynka*, *Robinson Crusoe*), in the catalog and in the library after
   adding them, on iOS and Android. They come from the catalog of Wolne Lektury, whose metadata declares the three pictures public domain. Why: they are
-  the first books a guest sees.
+  the first books a guest sees. Obsolete since 2027-01-02: a guest downloads nothing, and no books are named as free ([decision](../knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md)).
 - [ ] **Deploy the backend that names unexpected errors in its log**, then look for `operator_api_error`. Why: one `POST /v1/context-analyses` answered
   500 on 2026-12-25 before it reached the model, and the deployed version logs no cause. The DynamoDB client does not retry (`MaxErrorRetry = 0`), so one
   lost connection may be enough.
@@ -205,9 +221,13 @@ device. Still to do:
 - [x] **Choose and set a replacement for the starter book *Mały Książę*** in the code. Done 2026-12-25: *Alicja w Krainie Czarów*
   (`carroll-alicja-w-krainie-czarow`). Lewis Carroll died in 1898; Wolne Lektury gives the translation under Licencja Wolnej Sztuki 1.3 and
   the recording under CC BY-SA 4.0. See [the decision](../knowledgebase/decisions/2026-12-25-the-first-run-book-is-alicja-w-krainie-czarow.md).
-- [ ] **Deploy `OperatorStack` with the new starter book and release the apps built with it,** then go through the first run on a device as a guest:
+- [x] **Deploy `OperatorStack` with the new starter book and release the apps built with it,** then go through the first run on a device as a guest:
   download Alicja, take the tour. Why: the free book comes from the stack and the tour's book from the app. While only one is
-  updated, a guest sees a free book without the "Start here" mark and the tour.
+  updated, a guest sees a free book without the "Start here" mark and the tour. Obsolete since 2027-01-02: a guest downloads nothing, and no books are named as free ([decision](../knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md)).
+- [ ] **Remove *Rok 1984* from the catalog, or leave out or hide it in the countries where it is protected.** It is one of the 20 popular books
+  (`wl-orwell-rok-1984-fdc8bc68`). Orwell died in 1950, so the novel is free in the EU; in the USA the original of 1949 is protected until the end
+  of 2044, and the free licence covers only the Polish translation and the recording. A lawyer should confirm the terms. Why: guideline 5.2.1;
+  the catalog is the same in every country, like with *Mały Książę* below.
 - [ ] **Remove *Mały Książę* from the built-in library and the catalog, or leave out the countries where it is protected.** It is still in
   `library/catalog.json` (`saint-exupery-maly-ksiaze`) and in the catalog of Wolne Lektury (`wl-saint-exupery-maly-ksiaze-29f5e716`). A weekly refresh
   brings a deleted catalog entry back, so the importer needs an exclusion list. Check the catalog for other authors who died after 1955 or
@@ -220,10 +240,16 @@ device. Still to do:
   offered: the CC BY-SA and Licencja Wolnej Sztuki books ask for the same licence, and the apps say only that the book was changed. Why:
   guideline 5.2.1 and the [rules of use](https://wolnelektury.pl/info/zasady-wykorzystania/).
 - [ ] **Try the subscription sheet from the account deletion dialog** with a sandbox purchase. Why: tests only check that the button is there.
+- [ ] **Describe the catalog in both stores as it is:** three books of one's choice without Premium, up to 15 new ones a month with it, not an
+  unlimited catalog. Why: guideline 2.3, and the description is part of the offer.
+- [ ] **Add the history of catalog books to the privacy policy and the privacy forms of both stores:** the server keeps which catalog books a person added and when;
+  after the account is deleted the list of books of 10 minutes or longer stays under a hash ([accounts](ACCOUNTS.md#deleting-an-account)).
+  Why: the forms must name what is collected and kept.
 - [ ] **State in the store description that translations are into Russian only.** Why: a reviewer or learner who reads another language must
   know it before installing (guideline 2.3).
 - [ ] **Prepare the review access and Review Notes:** a demo account that signs in from an unfamiliar place, or a tested other way in; why
-  Premium needs an account (limits and Premium follow the account across devices); that AI answers come from OpenAI. Have the backend
+  a catalog book needs an account (the three chosen books belong to it, and the catalog is open without one; guideline 5.1.1(v)), with free
+  places left on the demo account; why Premium needs an account (limits and Premium follow the account across devices); that AI answers come from OpenAI. Have the backend
   deployed and on the paid AWS plan, and the API limits raised, before submitting. Why: guideline 2.1 requires a working backend and full access.
 - [ ] **Submit the first subscription together with the app version.** Why: Apple reviews the first subscription only with a new version.
 - [ ] **Declare the trader status for the EU (DSA)** in App Store Connect and decide which address, phone and email to show. Why: subscriptions
@@ -245,8 +271,7 @@ See [purchases](PURCHASES.md).
   `GET /v1/me` no longer returns `library.catalog_books` and `personal_books` and returns `library.limits`, and
   `POST /v1/library/personal-books` is gone. An app built before the change cannot read the answer and cannot add an own book; an app built
   after it cannot read the answer of an older backend. Deploy the backend first, then give testers the new builds.
-- [ ] **After that deployment check the free plan and the limits on the live backend:** an account without Premium adds each of the three
-  free books and gets `403 PREMIUM_REQUIRED` for any other; `GET /v1/me` shows `library.limits` with the numbers of
+- [ ] **After that deployment check the free plan and the limits on the live backend:** `GET /v1/me` shows `library.limits` with the numbers of
   [the table](PURCHASES.md#limits); a page of parallel text of 4..6 sentences takes 2 from `model_requests`; `GET /v1/book-alignments/usage`
   answers; a book deleted from the cloud is gone from `GET /v1/book-alignments` and from the bucket (`books/user-…/{id}/` has no versions
   left). Why: these rules are tested with DynamoDB Local and stand-ins only.
@@ -263,11 +288,9 @@ See [purchases](PURCHASES.md).
 - [ ] **Review the limits in Cloud Control before the first sale** (`premiumRequests`, `premiumAlignmentHours`, `premiumStorageGigabytes`
   and the others of [the table](PURCHASES.md#limits)). Why: they are the offer the stores' texts and the Premium page describe; changing
   one later changes the offer for people who have already paid.
-- [ ] **Try the end of Premium on real devices with a Sandbox subscription:** add catalog books with Premium, let it expire, and check on
-  iOS and Android that those books show a lock and do not open (also from the lock screen controls and after a restart in airplane
-  mode), that the three free books open, and that a renewal opens everything
-  without a download. Then stay offline for more than 7 days past the paid date (or move the device clock forward and back) and check that
-  the app asks for a connection. Why: the lock is tested with stand-ins only, and it is what keeps a one-month subscriber from keeping the catalog.
+- [ ] **Try the end of Premium on real devices with a Sandbox subscription:** add catalog books with Premium, let it expire, and check on iOS and Android
+  that all of them open, also in airplane mode, and are downloaded again after being deleted; that a person with one such book can add two more, and
+  with three or more none. Why: this is tested with stand-ins only ([decision](../knowledgebase/decisions/2027-01-02-catalog-books-added-with-premium-stay-when-it-ends.md)).
 - [ ] **Set the prices for Poland by hand in both stores: zł 29,99 a month and zł 199,99 a year** (approved by the owner on 2026-12-29).
   Leave the other countries on the stores' conversion of the US prices. Why: store prices in the EU include VAT (23% in Poland), so the
   converted $5.99 would leave $4.14 instead of $5.09; with these prices Poland leaves $4.99 and $2.78 a month at 15% commission
@@ -392,8 +415,7 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
       managed device, downloads the `aosp-atd` API 35 image once) or `./gradlew :app:connectedDebugAndroidTest` on a
       booted emulator. Why: CI runs only the JVM tests; the library, onboarding and built-in-library flows are checked
       on a device by hand.
-- [ ] Confirm that the anonymous free-book routes answer the Android client (`BuiltinLibraryService` calls
-      `GET /v1/library/free-books` and `/free-books/{id}/download` on the operator API without a token) and that the
+- [ ] Confirm that the Android client downloads a book with the key of its address and that the
       download hosts are in `S3ArtifactUrl`'s allowlist. Why: a host change in the stack silently breaks every download.
 
 ## Backend and content

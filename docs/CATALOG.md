@@ -4,7 +4,7 @@ Status: current reference; the catalog is deployed and its metadata is refreshed
 
 ## API and storage
 
-Two routes need no sign-in, so a guest sees what the catalog has. They return the metadata of the books an account with Premium may take (the ones with a
+Two routes need no sign-in, so a guest sees what the catalog has. They return the metadata of the books an account may take (the ones with a
 finished result); an unprepared or unknown book answers `404`. There is no import or download without an account:
 
 - `GET /v1/catalog/public-books`: a page like `GET /v1/catalog/books` for an ordinary account.
@@ -13,8 +13,8 @@ finished result); an unprepared or unknown book answers `404`. There is no impor
 They share the request rate of [the operator API](OPERATOR_CLOUD.md#capacity). Cloud Control refuses to deploy any other route without the JWT
 authorizer (`ControlDeployment.PublicRoutes`).
 
-Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import needs Premium unless the
-book is one of the free ones ([free books and Premium](OPERATOR_CLOUD.md#what-is-included)):
+Every signed-in account may use the other catalog routes; a refresh needs the operator role, and an import takes one of
+the person's free places or of the books of a Premium month ([catalog books and Premium](OPERATOR_CLOUD.md#what-is-included)):
 
 - `GET /v1/catalog/books`: paginated public metadata, opaque generation/id cursor.
 - `GET /v1/catalog/books/{id}`: metadata and original chapter names.
@@ -24,6 +24,14 @@ book is one of the free ones ([free books and Premium](OPERATOR_CLOUD.md#what-is
 - `POST /v1/catalog/recognize` `{"audio_sha256": ["<64 hex>", …]}` (1 to 500): `{"book": <catalog book> | null}`, the prepared book that the
   learner's own audio files are. See [Recognizing a catalog book among own files](#recognizing-a-catalog-book-among-own-files).
 - Existing `GET /v1/book-alignments/{id}` and `/result` provide status/progress and version-pinned result download.
+
+Every book of an answer has `takesPlace`: whether adding it counts in a limit. It is false for a work shorter than `shortWorkMinutes`; the apps
+do not compute it. The first page of both lists (no `cursor`) also brings, and later pages have `null` in:
+
+- `popular`: the catalog ids offered first, best first. They come from the setting `popularBooks` (CDK context, Lambda env `POPULAR_BOOKS`, up to
+  40 ids; the default is `OperatorOptions.DefaultPopularBooks`) and not from the catalog, whose generations are replaced every week. An id that is not
+  in the active generation with a finished result is left out and logged as `popular_books_missing`.
+- `plan`: `{freeBooks, shortWorkMinutes}`, so that a guest can be told the offer before signing in.
 
 The Books catalog table stores complete metadata generations and one active pointer. Failed refreshes do not replace the current generation. Publishing the pointer transactionally checks the refresh job lease, preventing a stale worker from publishing. Source versions include text/audio resource validators (URL, ETag, Last-Modified, length; no Last-Modified for a file without an ETag, which the provider generates per request); refresh downloads metadata and HEAD responses only.
 
@@ -260,6 +268,9 @@ No live deployment, real-model timing acceptance or catalog import acceptance is
 Deferred before release: measured large-book limits and paid entitlement/charging policy, mobile-download policy, source update UX, cache cleanup and full localization/accessibility/production acceptance. See `FUTURE_IMPROVEMENTS.md`.
 
 ## What the apps show
+
+The apps still show the rules before 2027-01-02, with three books named by the server; the backend already has
+[three books of one's choice](../knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md).
 
 - **Marks.** A cover carries "Free" (the three free books) or "Premium" with a lock (all others); a person with Premium and an operator see no
   marks. "Add to library" on a Premium book opens the Premium page for a guest and for an account without Premium.

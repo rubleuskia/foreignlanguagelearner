@@ -1,7 +1,8 @@
 ---
 title: "Only three chosen books are free; the rest of the catalog and own books need Premium"
 date: 2026-12-26
-status: accepted
+status: superseded
+superseded_by: 2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md
 supersedes: 2026-12-23-free-tier-3-catalog-and-3-own-books-for-life-counted.md, 2026-12-25-a-guest-sees-the-whole-catalog-and-pays-nothing-before-the-free-books-are-used.md
 ---
 

@@ -1,7 +1,8 @@
 ---
 title: "Catalog books added with Premium close when Premium ends, also offline"
 date: 2026-12-25
-status: accepted
+status: superseded
+superseded_by: 2027-01-02-catalog-books-added-with-premium-stay-when-it-ends.md
 ---
 
 # Catalog books added with Premium close when Premium ends, also offline
