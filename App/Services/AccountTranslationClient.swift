@@ -151,7 +151,7 @@ actor AccountTranslationClient {
     private let pending: PendingModelRequests
 
     init(session: AccountSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral)),
+         client: any ContextAnalysisHTTPClient = AppAPIClient(),
          pollingBudget: Duration = .seconds(30), pending: PendingModelRequests = PendingModelRequests(defaults: nil),
          sleep: @escaping @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }) {
         self.session = session; self.baseURL = baseURL; self.client = client

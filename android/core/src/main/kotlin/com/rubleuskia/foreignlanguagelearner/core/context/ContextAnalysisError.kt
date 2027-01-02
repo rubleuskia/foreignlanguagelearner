@@ -85,6 +85,13 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
     /** `429 DAILY_ATTEMPTS_REACHED`: the person's model requests of the day, the failed ones included, are spent. */
     @SerialName("dailyAttemptsReached")
     DAILY_ATTEMPTS_REACHED("dailyAttemptsReached", "Too many requests today. Try again tomorrow."),
+
+    /** `426 UPDATE_REQUIRED`: the backend no longer serves this version of the app. */
+    @SerialName("updateRequired")
+    UPDATE_REQUIRED(
+        "updateRequired",
+        "This version of the app is no longer supported. Update the app to continue.",
+    ),
     ;
 
     /** Whether signing in or enabling cloud analysis fixes the failure, rather than another attempt. */
@@ -94,15 +101,17 @@ enum class ContextAnalysisError(val rawValue: String, val userMessage: String) {
     val needsPremium: Boolean get() = this == TRIAL_EXHAUSTED
 
     /**
-     * The model requests of the account are used up, for good, for the month or for the day: the next request is
-     * refused too, so the automatic translation of a book stops instead of asking sentence after sentence.
+     * The model requests of the account are used up, for good, for the month or for the day, or this version of the app
+     * is no longer served: the next request is refused too, so the automatic translation of a book stops instead of
+     * asking sentence after sentence.
      */
-    val outOfRequests: Boolean
-        get() = this == TRIAL_EXHAUSTED || this == MONTHLY_LIMIT_REACHED || this == DAILY_ATTEMPTS_REACHED
+    val stopsAutomaticTranslation: Boolean
+        get() = this == TRIAL_EXHAUSTED || this == MONTHLY_LIMIT_REACHED || this == DAILY_ATTEMPTS_REACHED ||
+            this == UPDATE_REQUIRED
 
     /** Another attempt may succeed now, which it cannot for want of an account or before a used-up limit starts anew. */
     val allowsRetry: Boolean
-        get() = !needsSetup && !outOfRequests && this != QUESTION_LIMIT_REACHED
+        get() = !needsSetup && !stopsAutomaticTranslation && this != QUESTION_LIMIT_REACHED
 
     companion object {
         fun fromRawValue(rawValue: String): ContextAnalysisError? = entries.firstOrNull { it.rawValue == rawValue }

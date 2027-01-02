@@ -48,6 +48,7 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             PremiumStorageGigabytes = Number(context, "premiumStorageGigabytes", 10),
             PremiumAlignmentHours = Number(context, "premiumAlignmentHours", 20), AlignmentDailyLimit = Number(context, "alignmentDailyLimit", 10),
             DownloadDailyGigabytes = Number(context, "downloadDailyGigabytes", 5), BookWorkerLimit = Number(context, "bookWorkerLimit", 1),
+            MinimumIosVersion = context.Optional("minimumIosVersion"), MinimumAndroidVersion = context.Optional("minimumAndroidVersion"),
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,

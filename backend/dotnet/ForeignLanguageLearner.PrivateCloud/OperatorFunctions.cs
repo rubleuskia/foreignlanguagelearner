@@ -34,6 +34,7 @@ internal static class OperatorFunctions
         var request = new CloudRequest(source);
         try
         {
+            MinimumVersions.Configured().Require(request);
             // Anonymous routes: whitelisted free books, opened before any sign-in, and App Store notifications, which Apple signs.
             switch (request.Route)
             {
@@ -214,10 +215,14 @@ internal static class OperatorFunctions
             }
         }
         catch (ExamException error) { return Error(error.Code, error.Status, error.Details); }
-        catch (CloudException error) { return Error(error.Code, error.Status); }
+        catch (CloudException error)
+        {
+            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiRefusedLog.Of(request, error)));
+            return Error(error.Code, error.Status);
+        }
         catch (Exception error)
         {
-            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiErrorLog.Of("operator_api_error", request.Route, error)));
+            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiErrorLog.Of("operator_api_error", request, error)));
             return Error("INFRASTRUCTURE_FAILURE", 500);
         }
     }

@@ -663,3 +663,7 @@
 "Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay." = "Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay.";
 "Saved answers were reset." = "Saved answers were reset.";
 "Could not reset the saved answers. Try again." = "Could not reset the saved answers. Try again.";
+"Update the app" = "Update the app";
+"Update" = "Update";
+"This version of the app is no longer supported. Update it to use the catalog, translations and Premium. The books on this device stay available." = "This version of the app is no longer supported. Update it to use the catalog, translations and Premium. The books on this device stay available.";
+"This version of the app is no longer supported. Update the app to continue." = "This version of the app is no longer supported. Update the app to continue.";

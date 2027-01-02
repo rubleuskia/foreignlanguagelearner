@@ -24,6 +24,8 @@ internal sealed class ControlConfig
     [
         "googleClientId", "googleClientSecretArn", "operatorLoginDomainPrefix", "dailyModelLimit", "questionDailyLimit", "operatorAlignment",
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn", "bookWorkerLimit",
+        // The oldest served version of each app (docs/OPERATOR_CLOUD.md, "Version of the app").
+        "minimumIosVersion", "minimumAndroidVersion",
         // The limits of the free plan and of Premium (docs/PURCHASES.md, "Limits"): changed here, deployed without a new app version.
         "trialRequests", "trialDailyLimit", "trialDailyAttempts", "premiumRequests", "premiumDailyLimit", "premiumDailyAttempts",
         "premiumAlignmentHours", "alignmentDailyLimit", "premiumStorageGigabytes", "downloadDailyGigabytes", "freeLibraryBooks",
@@ -92,6 +94,9 @@ internal sealed class ControlConfig
                 throw new ControlError($"{label} ({name}): от 1 до {maximum}.");
         if (context.TryGetValue("freeLibraryBooks", out var free) && !Regex.IsMatch(free, @"\A[a-z0-9-]{1,120}(?:,[a-z0-9-]{1,120})*\z"))
             throw new ControlError("Бесплатные книги (freeLibraryBooks): идентификаторы каталога через запятую, без пробелов.");
+        foreach (var name in new[] { "minimumIosVersion", "minimumAndroidVersion" })
+            if (context.TryGetValue(name, out var version) && !Regex.IsMatch(version, @"\A[0-9]{1,4}(?:\.[0-9]{1,4}){2}\z"))
+                throw new ControlError($"Минимальная версия приложения ({name}): три числа через точку, например 1.2.0.");
         ValidateAppleSignIn(context);
         ValidateApple(context);
         ValidateGooglePlay(context);

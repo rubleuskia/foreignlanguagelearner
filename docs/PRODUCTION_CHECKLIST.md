@@ -461,23 +461,25 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 
 ## Monitoring after launch
 
-Nothing here is decided or built yet. The plan is in [the monitoring plan](MONITORING_PLAN_2027-01.md) (in Russian), what
-the code records today is in [the monitoring audit](MONITORING_AUDIT_2027-01.md).
+The plan is in [the monitoring plan](MONITORING_PLAN_2027-01.md) (in Russian), what the code recorded before it is in
+[the monitoring audit](MONITORING_AUDIT_2027-01.md), what the owner chose is in
+[the decision](../knowledgebase/decisions/2027-01-02-monitoring-after-launch-comes-from-the-backend-without-sdks.md).
 
-- [ ] **Decide whether the first public build ships without third-party SDKs.** Why: the prepared store answers say
-  "No analytics, no advertising ID", and a crash or analytics SDK, or an own telemetry route, changes
-  `App/PrivacyInfo.xcprivacy`, App Privacy, Data safety and the privacy policy. The three options and what each changes
-  are in [the plan](MONITORING_PLAN_2027-01.md); record the choice in `knowledgebase/decisions/` and fill in the store
-  forms to match it.
-- [ ] **Decide what "uploads of new books" counts.** Why: the code has five flows that fit (own books sent for cloud
-  alignment, local import, adding a catalog or built-in book, new catalog books, the weekly refresh); only local import
-  is invisible to the backend, so the choice decides whether a client-side counter is needed.
-- [ ] **Put the client version header and the minimum supported version into the first public build of both apps.**
-  Why: neither can be added to a build that is already installed; without the header the backend cannot split errors
-  by release, and without the minimum version a broken build cannot be retired.
-- [ ] **Decide whether purchase events may be logged, then add them.** Why: the backend writes no log line or metric
-  about a purchase, renewal, refund or store notification, and the decision of 2026-12-23 says no event log is kept;
-  a log that is not a source of entitlements needs its own decision record. Do it before the sandbox purchase tests,
+- [x] **Decide whether the first public build ships without third-party SDKs.** Decided on 2027-01-02: without SDKs and without
+  telemetry. "No analytics, no advertising ID" stays true; the store forms are filled in as prepared.
+- [x] **Decide what "uploads of new books" counts.** Decided on 2027-01-02: own books sent to the cloud and catalog books added.
+  No counter in the apps is needed.
+- [x] **Put the client version header and the minimum supported version into the first public build of both apps.** Done on
+  2027-01-02 in the code of the apps and the backend: [how it works](OPERATOR_CLOUD.md#app-version).
+- [ ] **Deploy the backend that reads `X-Client`, before the first public build is out.** Why: until then errors are not split by version and an old
+  version cannot be refused. Check: a request of a TestFlight build refused with any 4xx leaves `api_refused` with `client` in the log.
+- [ ] **Put the Apple ID of the app into `APP_STORE_ID` in `project.yml`** (App Store Connect → App Information → Apple ID, digits only),
+  before the first public build. Why: the "Update" button of the "Update the app" screen needs the address of the store page; without the ID
+  the screen has no button, and it cannot be added to an installed build. Android needs nothing: the address is made of the package name.
+- [ ] **Try a refusal once on both platforms with a TestFlight and an internal-testing build**: set the minimum above the build, deploy, look at the catalog,
+  Premium, a translation and a downloaded book, then remove the setting. Why: this path runs only when something is already broken.
+- [ ] **Log purchase events.** Why: the backend writes no log line or metric about a purchase, renewal, refund or store notification.
+  Allowed on 2027-01-02: no person or token in the lines, one week of retention, never a source of entitlements. Do it before the sandbox purchase tests,
   so that the lines can be checked against the real stores.
 - [ ] **Count issued download addresses and alignment job transitions as CloudWatch metrics, and add one dashboard.**
   Why: book downloads and job outcomes are not counted anywhere today, and the API access log is kept for one week.

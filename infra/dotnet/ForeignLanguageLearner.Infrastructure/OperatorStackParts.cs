@@ -136,6 +136,8 @@ internal static class OperatorEnvironment
         ["ALIGNMENT_DAILY_LIMIT"] = options.AlignmentDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["QUESTION_DAILY_LIMIT"] = options.QuestionDailyLimit.ToString(CultureInfo.InvariantCulture),
         ["OPERATOR_ALIGNMENT"] = options.AlignmentEnabled ? "true" : "false",
+        // Empty serves every version of the app.
+        ["MINIMUM_IOS_VERSION"] = options.MinimumIosVersion ?? "", ["MINIMUM_ANDROID_VERSION"] = options.MinimumAndroidVersion ?? "",
     };
 }
 

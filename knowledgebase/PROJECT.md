@@ -218,6 +218,10 @@ alignment workflow above requires its next operator release. Broader public alig
 See [the operator guide](../docs/OPERATOR_CLOUD.md). Everything still needed for the first App Store
 publication is tracked in [the production checklist](../docs/PRODUCTION_CHECKLIST.md).
 
+Both apps name their version to the backend in the `X-Client` header. A published version older than the configured minimum is refused on every route but
+purchase reports, account deletion and feedback; the app then asks for an update in place of the catalog and Premium, and the books on the device still open.
+No minimum is set ([how it works](../docs/OPERATOR_CLOUD.md#app-version)). The apps have no analytics or crash SDK and send no telemetry.
+
 ## Translation request configuration
 
 The backend chooses the model and owns the prompts for contextual translation, word explanations, listening

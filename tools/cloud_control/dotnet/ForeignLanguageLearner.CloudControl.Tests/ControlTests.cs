@@ -72,6 +72,19 @@ public sealed class ControlTests
             fixture["context"]![name] = invalid;
             Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
         }
+        // The oldest served versions of the apps; without them every version is served.
+        foreach (var name in new[] { "minimumIosVersion", "minimumAndroidVersion" })
+        {
+            fixture = Configuration();
+            fixture["context"]![name] = "1.2.0";
+            Assert.Equal("1.2.0", ControlConfig.Validate(fixture).DeploymentContext()[name]);
+            Assert.False(ControlConfig.Validate(Configuration()).DeploymentContext().ContainsKey(name));
+            foreach (var invalid in new[] { "1.2", "1.2.0.1", "v1.2.0", "1.2.0 ", "" })
+            {
+                fixture["context"]![name] = invalid;
+                Assert.Throws<ControlError>(() => ControlConfig.Validate(fixture).DeploymentContext());
+            }
+        }
         // The book worker limit: 1 before the App Store release, 5 after it.
         fixture = Configuration();
         fixture["context"]!["bookWorkerLimit"] = "5";

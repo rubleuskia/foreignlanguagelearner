@@ -7,6 +7,13 @@ enum CatalogRoute: Hashable {
     case book(String)
 }
 
+/// The catalog, or the request to update an app the backend no longer serves.
+struct CatalogTab: View {
+    var body: some View {
+        if AppUpdateGate.shared.required { UpdateRequiredView() } else { CatalogNavigationView() }
+    }
+}
+
 struct CatalogNavigationView: View {
     @State private var path = CatalogNavigationView.returning.map { [CatalogRoute.book($0.id)] } ?? []
     @State private var returned = CatalogNavigationView.returning

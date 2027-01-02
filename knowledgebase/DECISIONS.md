@@ -30,6 +30,8 @@ superseded_by: <file name>     # optional
 
 ## Index (newest first)
 
+- 2027-01-02 — [An outdated app is refused by the backend and keeps the books on the device](decisions/2027-01-02-an-outdated-app-is-refused-by-the-backend-and-keeps-its-books.md)
+- 2027-01-02 — [Monitoring after launch comes from the backend: no third-party SDK in the first public build, purchase events are logged](decisions/2027-01-02-monitoring-after-launch-comes-from-the-backend-without-sdks.md)
 - 2026-12-31 — [Evals are started by hand from Cloud Control; books without narration are held back from publication](decisions/2026-12-31-evals-are-started-by-hand-and-books-without-narration-are-held-back.md)
 - 2026-12-31 — [A precise translation is asked for and costs 30 requests; answers are kept for a month](decisions/2026-12-31-a-precise-translation-costs-30-requests-and-answers-are-kept-for-a-month.md)
 - 2026-12-30 — [iOS: an answer belongs to the phrase it was asked about](decisions/2026-12-30-ios-an-answer-belongs-to-the-phrase-it-was-asked-about.md)

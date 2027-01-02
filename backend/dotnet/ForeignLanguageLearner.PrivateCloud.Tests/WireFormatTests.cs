@@ -43,8 +43,8 @@ public sealed class WireFormatTests
     public void AnUnexpectedErrorIsLoggedByItsKindsAndAwsCodeWithoutMessages()
     {
         var error = new HttpRequestException("tekst z książki", new AmazonDynamoDBException("tekst z książki") { ErrorCode = "ThrottlingException" });
-        Assert.Equal("""{"event":"operator_api_error","route":"POST /v1/context-analyses","errors":["HttpRequestException","AmazonDynamoDBException:ThrottlingException"]}""",
-            PrivateCloudJson.Serialize(ApiErrorLog.Of("operator_api_error", "POST /v1/context-analyses", error)));
+        Assert.Equal("""{"event":"operator_api_error","route":"POST /v1/context-analyses","errors":["HttpRequestException","AmazonDynamoDBException:ThrottlingException"],"client":"android/1.2.0/57/release"}""",
+            PrivateCloudJson.Serialize(ApiErrorLog.Of("operator_api_error", ClientVersionTests.Request("POST /v1/context-analyses", "android/1.2.0/57/release"), error)));
     }
 
     [Fact]

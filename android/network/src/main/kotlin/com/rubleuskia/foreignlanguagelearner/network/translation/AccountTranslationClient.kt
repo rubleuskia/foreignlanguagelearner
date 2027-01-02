@@ -364,6 +364,7 @@ class AccountTranslationClient(
             HttpFailure.CANCELLED -> ContextAnalysisError.CANCELLED
             HttpFailure.TIMEOUT -> ContextAnalysisError.TIMEOUT
             HttpFailure.NETWORK -> ContextAnalysisError.NETWORK_UNAVAILABLE
+            HttpFailure.UPDATE_REQUIRED -> ContextAnalysisError.UPDATE_REQUIRED
         }
 
         fun map(error: AccountSessionError): ContextAnalysisError = when (error) {

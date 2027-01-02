@@ -133,7 +133,7 @@ import SwiftData
     /// A fresh answer of `GET /v1/me`. After the requests ran out, it lets the worker go on when it shows requests left: a new
     /// month, a purchase, or the few that a whole page did not fit into. The attempts of a day are not in that answer.
     func accountAnswered(_ allowance: LibraryAllowance?) {
-        guard let limit, limit != .dailyAttemptsReached, let requests = allowance?.modelRequests,
+        guard let limit, limit.endsWithNewRequests, let requests = allowance?.modelRequests,
               requests.remaining > resumeFloor else { return }
         resumeFloor = requests.remaining
         affordableSentences = requests.remaining * max(1, allowance?.limits?.pageSentencesPerRequest ?? 1)
@@ -472,7 +472,7 @@ import SwiftData
         revision += 1
         guard stops, let code, limit == nil else { return }
         limit = code
-        guard code != .dailyAttemptsReached else { return }
+        guard code.endsWithNewRequests else { return }
         Task { [weak self] in
             guard let self else { return }
             self.accountAnswered(await self.account())

@@ -450,7 +450,7 @@ class AccountTranslationClientTest {
             assertError(expected, code) { client().translatePage(page("Kot śpi.")) }
         }
         assertEquals(cases.size, server.requestCount)
-        assertTrue(cases.take(3).all { it.third.outOfRequests && !it.third.allowsRetry })
+        assertTrue(cases.take(3).all { it.third.stopsAutomaticTranslation && !it.third.allowsRetry })
         assertEquals(
             "Too many requests today. Try again tomorrow.",
             ContextAnalysisError.DAILY_ATTEMPTS_REACHED.userMessage,

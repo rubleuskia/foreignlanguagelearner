@@ -447,6 +447,8 @@ class BookAutoTranslationCoordinatorTest {
 
     @Test fun theUsedUpAttemptsOfTheDayStopTheQueueOfTheBook() = stops(ContextAnalysisError.DAILY_ATTEMPTS_REACHED)
 
+    @Test fun aRefusedVersionStopsTheQueueOfTheBook() = stops(ContextAnalysisError.UPDATE_REQUIRED)
+
     private fun stops(error: ContextAnalysisError) = runTest {
         pages.failure = ContextAnalysisException(error)
         database.learningItems().upsert(item)
