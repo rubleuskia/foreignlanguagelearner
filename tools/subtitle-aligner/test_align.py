@@ -22,7 +22,7 @@ class SubtitleTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             plan_chunks("unrelated content", {"segments": [{"words": words}]}, 300)
         self.assertEqual(plan_chunks(book, {"segments": [{"words": words}]}, 200, target_seconds=60),
-                         [(0, 0.0), (3, 60.0), (6, 120.0), (10, 200)])
+                         [(0, 0.0), (3, 60.0), (6, 120.0), (10, 182.0)])
 
     def test_guided_default_bounds_dense_matches_to_short_audio_windows(self):
         book = " ".join(f"word{i}" for i in range(100))
@@ -39,10 +39,18 @@ class SubtitleTests(unittest.TestCase):
         words = [word(" " + token, start, start + .5)
                  for token, start in zip(book.split(), starts)]
         cuts = plan_chunks(book, {"segments": [{"words": words}]}, 40)
-        self.assertEqual(cuts, [(0, 0.), (3, 25.), (10, 40)])
+        self.assertEqual(cuts, [(0, 0.), (3, 25.), (10, 31.5)])
         passages = [book.split()[a:b] for (a, _), (b, _) in zip(cuts, cuts[1:])]
         self.assertEqual(passages[1][:2], ["-", "cztery"])
         self.assertEqual([token for passage in passages for token in passage], book.split())
+
+    def test_guided_last_passage_leaves_out_the_credits_only_when_the_end_was_heard(self):
+        book = [f"word{i}" for i in range(20)]
+        spoken = [word(" " + w, i, i + .5) for i, w in enumerate(book)]
+        credits = [word(f" credit{i}", 21 + i, 21.5 + i) for i in range(20)]
+        self.assertEqual(plan_chunks(" ".join(book) + " —", {"segments": [{"words": spoken + credits}]}, 42)[-1], (21, 20.5))
+        misheard = spoken[:-1] + [word(" other", 19, 19.5)] + credits
+        self.assertEqual(plan_chunks(" ".join(book), {"segments": [{"words": misheard}]}, 42)[-1], (20, 42))
 
     def test_guided_punctuation_run_does_not_create_empty_source_passage(self):
         book = "— („ jeden dwa trzy cztery pięć sześć siedem osiem dziewięć dziesięć"
@@ -77,10 +85,38 @@ class AnchoredMatchingTests(unittest.TestCase):
         self.assertEqual(unique_anchors(["a", "x", "b", "c", "a", "d"], ["d", "x", "b", "c", "e"]), [(1, 1), (2, 2), (3, 3)])
         self.assertEqual(unique_anchors(["a", "a"], ["a"]), [])
 
-    def test_short_sequences_keep_the_exact_difflib_blocks(self):
+    def test_short_sequences_match_at_least_as_many_words_as_difflib(self):
         book, heard = noisy_narration(400)
-        expected = difflib.SequenceMatcher(None, book, heard, autojunk=False).get_matching_blocks()
-        self.assertEqual(matching_blocks(book, heard), [tuple(block) for block in expected])
+        blocks = matching_blocks(book, heard)
+        for a, b, size in blocks:
+            self.assertEqual(book[a:a + size], heard[b:b + size])
+        exact = difflib.SequenceMatcher(None, book, heard, autojunk=False).get_matching_blocks()
+        self.assertGreaterEqual(sum(size for _, _, size in blocks), sum(size for _, _, size in exact))
+
+    def test_halved_tables_find_a_subsequence_of_the_same_length(self):
+        import guided
+        book, heard = noisy_narration(600)
+        whole = sum(size for _, _, size in matching_blocks(book, heard))
+        cells, guided.TABLE_CELLS = guided.TABLE_CELLS, 500
+        try:
+            self.assertEqual(sum(size for _, _, size in matching_blocks(book, heard)), whole)
+        finally:
+            guided.TABLE_CELLS = cells
+
+    def test_a_refrain_is_matched_with_its_own_verse(self):
+        # The first refrain is misheard in the middle and the words before the second one too, so the longest common run is the first
+        # refrain of the text with the second one heard. difflib takes it and leaves the whole second verse without a place.
+        refrain = "dziadek za rzepkę oj przydałby się ktoś na przyczepkę ciągną i ciągną wyciągnąć nie mogą".split()
+        verses = [[f"zwrotka{verse}x{index}" for index in range(6)] for verse in range(3)]
+        book = [token for verse in verses for token in verse + refrain]
+        heard = list(book)
+        for index in (13, len(refrain) + 11, 2 * len(refrain) + 12):
+            heard[index] = "niesłyszane"
+        blocks = matching_blocks(book, heard)
+        self.assertTrue(all(a == b for a, b, size in blocks if size), blocks)
+
+    def test_tokens_without_letters_match_nothing(self):
+        self.assertEqual(matching_blocks(["", "a", ""], ["", "a"]), [(1, 1, 1), (3, 2, 0)])
 
     def test_long_sequences_split_at_anchors_and_find_nearly_every_difflib_match(self):
         book, heard = noisy_narration(3000)
