@@ -288,8 +288,8 @@ See [purchases](PURCHASES.md).
   to an auto-renewable subscription (guideline 3.1.2); the pages do not exist yet. The iOS page (2026-12-29) has the other disclosures
   before the plans (what closes when Premium ends, the daily limits, the cost of a page of parallel text) and no links: the app holds no
   address of either page, so the two links are added to `PremiumView` together with the addresses ([purchases](PURCHASES.md)).
-- [ ] **Keep notifications apart from the API limits.** The public notification routes of both stores share 2 requests per second and 2 Lambda executions with
-  the whole API. Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
+- [ ] **Keep notifications apart from the API limits.** The public notification routes of both stores share 20 requests per second (burst 40) and 20 Lambda
+  executions with the whole API ([capacity](OPERATOR_CLOUD.md#capacity)). Why: many renewals at once, or a flood of forged requests, would slow the app, and Apple gives up after five retries.
 - [ ] **Decide about free Sandbox Premium.** While `Sandbox` is accepted, TestFlight testers get Premium without paying, since 2026-12-25
   including 20 hours of alignment a month (up to $1.86 each).
 - [x] **Decide whether the 7-day trial of the yearly plan gives the whole quota.** Done 2026-12-26: there is no trial, the owner dropped it.
@@ -355,9 +355,10 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
       complete the release in the console, or upload the first bundle by hand. Why: otherwise the upload step fails
       after a successful build.
 - [ ] **Check the target API level before the first upload.** Play requires new apps to target an Android version
-      within a year of the latest release (API 35 since 31 August 2025; API 36 is expected from 31 August 2026).
-      `targetSdk`/`compileSdk` are 35 and `android/gradle/libs.versions.toml` pins the libraries that wait for SDK 36
-      (Media3 1.9+); bump them together.
+      within a year of the latest release. API 35 was required from 31 August 2025 and the next level was expected from
+      31 August 2026; that date has passed, so read the current requirement in Play Console or Google's target API level
+      page before the upload and do not rely on this item for the number. `targetSdk`/`compileSdk` are 35 and
+      `android/gradle/libs.versions.toml` pins the libraries that wait for SDK 36 (Media3 1.9+); bump them together.
 - [ ] Replace the placeholder launcher icon (`android/app/src/main/res/drawable/ic_launcher_foreground.xml`) with the
       real artwork and add the Play listing assets.
 - [ ] **Fill the store listing:** app name, short and full descriptions in ru/en/pl (the interface languages), phone
@@ -409,7 +410,7 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
   (checked 2026-12-24 with `aws freetier get-account-plan-state`: $72.11 of credits left, plan ends 2027-05-01). A free plan
   ends after six months or when the credits run out, whichever comes first, and the account then closes automatically:
   the API, the library bucket and the workers stop, and the data is deleted after 90 days unless the plan is upgraded.
-  Public traffic and up to 5 workers would use the credits up quickly. The project owner upgrades in AWS Settings →
+  Public traffic and up to 4 workers would use the credits up quickly. The project owner upgrades in AWS Settings →
   Billing; the remaining credits carry over to the paid plan. Then set a budget and alerts in Billing and Cost Management,
   and decide on a spend limit (a limit pauses the project when reached). The plan does not raise service quotas by
   itself: the Fargate vCPU quota is requested separately (see the item on 4 alignment workers).

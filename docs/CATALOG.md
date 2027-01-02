@@ -1,6 +1,6 @@
 # Operator discovery catalog
 
-Status: implementation on `codex/wolnelektury-catalog`; no AWS deployment, metadata ingestion, or real-model acceptance performed by this change.
+Status: current reference; the catalog is deployed and its metadata is refreshed weekly. [Delivery and remaining acceptance](#delivery-and-remaining-acceptance) is the record of the first implementation (2026-11-16), written before any deployment.
 
 ## API and storage
 
