@@ -9,7 +9,8 @@ namespace ForeignLanguageLearner.PrivateCloud;
 /// Deletes an account at its owner's request: own alignment jobs with every version of their files, feedback, and last the sign-in.
 /// The order makes a failed deletion repeatable, because the person can still sign in until everything else is gone.
 /// <para>Kept under the person key, a hash: the used trial, the alignments of this day and the audio hours of this month
-/// (<see cref="BookAllowances.CarryAlignment"/>), so a recreated account gets no new ones, and Premium with the owner of its
+/// (<see cref="BookAllowances.CarryAlignment"/>), the catalog books that took a
+/// place and those of the Premium month, so a recreated account gets no new ones, and Premium with the owner of its
 /// subscription, because the store goes on charging for it. Model requests expire by themselves within a day.</para>
 /// </summary>
 internal sealed class AccountDeletion(BookRepository jobs, BookAllowances allowances, FeedbackRepository feedback, BookFiles files)
@@ -22,6 +23,7 @@ internal sealed class AccountDeletion(BookRepository jobs, BookAllowances allowa
         // Jobs before files: without its job a worker cannot finish and publish another result.
         await jobs.DeleteAll(owner, job => allowances.CarryAlignment(account.TrialKey, job, cancellation), cancellation);
         await files.DeleteAll(BookRepository.FilesPrefix(owner), cancellation);
+        await allowances.ForgetCatalogEntries(account.TrialKey, cancellation);
         await feedback.DeleteAll(account.UserId, cancellation);
         await deleteUser();
     }

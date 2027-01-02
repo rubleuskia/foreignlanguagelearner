@@ -26,7 +26,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 
 ## Operations, cloud and release
 
-- [OPERATOR_CLOUD.md](OPERATOR_CLOUD.md) — the operator (account) backend: what is included, free books and Premium, preparation, the Google OAuth client, publishing from the dashboard.
+- [OPERATOR_CLOUD.md](OPERATOR_CLOUD.md) — the operator (account) backend: what is included, catalog books and Premium, preparation, the Google OAuth client, publishing from the dashboard.
 - [LIVE_TESTING.md](LIVE_TESTING.md) — checking the model features against the real backend and model as the synthetic test user, without a person signing in.
 - [EVALS.md](EVALS.md) — measuring the quality of translations and book timings by hand from Cloud Control: the examples, the grading, when to run, how to add an example.
 - [TRANSLATION_MODEL_BENCHMARK.md](TRANSLATION_MODEL_BENCHMARK.md) — the sentences to try on a translation model or prompt, the hard one first, and the results of 2026-12-31.

@@ -15,7 +15,7 @@
   joined by email: Apple may give a private relay address. The same Apple or Google account is the same account in both apps, so
   Premium bought on an iPhone with an Apple account works on Android after **Sign in with Apple**.
 - An account in the Cognito group `operator` also sees the whole built-in library and can use the operator
-  backend (exams, sync reports); everyone else, signed in or not, gets the free books.
+  backend (exams, sync reports); everyone else who signs in chooses three books of the catalog; a guest only sees it.
 - When the cloud session ends (revoked, or 365 days after sign-in, however often the app is used), the account
   stays on screen with its data and
   the section offers **Sign in again**.
@@ -122,6 +122,8 @@ What stays, and why:
 
 - the used free requests and what is used of the Premium limits (requests of the month, audio hours of the month, books of the day), under
   the trial key (a hash of the Google identity): otherwise deleting and recreating the account would give a new free trial or new hours;
+- the catalog books of 10 minutes or longer that the person added, and those of each Premium month, under the same key: otherwise the free
+  places would come back. When each book was added and on what grounds, and the short works, are deleted;
 - the Premium periods and the owner of each subscription, under the same key: the store goes on charging, and signing in again returns
   Premium. The app cannot cancel a store subscription, and the confirmation says so;
 - translation and other model requests, for at most a day (table TTL); point-in-time backups of `Feedback`, for at most 35 days;

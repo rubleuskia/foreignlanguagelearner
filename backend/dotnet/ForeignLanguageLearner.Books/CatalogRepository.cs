@@ -36,6 +36,15 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
             response.LastEvaluatedKey?.GetValueOrDefault("id")?.S);
     }
 
+    /// <summary>The source versions of these books in a generation; a book it does not have is left out. At most 100 different ids.</summary>
+    public async Task<IReadOnlyDictionary<string, string>> SourceVersions(string generation, IReadOnlyCollection<string> ids, CancellationToken cancellation)
+    {
+        var found = new Dictionary<string, string>(StringComparer.Ordinal);
+        await ReadAll(ids.Select(id => Key(generation, id)).ToList(), "id, sourceVersion",
+            item => found[item["id"].S] = item["sourceVersion"].S, cancellation);
+        return found;
+    }
+
     /// <summary>Writes the books of a new, unpublished generation.</summary>
     public async Task WriteGeneration(string generation, IEnumerable<CatalogBook> books, CancellationToken cancellation)
     {
@@ -90,21 +99,28 @@ internal sealed class CatalogRepository(IAmazonDynamoDB dynamo, string table)
         var found = new Dictionary<string, IReadOnlyList<string>>(StringComparer.Ordinal);
         foreach (var chunk in hashes.Distinct(StringComparer.Ordinal).Chunk(100))
         {
-            var keys = chunk.Select(hash => Key(TracksGeneration, hash)).ToList();
-            for (var attempt = 0; keys.Count > 0; attempt++)
+            await ReadAll(chunk.Select(hash => Key(TracksGeneration, hash)).ToList(), null, item =>
             {
-                if (attempt > 0) await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), cancellation);
-                if (attempt == 5) throw new CloudException("INFRASTRUCTURE_FAILURE", 503);
-                var response = await dynamo.BatchGetItemAsync(new BatchGetItemRequest
-                {
-                    RequestItems = new() { [table] = new KeysAndAttributes { Keys = keys } },
-                }, cancellation);
-                foreach (var item in response.Responses?.GetValueOrDefault(table) ?? [])
-                    if (item.GetValueOrDefault("books")?.SS is { Count: > 0 } books) found[item["id"].S] = books;
-                keys = response.UnprocessedKeys?.GetValueOrDefault(table)?.Keys ?? [];
-            }
+                if (item.GetValueOrDefault("books")?.SS is { Count: > 0 } books) found[item["id"].S] = books;
+            }, cancellation);
         }
         return found;
+    }
+
+    /// <summary>Reads up to 100 records at once, asking again for those DynamoDB left out.</summary>
+    private async Task ReadAll(List<DynamoItem> keys, string? projection, Action<DynamoItem> read, CancellationToken cancellation)
+    {
+        for (var attempt = 0; keys.Count > 0; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(TimeSpan.FromMilliseconds(100 * attempt), cancellation);
+            if (attempt == 5) throw new CloudException("INFRASTRUCTURE_FAILURE", 503);
+            var response = await dynamo.BatchGetItemAsync(new BatchGetItemRequest
+            {
+                RequestItems = new() { [table] = new KeysAndAttributes { Keys = keys, ProjectionExpression = projection } },
+            }, cancellation);
+            foreach (var item in response.Responses?.GetValueOrDefault(table) ?? []) read(item);
+            keys = response.UnprocessedKeys?.GetValueOrDefault(table)?.Keys ?? [];
+        }
     }
 
     private async Task<DynamoItem?> Read(string generation, string id, CancellationToken cancellation)

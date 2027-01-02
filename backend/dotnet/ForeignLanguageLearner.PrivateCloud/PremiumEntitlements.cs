@@ -78,18 +78,28 @@ internal sealed class PremiumEntitlements(IAmazonDynamoDB client, string table, 
     public async Task<string?> Owner(string subscription, CancellationToken cancellation) =>
         (await Read<PurchaseOwner>(OwnerId(subscription), cancellation))?.Person;
 
-    /// <summary>Records whose subscription it is, taking it away from its earlier owner.</summary>
-    public async Task Assign(EntitlementSource source, string subscription, string person, CancellationToken cancellation)
+    /// <summary>Records whose subscription it is, taking it away from its earlier owner; whether nobody had it before.</summary>
+    public async Task<bool> Assign(EntitlementSource source, string subscription, string person, CancellationToken cancellation)
     {
+        if (await Owner(subscription, cancellation) is null)
+        {
+            try
+            {
+                await SetOwner(subscription, person, "attribute_not_exists(id)", cancellation);
+                return true;
+            }
+            catch (ConditionalCheckFailedException) { } // A parallel report of the same purchase was first.
+        }
         var previous = await Owner(subscription, cancellation);
-        if (previous == person) return;
+        if (previous == person) return false;
         if (previous is not null) await Remove(previous, source, subscription, cancellation);
-        await SetOwner(subscription, person, cancellation);
+        await SetOwner(subscription, person, null, cancellation);
+        return false;
     }
 
-    private Task SetOwner(string subscription, string person, CancellationToken cancellation) => client.PutItemAsync(new PutItemRequest
+    private Task SetOwner(string subscription, string person, string? condition, CancellationToken cancellation) => client.PutItemAsync(new PutItemRequest
     {
-        TableName = table, Item = Item(OwnerId(subscription), new PurchaseOwner { Person = person }),
+        TableName = table, Item = Item(OwnerId(subscription), new PurchaseOwner { Person = person }), ConditionExpression = condition,
     }, cancellation);
 
     /// <summary>Rewrites the periods under an optimistic lock; <paramref name="change"/> returns <c>null</c> to leave them.</summary>

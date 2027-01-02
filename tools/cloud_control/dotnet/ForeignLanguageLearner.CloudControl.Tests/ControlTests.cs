@@ -54,7 +54,8 @@ public sealed class ControlTests
         {
             ("trialRequests", "100"), ("trialDailyLimit", "3000"), ("trialDailyAttempts", "150"), ("premiumRequests", "5000"),
             ("premiumDailyLimit", "100000"), ("premiumDailyAttempts", "600"), ("premiumAlignmentHours", "20"), ("alignmentDailyLimit", "10"),
-            ("premiumStorageGigabytes", "10"), ("downloadDailyGigabytes", "5"), ("freeLibraryBooks", "katarynka,robinson-crusoe"),
+            ("premiumStorageGigabytes", "10"), ("downloadDailyGigabytes", "5"),
+            ("freeCatalogBooks", "3"), ("premiumCatalogBooks", "15"), ("shortWorkMinutes", "10"), ("popularBooks", "wl-katarynka-3dab91e1,wl-lalka"),
         })
         {
             fixture["context"]![name] = value;
@@ -65,7 +66,9 @@ public sealed class ControlTests
         {
             ("trialRequests", "10001"), ("premiumRequests", "0"), ("premiumDailyLimit", "100001"), ("premiumStorageGigabytes", "1001"),
             ("premiumStorageGigabytes", "ten"), ("premiumAlignmentHours", "020"), ("downloadDailyGigabytes", "-1"),
-            ("freeLibraryBooks", "katarynka, robinson-crusoe"), ("freeLibraryBooks", "Katarynka"), ("freeLibraryBooks", ""),
+            ("freeCatalogBooks", "0"), ("freeCatalogBooks", "101"), ("premiumCatalogBooks", "1001"), ("shortWorkMinutes", "121"),
+            ("popularBooks", "katarynka, robinson-crusoe"), ("popularBooks", "Katarynka"), ("popularBooks", ""), ("popularBooks", "a,a"),
+            ("popularBooks", string.Join(',', Enumerable.Range(1, 41))),
         })
         {
             fixture = Configuration();
@@ -235,15 +238,14 @@ public sealed class ControlTests
             template["Resources"]!["Route"]!["Properties"]!["AuthorizationType"] = "NONE";
             Write(path, template);
             Assert.Throws<ControlError>(() => ControlDeployment.Assembly(config, area.FullName));
-            foreach (var route in new[] { "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download",
-                         "GET /v1/catalog/public-books", "GET /v1/catalog/public-books/{id}",
+            foreach (var route in new[] { "GET /v1/catalog/public-books", "GET /v1/catalog/public-books/{id}",
                          "POST /v1/purchases/apple/notifications", "POST /v1/purchases/google/notifications" })
             {
                 template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
                 Write(path, template);
                 Assert.Single(ControlDeployment.Assembly(config, area.FullName));
             }
-            foreach (var route in new[] { "GET /v1/library/free-books/{id}", "GET /v1/catalog/books", "POST /v1/purchases/apple" })
+            foreach (var route in new[] { "GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "GET /v1/catalog/books", "POST /v1/purchases/apple" })
             {
                 template["Resources"]!["Route"]!["Properties"]!["RouteKey"] = route;
                 Write(path, template);

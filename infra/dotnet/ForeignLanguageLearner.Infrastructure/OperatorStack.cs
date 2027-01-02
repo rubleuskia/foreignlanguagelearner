@@ -49,10 +49,40 @@ internal sealed record OperatorOptions
     public int BookWorkerLimit { get; init; } = 1;
     /// <summary>Sentence questions each person (operators included) may ask per UTC day.</summary>
     public int QuestionDailyLimit { get; init; } = 30;
-    /// <summary>Catalog book IDs free for everyone: a guest lists and downloads them without signing in, and an account without Premium
-    /// may add only these.</summary>
-    public IReadOnlyList<string> FreeLibraryBooks { get; init; } = DefaultFreeLibraryBooks;
-    public static readonly IReadOnlyList<string> DefaultFreeLibraryBooks = ["carroll-alicja-w-krainie-czarow", "katarynka", "robinson-crusoe"];
+    /// <summary>Catalog books an account chooses without Premium, for good.</summary>
+    public int FreeCatalogBooks { get; init; } = 3;
+    /// <summary>New catalog books a person may add per UTC month with Premium. They stay when it ends, so this keeps one month of Premium
+    /// from taking the whole catalog.</summary>
+    public int PremiumCatalogBooks { get; init; } = 15;
+    /// <summary>Works of the catalog shorter than this many minutes count in neither limit.</summary>
+    public int ShortWorkMinutes { get; init; } = 10;
+    /// <summary>Catalog book IDs offered first, the best one first. A setting and not a field of the catalog, whose records are replaced
+    /// every week.</summary>
+    public IReadOnlyList<string> PopularBooks { get; init; } = DefaultPopularBooks;
+    /// <summary>Approved by the owner on 2027-01-02, from simple to difficult (knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md).</summary>
+    public static readonly IReadOnlyList<string> DefaultPopularBooks =
+    [
+        "wl-sniezka-041b2569",
+        "wl-legendy-warszawskie-zlota-kaczka-f3eabe0c",
+        "wl-brzydkie-kaczatko-5647f710",
+        "wl-carroll-alicja-w-krainie-czarow-537c341c",
+        "wl-piekna-bestia-23ae5fd8",
+        "wl-hugh-lofting-doktor-dolittle-i-jego-zwierzeta-c714da8a",
+        "wl-katarynka-3dab91e1",
+        "wl-krolowa-sniegu-77ed75d7",
+        "wl-porter-pollyanna-806cc8b0",
+        "wl-salten-bambi-884baadb",
+        "wl-hoffmann-dziadek-do-orzechow-11343e99",
+        "wl-robinson-crusoe-6e335391",
+        "wl-klechdy-sezamowe-ali-baba-i-czterdziestu-zbojcow-bef34cac",
+        "wl-tajemniczy-ogrod-4b89d8e3",
+        "wl-przygody-tomka-sawyera-5308cace",
+        "wl-czarny-kot-f079bf5b",
+        "wl-latarnik-1f5a1fa1",
+        "wl-pies-baskervilleow-06d59fdf",
+        "wl-w-80-dni-dookola-swiata-62c26da6",
+        "wl-orwell-rok-1984-fdc8bc68",
+    ];
     /// <summary>App Store purchases; <c>null</c> keeps Premium off sale there.</summary>
     public AppleOptions? Apple { get; init; }
     /// <summary>Google Play purchases; <c>null</c> keeps Premium off sale there.</summary>
@@ -113,6 +143,8 @@ internal sealed class OperatorStack : Stack
     public Topic Alarms { get; }
     /// <summary>Most book worker tasks at once (<see cref="OperatorOptions.BookWorkerLimit"/>).</summary>
     public int BookWorkerLimit { get; }
+    /// <summary>Catalog books offered first (<see cref="OperatorOptions.PopularBooks"/>).</summary>
+    public IReadOnlyList<string> PopularBooks { get; }
 
     public OperatorStack(Construct scope, string id, StackProps props, Code code, OperatorOptions options) : base(scope, id, props)
     {
@@ -145,13 +177,19 @@ internal sealed class OperatorStack : Stack
         if (options.AlignmentDailyLimit is < 1 or > 1000) throw new ArgumentException("alignmentDailyLimit must be 1..1000");
         if (options.BookWorkerLimit is < 1 or > 10) throw new ArgumentException("bookWorkerLimit must be 1..10");
         BookWorkerLimit = options.BookWorkerLimit;
+        PopularBooks = options.PopularBooks;
         // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
         if (options.TrialModel is not ("gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
             throw new ArgumentException("trialModel must be a supported model");
         if (!Regex.IsMatch(options.OpenAiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))
             throw new ArgumentException("openaiSecretArn must be a complete secret ARN in the selected project and Region");
-        if (options.FreeLibraryBooks.Any(book => !Regex.IsMatch(book, @"\A[a-z0-9-]{1,120}\z")))
-            throw new ArgumentException("freeLibraryBooks must be comma-separated library book IDs");
+        if (options.FreeCatalogBooks is < 1 or > 100) throw new ArgumentException("freeCatalogBooks must be 1..100");
+        if (options.PremiumCatalogBooks is < 1 or > 1000) throw new ArgumentException("premiumCatalogBooks must be 1..1000");
+        if (options.ShortWorkMinutes is < 1 or > 120) throw new ArgumentException("shortWorkMinutes must be 1..120");
+        // All variables of a Lambda function together are limited to 4 KB.
+        if (options.PopularBooks.Count > 40 || options.PopularBooks.Distinct(StringComparer.Ordinal).Count() != options.PopularBooks.Count ||
+            options.PopularBooks.Any(book => !Regex.IsMatch(book, @"\A[a-z0-9-]{1,120}\z")) || string.Join(',', options.PopularBooks).Length > 2048)
+            throw new ArgumentException("popularBooks must be at most 40 different comma-separated catalog book IDs, 2048 characters together");
         if (options.Apple is { } apple)
         {
             if (!Regex.IsMatch(apple.ApiSecretArn, $@"\Aarn:aws:secretsmanager:{ExamWebStack.DeploymentRegion}:{Regex.Escape(Account)}:secret:[A-Za-z0-9/_+=.@-]+-[A-Za-z0-9]{{6}}\z"))

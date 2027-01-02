@@ -100,7 +100,7 @@ transferred bytes: an address works for 15 minutes.
 | POST | `/v1/book-alignments/{id}/upload` | Renew signed ZIP PUT (15 minutes) |
 | POST | `/v1/book-alignments/{id}/complete` | Validate uploaded S3 version; never starts processing |
 | POST | `/v1/book-alignments/{id}/start` | Check Premium and the limits and idempotently queue a validated input |
-| GET | `/v1/book-alignments/{id}/result` | Version-pinned signed book ZIP and bytes/SHA-256; 410 when removed; counted against the daily download budget |
+| GET | `/v1/book-alignments/{id}/result` | Version-pinned signed book ZIP, the `headers` to send with it ([the download address](BOOK_LIBRARY.md#the-download-address)) and bytes/SHA-256; 410 when removed; counted against the daily download budget |
 
 The server derives the owner from the token: `user-{trial key}` for an account, `system` for the operator and the shared
 catalog imports. Neither owner nor arbitrary S3 URLs/keys are accepted from clients. DynamoDB partitions and S3 keys are

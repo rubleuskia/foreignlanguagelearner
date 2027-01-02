@@ -12,13 +12,15 @@ namespace ForeignLanguageLearner.PrivateCloud;
 /// </summary>
 internal sealed class GooglePurchases(IGooglePlay store, PremiumEntitlements premium, TimeProvider clock)
 {
-    /// <summary>Activates a purchase or renewal the signed-in person's device reports.</summary>
-    public async Task Sync(string person, string purchaseToken, CancellationToken cancellation)
+    /// <summary>Activates a purchase or renewal the signed-in person's device reports; whether a new subscription started with it. Changing
+    /// the plan replaces the purchase with another one and starts nothing.</summary>
+    public async Task<bool> Sync(string person, string purchaseToken, CancellationToken cancellation)
     {
         var (subscription, verifiedAt) = await Status(purchaseToken, cancellation);
         PurchaseAccount.RequireOwner(person, subscription.AccountId);
-        await premium.Assign(EntitlementSource.Google, Id(purchaseToken), person, cancellation);
+        var first = await premium.Assign(EntitlementSource.Google, Id(purchaseToken), person, cancellation);
         await Apply(person, subscription, verifiedAt, cancellation);
+        return first && subscription.ReplacedToken is null && subscription.AccessExpiresAt > clock.GetUtcNow().ToUnixTimeSeconds();
     }
 
     /// <summary>Handles a change reported by Google. A purchase the app has not reported yet is skipped: only the signed-in app tells whose

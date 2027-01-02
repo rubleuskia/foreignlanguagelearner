@@ -6,14 +6,17 @@ the App Store, Android through Google Play. Premium belongs to the app account, 
 
 The rules below were approved by the owner on 2026-12-29
 ([decision](../knowledgebase/decisions/2026-12-29-the-free-plan-is-three-books-and-premium-is-the-catalog-own-books-and-the-cloud.md)).
-The backend and both apps follow the three free books since the owner's walkthrough of 2026-12-26
-([decision](../knowledgebase/decisions/2026-12-26-only-three-chosen-books-are-free-and-everything-else-is-premium.md)).
+On 2027-01-02 the owner changed the rules of the catalog: [three books of one's choice](../knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md)
+and [books added with Premium stay](../knowledgebase/decisions/2027-01-02-catalog-books-added-with-premium-stay-when-it-ends.md). The tables below and the backend follow them. **The apps do not yet:** they read
+`free_catalog_books`, mark books "Free" and "Premium", close catalog books after Premium and cannot read the new answers of the backend. What this page
+says about the screens describes the apps as they are.
 
 ## What Premium changes
 
 | | Free | Premium |
 | --- | --- | --- |
-| Catalog books | the three books free for everyone (`freeLibraryBooks`), also for a guest | the whole catalog |
+| Catalog books of 10 minutes or longer | 3 of one's choice, for good; a guest signs in first | up to 15 new ones a calendar month (UTC); they stay after Premium |
+| Shorter works of the catalog | no limit, with an account | no limit |
 | Own books, new files for a book | not included: adding one opens the Premium page | no limit on their number |
 | Synchronizing own audio and text | not included | 20 hours of audio a calendar month (UTC), 10 books a day, one at a time |
 | Own books kept in the cloud | — | 10 GB; a new upload that does not fit asks to delete a book from the cloud first |
@@ -43,7 +46,9 @@ other user-visible text holds a number of a plan.
 
 | Setting | Default | `library.limits` | What it bounds |
 | --- | --- | --- | --- |
-| `freeLibraryBooks` | `carroll-alicja-w-krainie-czarow`, `katarynka`, `robinson-crusoe` | `library.free_catalog_books` | the catalog books free for everyone |
+| `freeCatalogBooks` | 3 | `catalog_books` | catalog books an account chooses without Premium, for life |
+| `premiumCatalogBooks` | 15 | `premium_books_per_month` | new catalog books a UTC month with Premium |
+| `shortWorkMinutes` | 10 | `short_work_minutes` | catalog works shorter than this count in neither limit |
 | `trialRequests` | 100 | `trial_requests` | model requests of an account without Premium, for life |
 | `premiumRequests` | 5000 | `premium_requests` | model requests a UTC month with Premium |
 | `questionDailyLimit` | 30 | `questions_per_day` | sentence questions a person a UTC day |
@@ -55,23 +60,21 @@ other user-visible text holds a number of a plan.
 | `trialDailyLimit`, `premiumDailyLimit` | 3000, 25,000 | — | requests of all free users and of all subscribers together a UTC day; an alarm at 80% |
 
 `library.limits.page_sentences_per_request` (3) and `library.limits.precise_translation_requests` (30) are fixed in the code. The button
-"More precise" shows its price also to a guest, so 30 is the one number the app falls back to when it has no limits yet. What a person has used: `library.model_requests` for requests and
+"More precise" shows its price also to a guest, so 30 is the one number the app falls back to when it has no limits yet. What a person has used: `library.catalog_books` and `library.catalog_month` for catalog books, `library.model_requests` for requests and
 `GET /v1/book-alignments/usage` for hours, books of the day and storage ([cloud alignment](CLOUD_BOOK_ALIGNMENT.md#limits)).
 
 ## When Premium ends
 
 | | After Premium |
 | --- | --- |
-| The three free catalog books | stay open |
-| Other catalog books on the device | closed with a lock; files, reading position and saved words stay; open again after a renewal |
+| Catalog books the person added, on either plan | stay, and can be downloaded again |
+| New catalog books | the free places not taken yet: books added with Premium take them too, so one such book leaves two places, three or more leave none (`403 CATALOG_BOOK_LIMIT`) |
 | Own books, also those synchronized with Premium | stay open |
 | Own books in the cloud | stay there and can be downloaded again or deleted from the cloud |
-| Adding and downloading other catalog books | `403 PREMIUM_REQUIRED` |
 | Adding and synchronizing own books | `403 PREMIUM_REQUIRED`; a job already queued finishes, and its result can be downloaded |
 | Cloud translations and explanations | what is left of the 100 free requests |
 
-The backend decides: `GET /v1/me` returns `library: {premium, premium_expires_at, free_catalog_books, …}`, and both apps store that answer
-per profile. A catalog book (`builtinLibraryID`) not in `free_catalog_books` opens only while `premium` was true at the last answer and
+**The lock in the apps, to be removed with the new rules.** Both apps store the answer of `GET /v1/me` per profile. A catalog book (`builtinLibraryID`) not in `free_catalog_books` opens only while `premium` was true at the last answer and
 no more than 7 days have passed since `premium_expires_at`; the apps refresh the answer when they come to the foreground and before they
 refuse a book. After the 7 days without a connection the app asks for one. The apps keep the latest time they have seen, so a clock
 set back changes nothing. A closed book offers Premium. Why: [the decision](../knowledgebase/decisions/2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md).

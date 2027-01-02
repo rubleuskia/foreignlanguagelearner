@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Amazon.Runtime;
+using ForeignLanguageLearner.Books;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -76,18 +77,19 @@ internal sealed record OperatorProfile
     [JsonPropertyName("library"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public LibraryAllowance? Library { get; init; }
 }
 
-/// <summary>What an account may use: whether it has Premium, the catalog books free without it, the model requests left and the
-/// numbers of both plans.</summary>
+/// <summary>What an account may use: whether it has Premium, its catalog books and how many more it may add, the model requests left and
+/// the numbers of both plans.</summary>
 internal sealed record LibraryAllowance
 {
     [JsonPropertyName("premium")] public required bool Premium { get; init; }
     /// <summary>Unix seconds; absent without an active Premium.</summary>
     [JsonPropertyName("premium_expires_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? PremiumExpiresAt { get; init; }
-    /// <summary>
-    /// The catalog books everyone may add and keep without Premium. The apps keep this list with <c>premium_expires_at</c>: once
-    /// Premium has ended, the other catalog books on the device are closed, also without a connection.
-    /// </summary>
-    [JsonPropertyName("free_catalog_books")] public required IReadOnlyList<string> FreeCatalogBooks { get; init; }
+    /// <summary>The free places for catalog books. Books added with Premium take them too, so <c>used</c> may pass <c>limit</c>.</summary>
+    [JsonPropertyName("catalog_books")] public required CatalogBookStatus CatalogBooks { get; init; }
+    /// <summary>Every catalog book the person has added, on any grounds: they stay, and adding one again is free.</summary>
+    [JsonPropertyName("added_catalog_books")] public required IReadOnlyList<string> AddedCatalogBooks { get; init; }
+    /// <summary>The new catalog books of this UTC month with Premium; <c>null</c> without it.</summary>
+    [JsonPropertyName("catalog_month")] public required CatalogBookStatus? CatalogMonth { get; init; }
     [JsonPropertyName("model_requests")] public required ModelRequestStatus ModelRequests { get; init; }
     [JsonPropertyName("limits")] public required PlanLimits Limits { get; init; }
     /// <summary>What the App Store may sell this person; absent while purchases are not configured.</summary>
@@ -95,6 +97,16 @@ internal sealed record LibraryAllowance
     /// <summary>What Google Play may sell this person; absent while its purchases are not configured. Apart from <c>purchases</c>, because
     /// each app reads the presence of its own store's offer as "on sale".</summary>
     [JsonPropertyName("google_purchases"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public GooglePurchaseOffer? GooglePurchases { get; init; }
+}
+
+/// <summary>Catalog books that take a place: the limit, those added and those left.</summary>
+internal sealed record CatalogBookStatus(
+    [property: JsonPropertyName("limit")] int Limit,
+    [property: JsonPropertyName("used")] int Used)
+{
+    [JsonPropertyName("remaining")] public int Remaining => Math.Max(0, Limit - Used);
+    /// <summary>Unix seconds of the next month's start; absent for the places of a lifetime.</summary>
+    [JsonPropertyName("resets_at"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? ResetsAt { get; init; }
 }
 
 internal sealed record PurchaseOffer
@@ -137,6 +149,12 @@ internal sealed record AccountDeleted
 /// </summary>
 internal sealed record PlanLimits
 {
+    /// <summary>Catalog books an account chooses without Premium, for good.</summary>
+    [JsonPropertyName("catalog_books")] public required int CatalogBooks { get; init; }
+    /// <summary>New catalog books per UTC month with Premium. They stay when it ends.</summary>
+    [JsonPropertyName("premium_books_per_month")] public required int PremiumBooksPerMonth { get; init; }
+    /// <summary>Works of the catalog shorter than this many minutes count in neither.</summary>
+    [JsonPropertyName("short_work_minutes")] public required int ShortWorkMinutes { get; init; }
     /// <summary>Model requests of an account without Premium, for life.</summary>
     [JsonPropertyName("trial_requests")] public required int TrialRequests { get; init; }
     /// <summary>Model requests per UTC month with Premium.</summary>
@@ -209,6 +227,35 @@ internal sealed record ModelAdmittedLog
     [JsonPropertyName("units")] public required int Units { get; init; }
 }
 
+/// <summary>A catalog book entered a person's library for the first time. Like the other catalog events it names neither.</summary>
+internal sealed record CatalogBookAddedLog([property: JsonPropertyName("by")] CatalogBookGrounds By)
+{
+    [JsonPropertyName("event"), JsonPropertyOrder(-1)] public string Event => "catalog_book_added";
+}
+
+/// <summary>A free place was taken: which one it is, whether the book is a popular one, and whether it was the last place.</summary>
+internal sealed record CatalogPlaceTakenLog(
+    [property: JsonPropertyName("used")] int Used,
+    [property: JsonPropertyName("limit")] int Limit,
+    [property: JsonPropertyName("popular")] bool Popular,
+    [property: JsonPropertyName("last")] bool Last)
+{
+    [JsonPropertyName("event"), JsonPropertyOrder(-1)] public string Event => "catalog_place_taken";
+}
+
+/// <summary>An addition refused for the free places (<c>catalog_limit_reached</c>) or the Premium month (<c>catalog_month_limit_reached</c>).</summary>
+internal sealed record CatalogLimitLog(
+    [property: JsonPropertyName("event")] string Event,
+    [property: JsonPropertyName("limit")] int Limit);
+
+/// <summary>A subscription recorded for the first time, and the free places its buyer had used.</summary>
+internal sealed record PremiumStartedLog(
+    [property: JsonPropertyName("store")] EntitlementSource Store,
+    [property: JsonPropertyName("places_used")] int PlacesUsed)
+{
+    [JsonPropertyName("event"), JsonPropertyOrder(-1)] public string Event => "premium_started";
+}
+
 internal sealed record ModelCompletedLog
 {
     [JsonPropertyName("event")] public string Event { get; init; } = "model_completed";
@@ -273,6 +320,8 @@ internal sealed record LibraryDownload
 {
     [JsonPropertyName("schema_version")] public int SchemaVersion { get; init; } = 1;
     [JsonPropertyName("url")] public required string Url { get; init; }
+    /// <summary>Headers the download must send; without them S3 refuses <see cref="Url"/>.</summary>
+    [JsonPropertyName("headers")] public required DownloadHeaders Headers { get; init; }
     [JsonPropertyName("expires_in")] public required int ExpiresIn { get; init; }
     [JsonPropertyName("bytes")] public required long? Bytes { get; init; }
     [JsonPropertyName("sha256")] public required string? Sha256 { get; init; }

@@ -9,6 +9,7 @@ using Amazon.Lambda.Core;
 using Amazon.S3;
 using Amazon.SecretsManager;
 using Amazon.SecretsManager.Model;
+using ForeignLanguageLearner.Books;
 using ForeignLanguageLearner.Cloud;
 using ForeignLanguageLearner.Exams;
 using ForeignLanguageLearner.Exams.Aws;
@@ -34,13 +35,9 @@ internal static class OperatorFunctions
         var request = new CloudRequest(source);
         try
         {
-            // Anonymous routes: whitelisted free books, opened before any sign-in, and App Store notifications, which Apple signs.
+            // Anonymous routes: store notifications, which Apple and Google sign.
             switch (request.Route)
             {
-                case "GET /v1/library/free-books":
-                    return Respond(200, await Library().List(cancellation, FreeBooks()));
-                case "GET /v1/library/free-books/{id}/download":
-                    return Respond(200, await Library().Download(request.Path("id"), cancellation, FreeBooks()));
                 case "POST /v1/purchases/apple/notifications":
                     await (await PremiumSales.OpenAppStore(Secrets, cancellation)).Notify(request.SingleStringField("signedPayload", 65_536, 60_000), cancellation);
                     return Respond(200, new NotificationAccepted());
@@ -95,9 +92,13 @@ internal static class OperatorFunctions
             {
                 var allowances = Allowances();
                 var premiumUntil = await allowances.Premium.ActiveUntil(access.TrialKey, cancellation);
+                var books = await allowances.CatalogLibrary(access.TrialKey, cancellation);
                 return new LibraryAllowance
                 {
-                    Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil, FreeCatalogBooks = allowances.FreeBooks,
+                    Premium = premiumUntil is not null, PremiumExpiresAt = premiumUntil, AddedCatalogBooks = books.Added,
+                    CatalogBooks = new CatalogBookStatus(allowances.Limits.CatalogBooks, books.Places),
+                    CatalogMonth = premiumUntil is null ? null
+                        : new CatalogBookStatus(allowances.Limits.PremiumBooksPerMonth, books.ThisMonth) { ResetsAt = allowances.NextMonth },
                     ModelRequests = await repository.Status(ModelRequests(premiumUntil is not null), cancellation),
                     Limits = PlanLimits(),
                     Purchases = PremiumSales.AppStoreOffer(access.TrialKey), GooglePurchases = PremiumSales.GooglePlayOffer(access.TrialKey),
@@ -107,15 +108,22 @@ internal static class OperatorFunctions
             async Task<PurchaseActivated> ActivateApplePurchase()
             {
                 var signed = request.SingleStringField("signed_transaction", 65_536, 60_000);
-                await (await PremiumSales.OpenAppStore(Secrets, cancellation)).Sync(access.TrialKey, signed, cancellation);
-                return new PurchaseActivated { Library = await LibraryStatus() };
+                var started = await (await PremiumSales.OpenAppStore(Secrets, cancellation)).Sync(access.TrialKey, signed, cancellation);
+                return await Activated(EntitlementSource.Apple, started);
             }
 
             async Task<PurchaseActivated> ActivateGooglePurchase()
             {
                 var purchaseToken = request.SingleStringField("purchase_token", 8_192, 4_096);
-                await (await PremiumSales.OpenGooglePlay(Secrets, cancellation)).Sync(access.TrialKey, purchaseToken, cancellation);
-                return new PurchaseActivated { Library = await LibraryStatus() };
+                var started = await (await PremiumSales.OpenGooglePlay(Secrets, cancellation)).Sync(access.TrialKey, purchaseToken, cancellation);
+                return await Activated(EntitlementSource.Google, started);
+            }
+
+            async Task<PurchaseActivated> Activated(EntitlementSource store, bool started)
+            {
+                var library = await LibraryStatus();
+                if (started) context.Logger.LogLine(PrivateCloudJson.Serialize(new PremiumStartedLog(store, library.CatalogBooks.Used)));
+                return new PurchaseActivated { Library = library };
             }
 
             ModelAllowance ModelRequests(bool premium) => premium
@@ -131,7 +139,6 @@ internal static class OperatorFunctions
                 var attempts = new AttemptAllowance(access.TrialKey, premium ? Limit("PREMIUM_DAILY_ATTEMPTS", 600) : Limit("TRIAL_DAILY_ATTEMPTS", 150));
                 return new(premium ? Limit("PREMIUM_DAILY_LIMIT", 25000) : Limit("TRIAL_DAILY_LIMIT", 3000), ModelRequests(premium), question, attempts, units);
             }
-            static IReadOnlySet<string> FreeBooks() => OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS"));
 
             async Task<OperatorRequestView> Status(string id)
             {
@@ -272,12 +279,16 @@ internal static class OperatorFunctions
     private static ExamApplicationService Exams() => new(new DynamoExamStore(Dynamo, S3, Required("EXAMS_TABLE"), Required("EXAMS_BUCKET")), Clock);
     private static long Now() => Clock.GetUtcNow().ToUnixTimeSeconds();
     internal static BookAllowances Allowances() => new(Dynamo, Required("OPERATOR_TABLE"),
-        new BookLimits(OperatorLibrary.FreeBooks(Environment.GetEnvironmentVariable("FREE_LIBRARY_BOOKS")), Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L),
+        new BookLimits(CatalogPlan().FreeBooks, Limit("PREMIUM_CATALOG_BOOKS", 15), Limit("DOWNLOAD_DAILY_GIGABYTES", 5) * 1_000_000_000L),
         Clock);
+
+    /// <summary>The free plan of the catalog (<c>freeCatalogBooks</c> and <c>shortWorkMinutes</c> in the CDK context).</summary>
+    internal static CatalogPlan CatalogPlan() => new(Limit("FREE_CATALOG_BOOKS", 3), Limit("SHORT_WORK_MINUTES", 10));
 
     /// <summary>The numbers of the plans as the apps show them, so a change of a limit needs no new version of an app.</summary>
     private static PlanLimits PlanLimits() => new()
     {
+        CatalogBooks = CatalogPlan().FreeBooks, PremiumBooksPerMonth = Limit("PREMIUM_CATALOG_BOOKS", 15), ShortWorkMinutes = CatalogPlan().ShortWorkMinutes,
         TrialRequests = Limit("TRIAL_REQUESTS", 100), PremiumRequests = Limit("PREMIUM_REQUESTS", 5000), QuestionsPerDay = QuestionDailyLimit(),
         PageSentencesPerRequest = TranslationText.PageSentencesPerUnit, PreciseTranslationRequests = TranslationText.PreciseUnits,
         AlignmentHours = BookFunctions.AlignmentLimits().PremiumHours,

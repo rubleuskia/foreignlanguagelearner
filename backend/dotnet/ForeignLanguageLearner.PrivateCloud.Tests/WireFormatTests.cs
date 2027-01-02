@@ -118,8 +118,29 @@ public sealed class WireFormatTests
         Assert.True(item["coverURL"].NULL);
         Assert.True(item["parentID"].NULL);
         Assert.True(item["source"].M["tracks"].L[0].M["director"].NULL);
-        Assert.Equal("""{"id":"wl-e","title":"E","language":"pl","author":"","genres":[],"shelves":["other"],"coverURL":null,"duration":null,"excerpt":"","chapterCount":1,"parentID":null,"parentTitle":null,"sourceURL":"u","sourceVersion":"v"}""",
-            BookJson.Serialize(CatalogBookView.From(book)));
+        Assert.Equal("""{"id":"wl-e","title":"E","language":"pl","author":"","genres":[],"shelves":["other"],"coverURL":null,"duration":null,"excerpt":"","chapterCount":1,"parentID":null,"parentTitle":null,"sourceURL":"u","sourceVersion":"v","takesPlace":true}""",
+            BookJson.Serialize(CatalogBookView.From(book, new CatalogPlan(3, 10))));
+        Assert.False(CatalogBookView.From(book with { Duration = "9:59" }, new CatalogPlan(3, 10)).TakesPlace);
+    }
+
+    [Fact]
+    public void TheFirstCatalogPageBringsThePopularBooksAndThePlan()
+    {
+        Assert.Equal("""{"books":[],"cursor":"c","popular":["wl-b","wl-a"],"plan":{"freeBooks":3,"shortWorkMinutes":10}}""",
+            PrivateCloudJson.Serialize(new CatalogPage([], "c") { Popular = ["wl-b", "wl-a"], Plan = new CatalogPlan(3, 10) }));
+        Assert.Equal("""{"books":[],"cursor":null,"popular":null,"plan":null}""", PrivateCloudJson.Serialize(new CatalogPage([], null)));
+    }
+
+    [Fact]
+    public void DownloadsNameTheHeadersToSend()
+    {
+        Assert.Equal("""{"key":"k","version_id":"v","bytes":1,"sha256":"s","url":"u","headers":{"x-download-key":"secret"}}""",
+            PrivateCloudJson.Serialize(new BookResultResponse
+            {
+                Key = "k", VersionId = "v", Bytes = 1, Sha256 = "s", Url = "u", Headers = new DownloadHeaders("secret"),
+            }));
+        Assert.Equal("""{"schema_version":1,"url":"u","headers":{"x-download-key":"secret"},"expires_in":900,"bytes":1,"sha256":"s"}""",
+            PrivateCloudJson.Serialize(new LibraryDownload { Url = "u", Headers = new DownloadHeaders("secret"), ExpiresIn = 900, Bytes = 1, Sha256 = "s" }));
     }
 
     [Fact]

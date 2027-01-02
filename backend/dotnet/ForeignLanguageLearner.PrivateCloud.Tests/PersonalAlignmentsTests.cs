@@ -42,7 +42,7 @@ public sealed class PersonalAlignmentsTests
     {
         var clock = new Clock();
         return new Setup(new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), clock),
-            new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(new HashSet<string>(), 1000), clock), clock, new StoredFiles());
+            new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 15, 1000), clock), clock, new StoredFiles());
     }
 
     /// <summary>A versioned bucket that remembers which prefixes were emptied.</summary>

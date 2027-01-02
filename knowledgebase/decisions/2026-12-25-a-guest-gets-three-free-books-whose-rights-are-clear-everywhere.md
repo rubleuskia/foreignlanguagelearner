@@ -1,7 +1,8 @@
 ---
 title: "A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka"
 date: 2026-12-25
-status: accepted
+status: superseded
+superseded_by: 2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md
 ---
 
 # A guest gets three free books whose rights are clear: Alicja, Robinson Crusoe, Katarynka

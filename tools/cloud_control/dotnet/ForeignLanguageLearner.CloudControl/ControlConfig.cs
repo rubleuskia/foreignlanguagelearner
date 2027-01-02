@@ -26,7 +26,8 @@ internal sealed class ControlConfig
         "workerRepositoryName", "workerImageDigest", "openaiSecretArn", "bookWorkerLimit",
         // The limits of the free plan and of Premium (docs/PURCHASES.md, "Limits"): changed here, deployed without a new app version.
         "trialRequests", "trialDailyLimit", "trialDailyAttempts", "premiumRequests", "premiumDailyLimit", "premiumDailyAttempts",
-        "premiumAlignmentHours", "alignmentDailyLimit", "premiumStorageGigabytes", "downloadDailyGigabytes", "freeLibraryBooks",
+        "premiumAlignmentHours", "alignmentDailyLimit", "premiumStorageGigabytes", "downloadDailyGigabytes",
+        "freeCatalogBooks", "premiumCatalogBooks", "shortWorkMinutes", "popularBooks",
         "appleSignInSecretArn", "appleSignInServicesId", "appleSignInTeamId", "appleSignInKeyId",
         "appleApiSecretArn", "appleEnvironments", "appleAppId", "googlePlaySecretArn", "googlePlayPushAccount",
     ];
@@ -45,6 +46,9 @@ internal sealed class ControlConfig
         ("alignmentDailyLimit", 1000, "Своих книг на синхронизацию в сутки"),
         ("premiumStorageGigabytes", 1000, "Гигабайт своих книг в облаке на человека"),
         ("downloadDailyGigabytes", 1000, "Гигабайт скачивания книг в сутки на человека"),
+        ("freeCatalogBooks", 100, "Книг каталога на выбор без Premium, навсегда"),
+        ("premiumCatalogBooks", 1000, "Новых книг каталога в месяц с Premium"),
+        ("shortWorkMinutes", 120, "Произведения короче стольких минут не считаются"),
     ];
 
     private readonly ControlSettings settings;
@@ -90,8 +94,9 @@ internal sealed class ControlConfig
             if (context.TryGetValue(name, out var limit) &&
                 (!Regex.IsMatch(limit, @"\A[1-9][0-9]{0,5}\z") || int.Parse(limit, CultureInfo.InvariantCulture) > maximum))
                 throw new ControlError($"{label} ({name}): от 1 до {maximum}.");
-        if (context.TryGetValue("freeLibraryBooks", out var free) && !Regex.IsMatch(free, @"\A[a-z0-9-]{1,120}(?:,[a-z0-9-]{1,120})*\z"))
-            throw new ControlError("Бесплатные книги (freeLibraryBooks): идентификаторы каталога через запятую, без пробелов.");
+        if (context.TryGetValue("popularBooks", out var popular) && (!Regex.IsMatch(popular, @"\A[a-z0-9-]{1,120}(?:,[a-z0-9-]{1,120}){0,39}\z") ||
+            popular.Split(',') is var books && books.Distinct(StringComparer.Ordinal).Count() != books.Length))
+            throw new ControlError("Популярные книги (popularBooks): до 40 идентификаторов каталога через запятую, без пробелов и повторов.");
         ValidateAppleSignIn(context);
         ValidateApple(context);
         ValidateGooglePlay(context);

@@ -146,6 +146,7 @@ internal static class BookApi
         // Account deletion (DELETE /v1/me): feedback, and every version of the person's files. The shared books/system/ files stay out of
         // reach. The Cognito user is deleted with the person's own token, which needs no permission here.
         api.AddEnvironment("FEEDBACK_TABLE", account.Feedback.TableName);
+        api.AddEnvironment("POPULAR_BOOKS", string.Join(',', account.PopularBooks));
         account.Feedback.Grant(api, "dynamodb:Query", "dynamodb:DeleteItem");
         storage.Bucket.GrantDelete(api, "books/user-*");
         api.AddToRolePolicy(new PolicyStatement(new PolicyStatementProps
@@ -336,7 +337,7 @@ internal static class BookRoutes
         (HttpMethod.DELETE, "/v1/me"),
     ];
 
-    /// <summary>Anonymous routes: the metadata of the books any account may take, so a guest sees the catalog.</summary>
+    /// <summary>Anonymous routes: the metadata of the prepared books, so a guest sees the catalog.</summary>
     private static readonly (HttpMethod Method, string Path)[] PublicRoutes =
         [(HttpMethod.GET, "/v1/catalog/public-books"), (HttpMethod.GET, "/v1/catalog/public-books/{id}")];
 
@@ -371,5 +372,22 @@ internal static class BookMonitoring
         {
             Operations = [Operation.PUT_ITEM, Operation.GET_ITEM],
         }), topic);
+        CountCatalogBooks(scope, api);
+    }
+
+    /// <summary>How people use their free catalog books: every place taken, first and last places, and refused additions (attempts, not people).
+    /// Metrics without alarms, because the log they come from is kept for a week.</summary>
+    private static void CountCatalogBooks(Construct scope, Function api)
+    {
+        var taken = FilterPattern.StringValue("$.event", "=", "catalog_place_taken");
+        Count("CatalogPlaceTaken", taken);
+        Count("CatalogFirstPlaceTaken", FilterPattern.All(taken, FilterPattern.NumberValue("$.used", "=", 1)));
+        Count("CatalogLastPlaceTaken", FilterPattern.All(taken, FilterPattern.BooleanValue("$.last", true)));
+        Count("CatalogLimitReached", FilterPattern.StringValue("$.event", "=", "catalog_limit_reached"));
+
+        void Count(string name, IFilterPattern pattern) => _ = new MetricFilter(scope, name, new MetricFilterProps
+        {
+            LogGroup = api.LogGroup, MetricNamespace = "FLL/Catalog", MetricName = name, MetricValue = "1", FilterPattern = pattern,
+        });
     }
 }
