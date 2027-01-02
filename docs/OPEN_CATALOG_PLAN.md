@@ -20,6 +20,7 @@
 | Ссылка на скачивание | Другой человек не может скачать книгу по полученной ссылке (раздел 4.6). |
 | Автозапуск тура | В первой открытой книге, какой бы она ни была. |
 | После Premium | Все добавленные книги остаются доступны. Если книг от 10 минут среди них меньше трёх, можно добавить ещё до трёх по общим правилам. |
+| Лимит Premium | До 15 новых книг от 10 минут в календарный месяц. Число задаётся на сервере. Короткие и уже добавленные книги не считаются. |
 
 ### Принято в этом плане, можно отменить до начала работ
 
@@ -50,7 +51,7 @@
 ## 3. Правила доступа
 
 1. Оператор берёт всё.
-2. С активным Premium книга берётся без ограничений. Она остаётся и после Premium, а книга от 10 минут учитывается в счёте трёх.
+2. С активным Premium можно взять до 15 новых книг от 10 минут за календарный месяц (UTC), дальше `403 CATALOG_MONTH_LIMIT` до 1-го числа. Неиспользованное не переносится. Взятые книги остаются и после Premium и учитываются в счёте трёх. Книги, взятые до подписки на бесплатные места, в месячный счёт не входят.
 3. Без Premium короткое произведение берётся без места и остаётся навсегда.
 4. Без Premium книга от 10 минут занимает место. Мест нет, если таких книг уже взято три или больше, в том числе по подписке: сервер отвечает `403 CATALOG_BOOK_LIMIT`.
 5. Повторный запрос той же книги места не тратит. Удаление книги или аккаунта место не возвращает.
@@ -88,17 +89,21 @@
   "premium": false,
   "catalog_books": { "limit": 3, "used": 1, "remaining": 2 },
   "added_catalog_books": ["wl-bajka-…", "wl-katarynka-3dab91e1"],
-  "limits": { "catalog_books": 3, "short_work_minutes": 10 }
+  "catalog_month": null,
+  "limits": { "catalog_books": 3, "premium_books_per_month": 15, "short_work_minutes": 10 }
 }
 ```
 
 `added_catalog_books` заменяет `free_catalog_books`: это все книги каталога, которые человек добавил, на любом основании. По списку приложение понимает, что книга уже его, и не просит подтверждения при повторном добавлении. У бывшего подписчика `used` может быть больше `limit`, тогда `remaining` равен 0. Остальные поля ответа прежние.
+
+С Premium `catalog_month` равен `{ "limit": 15, "used": 4, "remaining": 11, "resets_at": 1801440000 }`, без Premium — `null`. `resets_at` — начало следующего месяца по UTC.
 
 ### 4.3 Ошибки
 
 | Код | Когда |
 | --- | --- |
 | `403 CATALOG_BOOK_LIMIT` | Импорт без свободных мест; скачивание без Premium книги, которую человек не добавлял |
+| `403 CATALOG_MONTH_LIMIT` | Импорт с Premium, когда месячные книги взяты |
 | `403 PREMIUM_REQUIRED` | Только свои книги, для каталога больше не возвращается |
 | `409 BOOK_NOT_PREPARED`, `429 DOWNLOAD_LIMIT_REACHED` | Без изменений |
 
@@ -109,6 +114,7 @@
 | Поле | Содержимое |
 | --- | --- |
 | `book_ids` (SS) | Все взятые книги от 10 минут, по ним считаются места |
+| `m#{yyyy-MM}` (SS) | Книги от 10 минут, взятые с Premium в этом месяце |
 | `b#{id книги}` (M), по одному на книгу | `{ "added_at": 1798800000, "by": "place" }`, где `by` — `place`, `short` или `premium` |
 
 Сервер пишет `b#…` при **каждом** добавлении из каталога, в том же запросе, что списывает место. Поэтому список библиотеки и счёт мест не разойдутся, а параллельные запросы не превысят лимит:
@@ -119,12 +125,12 @@ ConditionExpression: attribute_not_exists(book_ids) OR size(book_ids) < :limit O
 ReturnValues:        ALL_OLD   // по старому набору видно, новое ли это место
 ```
 
-- С Premium: то же обновление без `ConditionExpression`.
+- С Premium в том же запросе ещё `ADD #month :books`, а условие другое: `NOT contains(book_ids, :book) AND (attribute_not_exists(#month) OR size(#month) < :monthly)`. Запрос один, поэтому параллельные добавления не превысят 15. Если условие не выполнено, по старой записи (`ReturnValuesOnConditionCheckFailure: ALL_OLD`) отличить «книга уже его» (успех) от исчерпанного месяца.
 - Короткие: только `SET #entry = if_not_exists(#entry, :entry)`, без условия.
 - Право на книгу без Premium есть, если она в `book_ids` или у неё есть запись `b#…`. Поле `by` на доступ не влияет, оно нужно для учёта.
 - Это история добавлений, а не текущее содержимое телефона: удаление книги в приложении сервер не видит. Свои книги сюда не входят.
 - Весь каталог в одной записи займёт меньше 200 КБ при пределе DynamoDB 400 КБ.
-- При удалении аккаунта `b#…` удаляются, `book_ids` остаётся, иначе места вернулись бы.
+- При удалении аккаунта `b#…` удаляются, `book_ids` и `m#…` остаются, иначе места и месячный счёт вернулись бы.
 - У старых тестовых аккаунтов в `book_ids` могли остаться книги с декабря: эти записи удалить вручную перед проверкой.
 
 ### 4.5 Настройки
@@ -132,6 +138,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 | Контекст CDK | Переменная | По умолчанию | Допустимо |
 | --- | --- | --- | --- |
 | `freeCatalogBooks` | `FREE_CATALOG_BOOKS` | 3 | 1–100 |
+| `premiumCatalogBooks` | `PREMIUM_CATALOG_BOOKS` | 15 | 1–1000 |
 | `shortWorkMinutes` | `SHORT_WORK_MINUTES` | 10 | 1–120 |
 | `popularBooks` | `POPULAR_BOOKS` | список раздела 9 | до 40 id через запятую, без повторов |
 
@@ -161,13 +168,13 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 
 **`backend/dotnet/ForeignLanguageLearner.PrivateCloud/`**
 
-- `BookAllowances.cs`: `BookLimits(int CatalogBooks, int ShortWorkMinutes, long DailyDownloadBytes)`. Вместо `FreeBooks` и `RequireCatalogBook` — `Status`, `Added` (все добавленные), `Claim(person, book, takesPlace)` с записью `b#…`, `RequireDownload`. `Claim` сообщает, занято ли новое место и последнее ли оно.
+- `BookAllowances.cs`: `BookLimits(int CatalogBooks, int PremiumBooksPerMonth, int ShortWorkMinutes, long DailyDownloadBytes)`. Вместо `FreeBooks` и `RequireCatalogBook` — `Status`, `Added` (все добавленные), `Claim(person, book, takesPlace)` с записью `b#…`, `RequireDownload`. `Claim` сообщает, занято ли новое место и последнее ли оно.
 - `CatalogBookAccess` там же: реализует новый `ICatalogImportAccess`.
 - `BookFunctions.cs`: `AuthorizeJob` зовёт `RequireDownload`; `Result` подписывает ссылку с ключом (4.6); события раздела 7; `Catalog(...)` передаёт настройки каталога.
 - `OperatorFunctions.cs`: удалить анонимные `GET /v1/library/free-books*` и `FreeBooks()`; обновить `LibraryStatus`, `Allowances`, `PlanLimits`.
-- `OperatorContracts.cs`: `LibraryAllowance.catalog_books`, два поля в `PlanLimits`.
+- `OperatorContracts.cs`: `LibraryAllowance.catalog_books` и `catalog_month`, три поля в `PlanLimits`.
 - `OperatorLibrary.cs`: удалить белый список, подписывать ссылку с ключом. Маршруты `/v1/library/books*` остаются оператору.
-- `AccountDeletion.cs`: удалить записи `b#…`, оставить `book_ids`.
+- `AccountDeletion.cs`: удалить записи `b#…`, оставить `book_ids` и `m#…`.
 
 **`backend/dotnet/ForeignLanguageLearner.Books/`**
 
@@ -177,7 +184,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 
 **`infra/dotnet/ForeignLanguageLearner.Infrastructure/`**: `OperatorStack.cs` (опции и проверка), `OperatorAssembly.cs`, `OperatorStackParts.cs` (переменные, удаление двух публичных маршрутов), `BookAlignmentParts.cs` (фильтры метрик книжной Lambda).
 
-**`tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl/`**: `ControlConfig.cs` (три настройки, границы, подписи), `ControlDeployment.cs` (убрать два маршрута из `PublicRoutes`).
+**`tools/cloud_control/dotnet/ForeignLanguageLearner.CloudControl/`**: `ControlConfig.cs` (четыре настройки, границы, подписи), `ControlDeployment.cs` (убрать два маршрута из `PublicRoutes`).
 
 ## 6. Приложения
 
@@ -198,6 +205,8 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 - **Мест нет.** Приложение всё равно отправляет запрос импорта, без подтверждения, и открывает Premium по ответу `CATALOG_BOOK_LIMIT`. Так отказ попадает в счётчик сервера. После покупки добавление продолжается само.
 - **Остаток неизвестен.** Сначала запрос `/v1/me`. Если ответа нет, показывается ошибка сети; вслепую место не тратится.
 - **Premium закончился.** Ничего не закрывается, сообщения о закрытии нет. Счётчик появляется снова: если по подписке взято пять книг, «Осталось 0 из 3», если одна — «Осталось 2 из 3».
+- **С Premium.** На странице Premium строка «Новых книг в этом месяце: осталось 11 из 15». На странице книги она появляется, когда осталось три и меньше. Подтверждения нет.
+- **Месячные книги взяты.** Сообщение с датой, когда можно добавлять снова. Страница Premium не открывается: покупать нечего.
 
 ### 6.3 iOS
 
@@ -206,7 +215,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 | `App/Services/CatalogService.swift` | `CatalogBook.takesPlace`; убрать `needsPremium`, `marksAccess`; `start` после успеха обновляет `/v1/me`, чтобы счётчик был верным; `ready` только у оператора |
 | `App/Services/CatalogCache.swift` | `popular` и `plan` в снимке, версия кеша 2 |
 | `App/Services/BuiltinLibraryService.swift` | Убрать анонимный путь |
-| `App/Services/LibraryAllowance.swift` | `catalog_books`, новые поля `PlanLimits`, код `CATALOG_BOOK_LIMIT`, тексты `LibraryLimit` |
+| `App/Services/LibraryAllowance.swift` | `catalog_books`, `catalog_month`, новые поля `PlanLimits`, коды `CATALOG_BOOK_LIMIT` и `CATALOG_MONTH_LIMIT`, тексты `LibraryLimit` |
 | `App/Services/BookDownloadService.swift` | Отправлять `headers` из ответа, также при докачке |
 | `App/Services/CatalogBookAccess.swift`, `CatalogBookLock.swift` | Удалить замок: состояния доступа, 7 дней без сети, защиту от перевода часов. Сохранённый ответ сервера остаётся ради чисел плана и `knownPremium` (нужен своим книгам); переименовать в соответствии с этой ролью |
 | `App/Views/BookReadingView.swift`, `App/Views/BookLibraryViews.swift`, `App/ContentView.swift` | Убрать проверку при открытии, `BookLockBadge` и тексты о закрытой книге |
@@ -243,7 +252,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 
 | Место | en | pl | ru |
 | --- | --- | --- | --- |
-| Первый экран | The whole catalog is open to browse. Free with an account: %d books of your choice. Premium opens the rest. | Cały katalog możesz przeglądać. Za darmo z kontem: %d (liczba książek do wyboru). Resztę otwiera Premium. | Весь каталог открыт для просмотра. Бесплатно с аккаунтом: %d (число книг на ваш выбор). Остальное открывает Premium. |
+| Первый экран | The whole catalog is open to browse. Free with an account: %d books of your choice. More with Premium. | Cały katalog możesz przeglądać. Za darmo z kontem: %d (liczba książek do wyboru). Więcej z Premium. | Весь каталог открыт для просмотра. Бесплатно с аккаунтом: %d (число книг на ваш выбор). Больше — с Premium. |
 | То же, число неизвестно | The whole catalog is open to browse. Sign in to choose your free books. | Cały katalog możesz przeglądać. Zaloguj się, aby wybrać darmowe książki. | Весь каталог открыт для просмотра. Войдите, чтобы выбрать бесплатные книги. |
 | Кнопка гостя | Browse the catalog | Przeglądaj katalog | Посмотреть каталог |
 | Заголовок выбора | Choose your first book | Wybierz pierwszą książkę | Выберите первую книгу |
@@ -255,9 +264,13 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 | Короткое | Short work: does not use a free book | Krótki utwór: nie zużywa darmowej książki | Короткое произведение: не тратит бесплатную книгу |
 | Подтверждение, заголовок | Use a free book? | Wykorzystać darmową książkę? | Потратить бесплатную книгу? |
 | Подтверждение, текст | “%@” will stay yours for good. Free books left after this: %d. The choice cannot be undone, even if you delete the book. | „%@” zostanie Twoja na zawsze. Pozostałe darmowe książki: %d. Wyboru nie można cofnąć, nawet po usunięciu książki. | «%@» останется у вас навсегда. Бесплатных книг после этого: %d. Выбор нельзя отменить, даже удалив книгу. |
-| Лимит исчерпан | You have chosen all your free books. Premium opens the whole catalog. | Wszystkie darmowe książki są już wybrane. Premium otwiera cały katalog. | Вы выбрали все бесплатные книги. Premium открывает весь каталог. |
+| Лимит исчерпан | You have chosen all your free books. New books a month with Premium: up to %d. They stay yours. | Wszystkie darmowe książki są już wybrane. Nowe książki miesięcznie z Premium: do %d. Zostają Twoje. | Вы выбрали все бесплатные книги. Новых книг в месяц с Premium: до %d. Они остаются у вас. |
+| Счётчик Premium | New books left this month: %d of %d | Pozostałe nowe książki w tym miesiącu: %d z %d | Новых книг в этом месяце: осталось %d из %d |
+| Месяц исчерпан | You have added all new books for this month. You can add more from %@. | Wszystkie nowe książki na ten miesiąc są już dodane. Kolejne dodasz od %@. | Вы добавили все новые книги этого месяца. Следующие можно добавить с %@. |
 
 Тексты «Free books», «The books of the catalog marked “Free”», «This book is part of Premium. The books marked “Free”…» удалить на трёх языках, вместе с текстами о книге, закрытой после Premium.
+
+На странице Premium не обещать «весь каталог» и «без ограничений»: писать «до 15 новых книг в месяц, остаются навсегда», число брать из `limits`.
 
 ## 7. Счётчики сервера
 
@@ -268,6 +281,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 | `catalog_place_taken` | Занято новое место | `used`, `limit`, `popular`, `last` |
 | `catalog_book_added` | Книга каталога впервые записана в библиотеку | `by` |
 | `catalog_limit_reached` | Импорт отклонён по лимиту | `limit` |
+| `catalog_month_limit_reached` | Импорт с Premium отклонён по месячному лимиту | `limit` |
 | `premium_started` | Подписка впервые записана за человеком (в `Assign` прежнего владельца не было) | `store`, `places_used` |
 
 `catalog_place_taken`, `catalog_limit_reached` и `premium_started` становятся метриками CloudWatch: журнал хранится неделю, метрики дольше. Тревоги не нужны. `places_used` читается в момент покупки.
@@ -280,7 +294,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 
 | Область | Что проверить |
 | --- | --- |
-| `BookAllowancesTests` | Три места и отказ на четвёртом; повтор бесплатен; 10 параллельных запросов дают ровно 3 места; с Premium лимита нет; после Premium все добавленные книги скачиваются снова; 1 книга по подписке оставляет 2 места, 5 книг — 0; сниженный лимит; пересозданный аккаунт |
+| `BookAllowancesTests` | Три места и отказ на четвёртом; повтор бесплатен; 10 параллельных запросов дают ровно 3 места; с Premium 15 новых книг, 16-я отклонена, в новом месяце снова можно; параллельные запросы не превышают 15; короткие и уже взятые не считаются; пересозданный аккаунт не обнуляет месяц; после Premium все добавленные книги скачиваются снова; 1 книга по подписке оставляет 2 места, 5 книг — 0; сниженный лимит; пересозданный аккаунт |
 | `BookAllowancesTests`, каталог | 9:59 не занимает место, 10:00 занимает, пустая длительность занимает; `BOOK_NOT_PREPARED` не списывает; скачивание в обход импорта отклонено |
 | `WireFormatTests`, `OperatorLibraryTests` | Форма ответов раздела 4; `popular` только на первой странице, неизвестный id пропущен; анонимных маршрутов нет |
 | `BookAllowancesTests`, библиотека | Каждое добавление записано с датой и верным `by`; повтор не меняет дату; отказ по лимиту ничего не пишет |
@@ -303,6 +317,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 - [ ] Выбранные книги открываются без сети.
 - [ ] Подписчик не видит счётчика и подтверждений. После окончания Premium все добавленные книги открываются, в том числе без сети, и скачиваются заново.
 - [ ] Бывший подписчик с одной книгой от 10 минут добавляет ещё две, с тремя и больше — ни одной.
+- [ ] Подписчик добавляет 15 новых книг, на 16-й видит дату следующего месяца; короткие и ранее добавленные книги при этом доступны.
 - [ ] Тур начинается в первой открытой книге, какой бы она ни была.
 - [ ] Ссылка, скопированная из ответа сервера, на другом устройстве даёт `403`; само приложение скачивает и докачивает книгу.
 - [ ] После добавления любой книги каталога в записи аккаунта есть её id, дата и основание.
@@ -368,7 +383,7 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 
 - Новое решение `knowledgebase/decisions/2027-01-02-three-books-of-ones-choice-from-the-whole-catalog.md`. Оно заменяет `2026-12-26-only-three-chosen-books-are-free-…` и повторяет его часть о своих книгах: они остаются в Premium.
 - Отдельное решение о ссылке на скачивание с ключом (4.6), со ссылкой на `2026-12-27-a-broken-book-download-is-resumed.md`.
-- Отдельное решение «Книги, добавленные с Premium, остаются навсегда», `supersedes: 2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md`. Записать цену: за один месяц подписки можно забрать весь каталог (58,5 ГБ, около 12 дней при лимите 5 ГБ в сутки), раньше именно поэтому книги закрывались. Ограничивает только `downloadDailyGigabytes`. Обновить «When Premium ends» в `PURCHASES.md`.
+- Отдельное решение «Книги, добавленные с Premium, остаются навсегда», `supersedes: 2026-12-25-catalog-books-added-with-premium-close-when-premium-ends.md`. Записать, почему это безопасно: раньше книги закрывались, потому что за месяц подписки можно было забрать весь каталог; теперь месяц даёт не больше 15 книг от 10 минут, на все 435 ушло бы 29 месяцев. Дневной лимит 5 ГБ остаётся и ограничивает только трафик. Обновить «When Premium ends» в `PURCHASES.md`.
 - В решении о трёх книгах назвать, что изменено в решениях о гостевых книгах, стартовой «Алисе», первом экране, бесплатном плане (2026-12-29). Полностью заменённым поставить `status: superseded`.
 - `PROJECT.md`, `DECISIONS.md`, `PREMIUM_ECONOMICS_2026-12.md`; создать `changelog/2027-01.md` и добавить его в `CHANGELOG.md`; строку об этом плане — в `docs/README.md`.
 - `PRODUCTION_CHECKLIST.md`: закрыть как неактуальные пункты о трёх гостевых книгах, добавить пункты раздела 11.
@@ -381,4 +396,4 @@ ReturnValues:        ALL_OLD   // по старому набору видно, �
 - [ ] **Права:** лицензии записей и статус в США пяти переводов из раздела 9.
 - [ ] **App Review, 5.1.1(v).** Без входа теперь нельзя взять ни одной книги, и рецензент может счесть вход принудительным. В заметках объяснить, что выбранные книги закрепляются за аккаунтом, каталог открыт без входа; приложить тестовый аккаунт со свободными местами.
 - [ ] **Анкеты приватности:** сервер хранит, какие книги каталога человек добавил и когда. После удаления аккаунта остаётся список книг от 10 минут, чтобы места не возвращались. Отразить в политике и `ACCOUNTS.md`.
-- [ ] **Описания в магазинах:** три книги на выбор вместо трёх назначенных.
+- [ ] **Описания в магазинах:** три книги на выбор вместо трёх назначенных; Premium — до 15 новых книг в месяц, а не безлимит.
