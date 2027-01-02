@@ -51,9 +51,9 @@ internal sealed record OperatorAssemblyOptions(OperatorOptions Operator, string[
             GoogleClientId = context.Required("googleClientId"), GoogleClientSecretArn = context.Required("googleClientSecretArn"),
             LoginDomainPrefix = context.Optional("operatorLoginDomainPrefix") ?? $"fll-operator-{account}", DailyModelLimit = dailyLimit,
             OpenAiSecretArn = context.Required("openaiSecretArn"), AlignmentEnabled = alignmentEnabled,
-            FreeLibraryBooks = context.Optional("freeLibraryBooks") is { } free
-                ? free.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
-                : OperatorOptions.DefaultFreeLibraryBooks,
+            FreeCatalogBooks = Number(context, "freeCatalogBooks", 3), PremiumCatalogBooks = Number(context, "premiumCatalogBooks", 15),
+            ShortWorkMinutes = Number(context, "shortWorkMinutes", 10),
+            PopularBooks = context.Optional("popularBooks")?.Split(',') ?? OperatorOptions.DefaultPopularBooks,
             AppleSignIn = AppleSignIn(context), Apple = ApplePurchases(context), GooglePlay = GooglePlayPurchases(context),
         }, zones);
     }

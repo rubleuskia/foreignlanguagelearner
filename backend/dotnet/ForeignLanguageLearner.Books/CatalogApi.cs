@@ -11,17 +11,20 @@ using ForeignLanguageLearner.Cloud;
 namespace ForeignLanguageLearner.Books;
 
 /// <summary>
-/// The caller's right to import catalog books. The operator has no limit and may start cloud alignment; other accounts need Premium
-/// for every book that is not free and get only books whose alignment is already prepared.
+/// The caller's right to catalog books. The operator has no limit and may start cloud alignment; other accounts add the books of their
+/// choice within the limits of their plan and get only books whose alignment is already prepared.
 /// </summary>
 internal interface ICatalogImportAccess
 {
     bool IsOperator { get; }
-    /// <summary>Throws unless the account may add this book and download its import.</summary>
-    Task Require(string book, CancellationToken cancellation);
+    /// <summary>Adds a prepared book to the account for good, or throws when the plan has no place left. Repeating it changes nothing.</summary>
+    Task Claim(string book, bool takesPlace, CancellationToken cancellation);
+    /// <summary>Throws unless the account has added this book.</summary>
+    Task RequireDownload(string book, CancellationToken cancellation);
 }
 
-internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library, int workerLimit = 1)
+internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, BookRepository jobs, IAmazonS3 s3, string library,
+    CatalogSettings settings, int workerLimit = 1, Action<string>? log = null)
 {
     internal const string Pipeline = "wl-chapters-v1";
     private readonly CatalogRepository catalog = new(dynamo, table);
@@ -53,7 +56,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
                 {
                     // Cloud alignment of a catalog book is paid compute, so only the operator starts it.
                     if (!ready) throw new CloudException("BOOK_NOT_PREPARED", 409);
-                    await access.Require(id, cancellation);
+                    await access.Claim(id, settings.Plan.TakesPlace(book.Duration), cancellation);
                     return BookJobView.From(previous!);
                 }
                 var restart = previous is not null && previous.Status.IsTerminal() && !ready;
@@ -87,12 +90,12 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
     private const string PublicBooks = "GET /v1/catalog/public-books";
     private const string PublicBook = "GET /v1/catalog/public-books/{id}";
 
-    private static CatalogBookDetail Detail(CatalogBook book) => new()
+    private CatalogBookDetail Detail(CatalogBook book) => new()
     {
         Id = book.Id, Title = book.Title, Language = book.Language, Author = book.Author, Genres = book.Genres, Shelves = book.Shelves,
         CoverUrl = book.CoverUrl, Duration = book.Duration, Excerpt = book.Excerpt, ChapterCount = book.ChapterCount,
         ParentId = book.ParentId, ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion,
-        Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
+        TakesPlace = settings.Plan.TakesPlace(book.Duration), Chapters = book.Source.Tracks.Select(track => track.Title).ToArray(),
     };
 
     /// <summary>A page of the catalog; without <paramref name="unprepared"/> it holds only books with a finished import, so it may be short.</summary>
@@ -108,14 +111,29 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
             after = match.Groups[2].Value;
         }
         else generation = await catalog.ActiveGeneration(cancellation);
-        if (generation is null) return new CatalogPage([], null);
+        var first = after is null;
+        if (generation is null) return new CatalogPage([], null) { Popular = [], Plan = settings.Plan };
         var (books, next) = await catalog.Page(generation, after, cancellation);
         if (!unprepared)
         {
             var finished = await jobs.Finished(books.Select(book => ImportJobId(book.Id, book.SourceVersion)).ToArray(), cancellation);
             books = books.Where(book => finished.Contains(ImportJobId(book.Id, book.SourceVersion))).ToArray();
         }
-        return new CatalogPage(books.Select(CatalogBookView.From).ToArray(), next is null ? null : $"{generation}:{next}");
+        return new CatalogPage(books.Select(book => CatalogBookView.From(book, settings.Plan)).ToArray(), next is null ? null : $"{generation}:{next}")
+        {
+            Popular = first ? await Popular(generation, cancellation) : null, Plan = first ? settings.Plan : null,
+        };
+    }
+
+    /// <summary>The popular books of the settings that anyone can add now. A refresh may drop a book, so the others are logged and left out.</summary>
+    private async Task<IReadOnlyList<string>> Popular(string generation, CancellationToken cancellation)
+    {
+        if (settings.Popular.Count == 0) return [];
+        var versions = await catalog.SourceVersions(generation, settings.Popular, cancellation);
+        var finished = await jobs.Finished(versions.Select(book => ImportJobId(book.Key, book.Value)).ToArray(), cancellation);
+        var ready = settings.Popular.ToLookup(id => versions.TryGetValue(id, out var version) && finished.Contains(ImportJobId(id, version)));
+        if (ready[false].Any()) log?.Invoke(BookJson.Serialize(new PopularBooksMissingLog([.. ready[false]])));
+        return [.. ready[true]];
     }
 
     /// <summary>
@@ -130,7 +148,7 @@ internal sealed partial class CatalogApi(IAmazonDynamoDB dynamo, string table, B
         if (request.AudioSha256 is not { Count: >= 1 and <= BookPackage.MaxTracks } audio || audio.Any(hash => hash is null || !BookRepository.IsHash(hash)))
             throw new CloudException("INVALID_PARAMETER");
         return new CatalogRecognitionResponse(await new CatalogRecognition(catalog, jobs).Find(audio, cancellation) is { } book
-            ? CatalogBookView.From(book) : null);
+            ? CatalogBookView.From(book, settings.Plan) : null);
     }
 
     private async Task<bool> HasResult(BookJob row, CancellationToken cancellation)

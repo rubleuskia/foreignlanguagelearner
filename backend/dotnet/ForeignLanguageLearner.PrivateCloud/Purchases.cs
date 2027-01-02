@@ -9,16 +9,18 @@ namespace ForeignLanguageLearner.PrivateCloud;
 /// </summary>
 internal sealed class Purchases(IAppStore store, PremiumEntitlements premium, TimeProvider clock)
 {
-    /// <summary>Activates a purchase, renewal or restored purchase the signed-in person's device reports.</summary>
-    public async Task Sync(string person, string signedTransaction, CancellationToken cancellation)
+    /// <summary>Activates a purchase, renewal or restored purchase the signed-in person's device reports; whether a new subscription
+    /// started with it.</summary>
+    public async Task<bool> Sync(string person, string signedTransaction, CancellationToken cancellation)
     {
         var purchase = await store.Purchase(signedTransaction, cancellation);
         PurchaseAccount.RequireOwner(person, purchase.AppAccountToken);
         var (subscription, verifiedAt) = await Status(purchase.Chain, cancellation);
         // The latest transaction decides: the same Apple ID may have renewed for another account since.
         PurchaseAccount.RequireOwner(person, subscription.AppAccountToken);
-        await premium.Assign(EntitlementSource.Apple, Id(purchase.Chain), person, cancellation);
+        var first = await premium.Assign(EntitlementSource.Apple, Id(purchase.Chain), person, cancellation);
         await Apply(person, subscription, verifiedAt, cancellation);
+        return first && subscription.AccessExpiresAt > clock.GetUtcNow().ToUnixTimeSeconds();
     }
 
     /// <summary>Handles a renewal, cancellation, refund or billing problem reported by Apple. A subscription the app has not reported yet is

@@ -36,7 +36,7 @@ public sealed class CloudStackTests
         foundation.HasResourceProperties("AWS::Cognito::UserPoolDomain", new Dictionary<string, object> { ["Domain"] = "fll-operator-123456789012" });
         foundation.ResourceCountIs("AWS::DynamoDB::Table", 4);
         foundation.ResourceCountIs("AWS::SQS::Queue", 0);
-        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 33);
+        foundation.ResourceCountIs("AWS::ApiGatewayV2::Route", 31);
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/listening-choices" });
         foundation.HasResourceProperties("AWS::ApiGatewayV2::Route", new Dictionary<string, object> { ["RouteKey"] = "POST /v1/sentence-questions" });
         var providerAlarms = OfType(Resources(foundation), "AWS::CloudWatch::Alarm").Where(alarm => alarm["Namespace"]?.ToString() == "FLL/Inference").ToArray();
@@ -64,11 +64,12 @@ public sealed class CloudStackTests
             .Where(function => function["Handler"]?.ToString() is "Operator" or "BookApi").Select(function => function["Environment"]!["Variables"]!),
             variables =>
             {
-                Assert.Equal(("carroll-alicja-w-krainie-czarow,katarynka,robinson-crusoe", "10", "20", "10", "5"), (variables["FREE_LIBRARY_BOOKS"]!.ToString(),
-                    variables["PREMIUM_STORAGE_GIGABYTES"]!.ToString(), variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(),
+                Assert.Equal(("3", "15", "10"), (variables["FREE_CATALOG_BOOKS"]!.ToString(),
+                    variables["PREMIUM_CATALOG_BOOKS"]!.ToString(), variables["SHORT_WORK_MINUTES"]!.ToString()));
+                Assert.Equal(("10", "20", "10", "5"), (variables["PREMIUM_STORAGE_GIGABYTES"]!.ToString(), variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(),
                     variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString()));
                 Assert.Equal(("150", "600"), (variables["TRIAL_DAILY_ATTEMPTS"]!.ToString(), variables["PREMIUM_DAILY_ATTEMPTS"]!.ToString()));
-                Assert.Null(variables["FREE_CATALOG_BOOKS"]);
+                Assert.Null(variables["FREE_LIBRARY_BOOKS"]);
             });
         // The owner hears of the daily limits of all users together at 80%, before they refuse everyone.
         foreach (var (metric, threshold) in new[] { ("TrialUnits", 2400), ("PremiumUnits", 20000) })
@@ -135,10 +136,10 @@ public sealed class CloudStackTests
         Assert.DoesNotContain("secretsmanager:GetSecretValue", audioResources.ToJsonString());
         Assert.DoesNotContain("APPLE_API_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
         Assert.DoesNotContain("GOOGLE_SERVICE_ACCOUNT_SECRET_ARN", (baseResources.ToJsonString() + audioResources.ToJsonString()));
-        Assert.Equal("carroll-alicja-w-krainie-czarow,katarynka,robinson-crusoe", api["Environment"]!["Variables"]!["FREE_LIBRARY_BOOKS"]!.ToString());
+        // Only the function that serves the catalog needs the popular books.
+        Assert.Null(api["Environment"]!["Variables"]!["POPULAR_BOOKS"]);
         var anonymous = OfType(baseResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
-        Assert.Equal(["GET /v1/library/free-books", "GET /v1/library/free-books/{id}/download", "POST /v1/purchases/apple/notifications",
-            "POST /v1/purchases/google/notifications"],
+        Assert.Equal(["POST /v1/purchases/apple/notifications", "POST /v1/purchases/google/notifications"],
             anonymous.Select(route => route["RouteKey"]!.ToString()).Order(StringComparer.Ordinal).ToArray());
         var openCatalog = OfType(audioResources, "AWS::ApiGatewayV2::Route").Where(route => route["AuthorizationType"]?.ToString() is null or "NONE").ToArray();
         Assert.Equal(["GET /v1/catalog/public-books", "GET /v1/catalog/public-books/{id}"],
@@ -155,6 +156,15 @@ public sealed class CloudStackTests
         // Account deletion reaches feedback and people's files, never the shared ones under books/system/.
         var bookApi = Assert.Single(OfType(audioResources, "AWS::Lambda::Function"), item => item["Handler"]?.ToString() == "BookApi");
         Assert.NotNull(bookApi["Environment"]!["Variables"]!["FEEDBACK_TABLE"]);
+        var popular = bookApi["Environment"]!["Variables"]!["POPULAR_BOOKS"]!.ToString().Split(',');
+        Assert.Equal((20, "wl-sniezka-041b2569", "wl-orwell-rok-1984-fdc8bc68"), (popular.Length, popular[0], popular[^1]));
+        // The use of the free catalog books and the subscriptions that follow are counted from the log.
+        string[] Counted(JsonObject resources, string space) => [.. OfType(resources, "AWS::Logs::MetricFilter")
+            .Where(filter => filter["MetricTransformations"]![0]!["MetricNamespace"]!.ToString() == space)
+            .Select(filter => filter["MetricTransformations"]![0]!["MetricName"]!.ToString()).Order(StringComparer.Ordinal)];
+        Assert.Equal(["CatalogFirstPlaceTaken", "CatalogLastPlaceTaken", "CatalogLimitReached", "CatalogPlaceTaken"], Counted(audioResources, "FLL/Catalog"));
+        Assert.Equal(["PremiumStarted", "PremiumStartedAtLimit"],
+            Counted(baseResources, "FLL/Operator").Where(name => name.StartsWith("PremiumStarted", StringComparison.Ordinal)));
         // People wait for this function, so a new instance needs the processor share; the background ones do not.
         Assert.Equal([1024, 256, 256], new[] { "BookApi", "BookDispatch", "BookScale" }.Select(name => Assert.Single(OfType(audioResources, "AWS::Lambda::Function"),
             item => item["Handler"]?.ToString() == name)["MemorySize"]!.GetValue<int>()));
@@ -193,6 +203,28 @@ public sealed class CloudStackTests
             LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
             BookWorkerLimit = 0,
         }));
+    }
+
+    [Fact]
+    public void CatalogLimitsComeFromTheContextWithinTheirRanges()
+    {
+        using var fixture = new Fixture();
+        OperatorStack Stack(string id, params (string, string)[] context) => new(fixture.App, id, Env, fixture.Code, Options(context));
+        var stack = Stack("Catalog", ("freeCatalogBooks", "5"), ("premiumCatalogBooks", "30"), ("shortWorkMinutes", "15"), ("popularBooks", "wl-b,wl-a"));
+        Assert.Equal(["wl-b", "wl-a"], stack.PopularBooks);
+        var variables = Assert.Single(OfType(Resources(Template.FromStack(stack)), "AWS::Lambda::Function"),
+            function => function["Handler"]?.ToString() == "Operator")["Environment"]!["Variables"]!;
+        Assert.Equal(("5", "30", "15"), (variables["FREE_CATALOG_BOOKS"]!.ToString(), variables["PREMIUM_CATALOG_BOOKS"]!.ToString(),
+            variables["SHORT_WORK_MINUTES"]!.ToString()));
+        var tooMany = string.Join(',', Enumerable.Range(1, 41).Select(index => $"wl-{index}"));
+        var tooLong = string.Join(',', Enumerable.Range(1, 20).Select(index => $"wl-{index}-{new string('a', 110)}"));
+        foreach (var (index, (name, value)) in new[]
+        {
+            ("freeCatalogBooks", "0"), ("freeCatalogBooks", "101"), ("premiumCatalogBooks", "0"), ("premiumCatalogBooks", "1001"),
+            ("shortWorkMinutes", "0"), ("shortWorkMinutes", "121"), ("popularBooks", "wl-a,wl-a"), ("popularBooks", "wl-a, wl-b"),
+            ("popularBooks", tooMany), ("popularBooks", tooLong),
+        }.Index())
+            Assert.Throws<ArgumentException>(() => Stack($"Invalid{index}", (name, value)));
     }
 
     [Fact]
@@ -344,7 +376,9 @@ public sealed class CloudStackTests
         Assert.Contains("ecs:cluster", policy);
         Assert.Contains("cloudwatch:PutMetricData", policy);
         Assert.Contains("FLL/BookWorker", policy);
-        Assert.Empty(OfType(resources, "AWS::Logs::MetricFilter"));
+        // The controller publishes the metrics of the queue itself; only the use of the catalog is counted from a log.
+        Assert.All(OfType(resources, "AWS::Logs::MetricFilter"), filter =>
+            Assert.Equal("FLL/Catalog", filter["MetricTransformations"]![0]!["MetricNamespace"]!.ToString()));
         Assert.DoesNotContain("iam:PassRole", policy);
         var statements = PolicyFor(resources, controller)["PolicyDocument"]!["Statement"]!.AsArray();
         // The idle sweep deletes stale pointers from the book queue only; the controller never sends work.

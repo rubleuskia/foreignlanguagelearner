@@ -31,7 +31,7 @@ public sealed class AccountDeletionTests
     private static async Task<Setup> Create(LocalDynamo local) => new(
         new BookRepository(local.Client, await local.Create("books", "owner", "job_id"), TimeProvider.System),
         new FeedbackRepository(local.Client, await local.Create("feedback", "owner", "id")),
-        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(new HashSet<string>(), 1000), TimeProvider.System),
+        new BookAllowances(local.Client, await local.Create("account", "id"), new BookLimits(3, 15, 1000), TimeProvider.System),
         new Files(("books/user-anna/1/input.zip", "v1"), ("books/user-anna/1/input.zip", "v2"), ("books/user-anna/1/l/book.book.zip", "v1"),
             ("books/user-annabel/1/input.zip", "v1"), ("books/system/1/input.zip", "v1")));
 
@@ -49,6 +49,7 @@ public sealed class AccountDeletionTests
         // One of Anna's books was aligned this month.
         var aligned = await setup.Jobs.Queue(await setup.Jobs.MarkUploaded(await setup.Job("user-anna"), "v", default), 3600, default);
         await setup.Jobs.Succeed(aligned, new BookArtifact(), false, 1200, default);
+        foreach (var (book, takesPlace) in new[] { ("lalka", true), ("bajka", false) }) await setup.Allowances.Claim("anna", book, takesPlace, default);
         var signInDeleted = false;
 
         await setup.Deletion.Delete(Anna, async () =>
@@ -68,6 +69,8 @@ public sealed class AccountDeletionTests
         for (var message = 0; message < FeedbackRepository.PendingLimit; message++) await setup.Write("anna-id");
         Assert.Equal(new AlignmentCarry(3, 1200), await setup.Allowances.AlignmentCarry("anna", default));
         Assert.Equal(new AlignmentCarry(0, 0), await setup.Allowances.AlignmentCarry("annabel", default));
+        // Of the catalog books only the one that took a place is still known.
+        Assert.Equal(["lalka"], (await setup.Allowances.CatalogLibrary("anna", default)).Added);
     }
 
     [LocalDynamoFact]

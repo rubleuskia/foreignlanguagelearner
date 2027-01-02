@@ -27,9 +27,9 @@ internal static class BookFunctions
             if (CatalogApi.IsPublic(request.Route))
             {
                 RequireAlignment();
-                return Respond(200, await Catalog(Repository()).HandlePublic(request, cancellation));
+                return Respond(200, await Catalog(Repository(), context).HandlePublic(request, cancellation));
             }
-            // Any signed-in user may import the free books of the catalog; the other catalog books and aligning own files need Premium.
+            // Any signed-in user may add books of the catalog within the limits of their plan; aligning own files needs Premium.
             var account = await AuthenticateAccount(request, cancellation);
             // Served here because only this Lambda reaches the person's files; it works while alignment is switched off.
             var allowances = Allowances();
@@ -40,12 +40,12 @@ internal static class BookFunctions
                     .Delete(account, () => Identity().DeleteUser(request, cancellation), cancellation);
                 return Respond(200, new AccountDeleted());
             }
-            var access = new CatalogBookAccess(account, allowances);
+            var access = new CatalogBookAccess(account, allowances, PopularBooks(), context.Logger.LogLine);
             RequireAlignment();
             var repository = Repository();
             var route = request.Route ?? "";
             if (route.StartsWith("GET /v1/catalog/", StringComparison.Ordinal) || route.StartsWith("POST /v1/catalog/", StringComparison.Ordinal))
-                return Respond(200, await Catalog(repository).Handle(request, access, cancellation));
+                return Respond(200, await Catalog(repository, context).Handle(request, access, cancellation));
 
             var bucket = Required("BOOK_ALIGNMENT_BUCKET");
             var personal = new PersonalAlignments(repository, allowances, account, AlignmentLimits(), files, Clock);
@@ -94,8 +94,12 @@ internal static class BookFunctions
         }
     }
 
-    private static CatalogApi Catalog(BookRepository repository) =>
-        new(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"), WorkerLimit());
+    private static CatalogApi Catalog(BookRepository repository, ILambdaContext context) =>
+        new(Dynamo, Required("BOOK_CATALOG_TABLE"), repository, S3, Required("BOOK_LIBRARY_BUCKET"), new CatalogSettings(CatalogPlan(), PopularBooks()),
+            WorkerLimit(), context.Logger.LogLine);
+
+    /// <summary>The ids of the popular catalog books in their order (<c>popularBooks</c> in the CDK context).</summary>
+    private static string[] PopularBooks() => (Environment.GetEnvironmentVariable("POPULAR_BOOKS") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries);
 
     private static void RequireAlignment()
     {
@@ -111,12 +115,12 @@ internal static class BookFunctions
     /// <summary>Most book worker tasks at once (<c>bookWorkerLimit</c> in the CDK context): the controller's cap and the queue estimate's slots.</summary>
     internal static int WorkerLimit() => Limit("BOOK_WORKER_LIMIT", 1);
 
-    /// <summary>Of the shared jobs an account may read only catalog imports, and their result needs Premium unless the book is free.</summary>
+    /// <summary>Of the shared jobs an account may read only catalog imports, and download only the books it has added.</summary>
     internal static async Task AuthorizeJob(CatalogBookAccess access, BookJob row, bool download, CancellationToken cancellation)
     {
         if (access.IsOperator) return;
         if (row.Kind != BookJobKind.CatalogImport || row.CatalogId is not { } book) throw new CloudException("NOT_FOUND", 404);
-        if (download) await access.Require(book, cancellation);
+        if (download) await access.RequireDownload(book, cancellation);
     }
 
     internal static async Task<BookUploadResponse> Upload(IAmazonS3 s3, string bucket, BookJob row, TimeProvider clock)
@@ -172,11 +176,11 @@ internal static class BookFunctions
         try { stored = await S3.GetObjectMetadataAsync(new GetObjectMetadataRequest { BucketName = resultBucket, Key = key, VersionId = version }, cancellation); }
         catch (AmazonS3Exception error) when (error.StatusCode == HttpStatusCode.NotFound) { throw new CloudException("RESULT_EXPIRED", 410); }
         await admit(stored.ContentLength);
-        var url = await S3.GetPreSignedURLAsync(new GetPreSignedUrlRequest
+        var address = await DownloadAddress.Sign(S3, resultBucket, key, version, Clock);
+        return new BookResultResponse
         {
-            BucketName = resultBucket, Key = key, VersionId = version, Expires = Clock.GetUtcNow().UtcDateTime.AddSeconds(900),
-        });
-        return new BookResultResponse { Key = key, VersionId = version, Bytes = artifact.Bytes, Sha256 = artifact.Sha256, Url = url };
+            Key = key, VersionId = version, Bytes = artifact.Bytes, Sha256 = artifact.Sha256, Url = address.Url, Headers = address.Headers,
+        };
     }
 
     public static async Task<BatchResponse> BookDispatch(JsonElement source, ILambdaContext context)

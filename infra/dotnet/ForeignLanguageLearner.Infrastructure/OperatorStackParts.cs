@@ -129,8 +129,10 @@ internal static class OperatorEnvironment
         ["TRIAL_DAILY_ATTEMPTS"] = options.TrialDailyAttempts.ToString(CultureInfo.InvariantCulture),
         ["PREMIUM_DAILY_ATTEMPTS"] = options.PremiumDailyAttempts.ToString(CultureInfo.InvariantCulture),
         ["PREMIUM_STORAGE_GIGABYTES"] = options.PremiumStorageGigabytes.ToString(CultureInfo.InvariantCulture),
-        // Both Lambdas: the operator one serves these books to guests, the book one adds them without Premium.
-        ["FREE_LIBRARY_BOOKS"] = string.Join(',', options.FreeLibraryBooks),
+        // Both Lambdas: the operator one reports these limits, the book one applies them.
+        ["FREE_CATALOG_BOOKS"] = options.FreeCatalogBooks.ToString(CultureInfo.InvariantCulture),
+        ["PREMIUM_CATALOG_BOOKS"] = options.PremiumCatalogBooks.ToString(CultureInfo.InvariantCulture),
+        ["SHORT_WORK_MINUTES"] = options.ShortWorkMinutes.ToString(CultureInfo.InvariantCulture),
         ["DOWNLOAD_DAILY_GIGABYTES"] = options.DownloadDailyGigabytes.ToString(CultureInfo.InvariantCulture),
         ["PREMIUM_ALIGNMENT_HOURS"] = options.PremiumAlignmentHours.ToString(CultureInfo.InvariantCulture),
         ["ALIGNMENT_DAILY_LIMIT"] = options.AlignmentDailyLimit.ToString(CultureInfo.InvariantCulture),
@@ -161,10 +163,9 @@ internal sealed class OperatorHttpApi
         (HttpMethod.POST, "/v1/exam-assessments"),
     ];
 
-    /// <summary>Anonymous routes: whitelisted free books, and store notifications, which the handler accepts only with Apple's or Google's signature.</summary>
+    /// <summary>Anonymous routes: store notifications, which the handler accepts only with Apple's or Google's signature.</summary>
     private static readonly (HttpMethod Method, string Path)[] PublicRoutes =
     [
-        (HttpMethod.GET, "/v1/library/free-books"), (HttpMethod.GET, "/v1/library/free-books/{id}/download"),
         (HttpMethod.POST, "/v1/purchases/apple/notifications"), (HttpMethod.POST, "/v1/purchases/google/notifications"),
     ];
 
@@ -330,6 +331,15 @@ internal sealed class OperatorMonitoring
             CapacityAlarm($"{name}Alarm", units.Metric(new MetricOptions { Statistic = "Sum", Period = Duration.Days(1) }), limit,
                 $"All {plan} users together used over {CapacityPercent}% of the {limit} model requests they may send per day: raise {setting} before they get ADMISSION_UNAVAILABLE.");
         }
+
+        // Without an alarm: how many subscriptions start, and how many of them after the free catalog books were used up.
+        Filter("PremiumStarted", "premium_started", "1");
+        _ = new MetricFilter(scope, "PremiumStartedAtLimit", new MetricFilterProps
+        {
+            LogGroup = handler.Logs, MetricNamespace = "FLL/Operator", MetricName = "PremiumStartedAtLimit", MetricValue = "1",
+            FilterPattern = FilterPattern.All(FilterPattern.StringValue("$.event", "=", "premium_started"),
+                FilterPattern.NumberValue("$.places_used", ">=", options.FreeCatalogBooks)),
+        });
 
         void CapacityAlarm(string id, IMetric metric, int limit, string description) => new Alarm(scope, id, new AlarmProps
         {

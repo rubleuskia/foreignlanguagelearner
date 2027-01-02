@@ -19,16 +19,16 @@ public sealed class PurchasesTests
     private sealed class Shop(LocalDynamo local, string table) : IDisposable
     {
         public FakeAppStore Store { get; } = new();
-        public BookAllowances Allowances => new(local.Client, table, new BookLimits(new HashSet<string> { "1" }, 1000), Store.Apple.Clock);
+        public BookAllowances Allowances => new(local.Client, table, new BookLimits(1, 15, 1000), Store.Apple.Clock);
         public PremiumEntitlements Premium => Allowances.Premium;
         public Purchases Purchases => new(Store.Gateway, Premium, Store.Apple.Clock);
 
         public string Buy(string person, string id = "100", int hours = 2, string product = FakeAppStore.Monthly) =>
             Store.Buy(id, PurchaseAccount.Token(person), product, TimeSpan.FromHours(hours));
-        public Task Sync(string person, string signed) => Purchases.Sync(person, signed, default);
+        public Task<bool> Sync(string person, string signed) => Purchases.Sync(person, signed, default);
         public Task Notify(string type, string id = "100") => Purchases.Notify(Store.Notification(type, id), default);
         public Task<bool> IsPremium(string person) => Allowances.IsPremium(person, default);
-        public Task Open(string person, string book) => Allowances.RequireCatalogBook(person, book, default);
+        public Task Open(string person, string book) => Allowances.Claim(person, book, true, default);
         public long In(int hours) => Store.Apple.Clock.GetUtcNow().AddHours(hours).ToUnixTimeSeconds();
         public void Dispose() => Store.Dispose();
     }
@@ -46,11 +46,11 @@ public sealed class PurchasesTests
     {
         await using var local = new LocalDynamo();
         using var shop = await Open(local);
-        // Without Premium only the book free for everyone is added.
+        // Without Premium a person adds the books of the free places.
         await shop.Open(Anna, "1");
-        await Refused("PREMIUM_REQUIRED", 403, () => shop.Open(Anna, "4"));
+        await Refused("CATALOG_BOOK_LIMIT", 403, () => shop.Open(Anna, "4"));
 
-        await shop.Sync(Anna, shop.Buy(Anna));
+        Assert.True(await shop.Sync(Anna, shop.Buy(Anna)));
         Assert.Equal(shop.In(2), await shop.Premium.ActiveUntil(Anna, default));
         foreach (var book in new[] { "4", "5", "6", "7" }) await shop.Open(Anna, book);
         Assert.False(await shop.IsPremium(Jan));
@@ -61,15 +61,15 @@ public sealed class PurchasesTests
         shop.Store.Apple.Clock.Advance(TimeSpan.FromHours(3));
         await shop.Open(Anna, "8");
 
-        // Without a renewal Premium ends by itself; the free book stays.
+        // Without a renewal Premium ends by itself; the books added with it stay.
         shop.Store.Apple.Clock.Advance(TimeSpan.FromHours(3));
         Assert.False(await shop.IsPremium(Anna));
-        await Refused("PREMIUM_REQUIRED", 403, () => shop.Open(Anna, "9"));
-        await shop.Open(Anna, "1");
+        await Refused("CATALOG_BOOK_LIMIT", 403, () => shop.Open(Anna, "9"));
+        foreach (var book in new[] { "1", "4", "8" }) await shop.Allowances.RequireDownload(Anna, book, default);
 
         // Subscribing again continues the same chain.
         shop.Store.Renew("100", TimeSpan.FromHours(1));
-        await shop.Sync(Anna, shop.Store.Signed("100"));
+        Assert.False(await shop.Sync(Anna, shop.Store.Signed("100")));
         await shop.Open(Anna, "9");
     }
 
@@ -107,12 +107,13 @@ public sealed class PurchasesTests
         var signed = shop.Buy(Anna);
         await Refused("PURCHASE_ACCOUNT_CONFLICT", 409, () => shop.Sync(Jan, signed));
         Assert.False(await shop.IsPremium(Jan));
-        await shop.Sync(Anna, signed);
+        // A subscription starts once, however many devices report it and however often.
+        Assert.Equal(1, (await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => shop.Sync(Anna, signed)))).Count(started => started));
 
         // The same Apple ID subscribes again from Jan's account.
         shop.Store.Transaction("100")["appAccountToken"] = PurchaseAccount.Token(Jan).ToString();
         await Refused("PURCHASE_ACCOUNT_CONFLICT", 409, () => shop.Sync(Anna, signed));
-        await shop.Sync(Jan, shop.Store.Signed("100"));
+        Assert.False(await shop.Sync(Jan, shop.Store.Signed("100")));
         Assert.Equal((false, true), (await shop.IsPremium(Anna), await shop.IsPremium(Jan)));
 
         // When the notification comes first, Anna only loses it; Jan's app reports the purchase itself.

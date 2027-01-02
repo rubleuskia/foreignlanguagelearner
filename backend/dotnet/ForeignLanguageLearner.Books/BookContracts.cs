@@ -126,6 +126,15 @@ internal sealed record BookResultResponse
     [JsonPropertyName("bytes"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public long? Bytes { get; init; }
     [JsonPropertyName("sha256"), JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] public string? Sha256 { get; init; }
     [JsonPropertyName("url")] public required string Url { get; init; }
+    /// <summary>Headers the download must send; without them S3 refuses <see cref="Url"/>.</summary>
+    [JsonPropertyName("headers")] public required DownloadHeaders Headers { get; init; }
+}
+
+/// <summary>The headers signed into a download address. The address names the header but not its value, so an address passed on alone
+/// opens nothing.</summary>
+internal sealed record DownloadHeaders([property: JsonPropertyName(DownloadHeaders.KeyName)] string Key)
+{
+    public const string KeyName = "x-download-key";
 }
 
 /// <summary>Public view of a catalog book. Every field is always present.</summary>
@@ -145,12 +154,14 @@ internal record CatalogBookView
     [JsonPropertyName("parentTitle")] public required string? ParentTitle { get; init; }
     [JsonPropertyName("sourceURL")] public required string SourceUrl { get; init; }
     [JsonPropertyName("sourceVersion")] public required string SourceVersion { get; init; }
+    /// <summary>Whether adding the book uses one of the free books, or one of the month's books with Premium; a short work does not.</summary>
+    [JsonPropertyName("takesPlace")] public required bool TakesPlace { get; init; }
 
-    public static CatalogBookView From(CatalogBook book) => new()
+    public static CatalogBookView From(CatalogBook book, CatalogPlan plan) => new()
     {
         Id = book.Id, Title = book.Title, Language = book.Language, Author = book.Author, Genres = book.Genres, Shelves = book.Shelves,
         CoverUrl = book.CoverUrl, Duration = book.Duration, Excerpt = book.Excerpt, ChapterCount = book.ChapterCount, ParentId = book.ParentId,
-        ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion,
+        ParentTitle = book.ParentTitle, SourceUrl = book.SourceUrl, SourceVersion = book.SourceVersion, TakesPlace = plan.TakesPlace(book.Duration),
     };
 }
 
@@ -160,9 +171,34 @@ internal sealed record CatalogBookDetail : CatalogBookView
     [JsonPropertyName("chapters"), JsonPropertyOrder(1)] public required IReadOnlyList<string?> Chapters { get; init; }
 }
 
+/// <summary>A page of the catalog. <see cref="Popular"/> and <see cref="Plan"/> come with the first page only.</summary>
 internal sealed record CatalogPage(
     [property: JsonPropertyName("books")] IReadOnlyList<CatalogBookView> Books,
-    [property: JsonPropertyName("cursor")] string? Cursor);
+    [property: JsonPropertyName("cursor")] string? Cursor)
+{
+    /// <summary>Ids of the books to offer first, the best one first.</summary>
+    [JsonPropertyName("popular")] public IReadOnlyList<string>? Popular { get; init; }
+    [JsonPropertyName("plan")] public CatalogPlan? Plan { get; init; }
+}
+
+/// <summary>What an account gets from the catalog without Premium. A guest reads it here, because <c>GET /v1/me</c> needs a sign-in.</summary>
+internal sealed record CatalogPlan(
+    [property: JsonPropertyName("freeBooks")] int FreeBooks,
+    [property: JsonPropertyName("shortWorkMinutes")] int ShortWorkMinutes)
+{
+    /// <summary>Works shorter than <see cref="ShortWorkMinutes"/> take no place. A book whose length is unknown takes one.</summary>
+    public bool TakesPlace(string? duration) =>
+        duration is null || BookEstimate.Duration(duration) is not { } seconds || seconds >= ShortWorkMinutes * 60;
+}
+
+/// <summary>The settings of the catalog: the free plan and the ids of the popular books in their order.</summary>
+internal sealed record CatalogSettings(CatalogPlan Plan, IReadOnlyList<string> Popular);
+
+/// <summary>Popular books of the settings that the catalog does not have ready, so they are not offered.</summary>
+internal sealed record PopularBooksMissingLog([property: JsonPropertyName("books")] IReadOnlyList<string> Books)
+{
+    [JsonPropertyName("event"), JsonPropertyOrder(-1)] public string Event => "popular_books_missing";
+}
 
 #endregion
 
