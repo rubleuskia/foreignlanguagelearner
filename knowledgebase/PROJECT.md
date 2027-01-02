@@ -145,10 +145,10 @@ the standalone listening exercise is hidden from the interface. The level counts
 
 The book worker scales to zero: no runnable job or live lease means no Fargate
 task, and at most `bookWorkerLimit` workers run across all enabled alignment entry points (1 until the App Store
-release, 5 at release). Waiting books show their place in the queue and every job shows the estimated time left. A
+release, 4 at release). Waiting books show their place in the queue and every job shows the estimated time left. A
 serverless controller wakes it from durable job state; Cloud Control pauses and
-drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md)
-and the [deployment plan](../docs/DOTNET_AWS_DEPLOYMENT_PLAN.md).
+drains it around deployments. See [cloud book alignment](../docs/CLOUD_BOOK_ALIGNMENT.md);
+deployment goes through [Cloud Control](../docs/CLOUD_CONTROL.md).
 
 Library → + → Audio and text is the main way to add an own book: an account with Premium chooses one or several MP3/M4A/WAV
 files and a UTF-8 TXT/EPUB (≤2 GB together), and one button uploads and starts the alignment. Archives are not accepted
@@ -178,22 +178,19 @@ Downloaded books enter the existing ZIP import workflow and become offline local
 review and commit. Publishing packages is an operator maintenance workflow; the app has read-only
 catalog/download access. See [Book library](../docs/BOOK_LIBRARY.md).
 
-## Wolne Lektury catalog (pending deployment)
+## Wolne Lektury catalog
 
-The operator-only Catalog tab adds searchable genre shelves and book details alongside
-existing prepared books. Import requests fetch provider text/audio on demand, reuse a
-shared job/result per source and pipeline version, and expose progress across relaunches.
-Generated packages retain original audio chapters and local chapter timings. Metadata is
-refreshed manually with POST /v1/catalog/refresh; no scheduled refresh is configured.
+The Catalog tab shows the Wolne Lektury books in searchable genre shelves with book details, for every account and a guest.
+Ordinary accounts and guests see the books whose alignment is prepared: new books are aligned locally and published
+([local bulk alignment](../docs/CATALOG.md#local-bulk-alignment)), and adding one downloads the prepared package, which
+becomes an offline book through the existing validated import. Only the operator can start a cloud import of a catalog
+book: it fetches provider text/audio on demand, reuses a shared job/result per source and pipeline version, and exposes
+progress across relaunches. Generated packages retain original audio chapters and local chapter timings. Metadata lives in
+versioned DynamoDB catalog generations and is refreshed every Monday at 03:00 UTC by a schedule (`CatalogRefreshSchedule`);
+the operator can also start a refresh with POST /v1/catalog/refresh.
 Catalog imports accept every current Wolne Lektury book (up to 2 GB of source media and 500 tracks; more
-than 100 tracks are joined into at most 100 chapters); long books run on the same single worker with
-bounded-memory guided alignment. Catalog population and representative
-end-to-end imports require deployment of the catalog-capable API/worker first.
-
-
-### Provider discovery catalog (implementation awaiting deployment)
-
-The operator can browse a combined prepared-book and Wolne Lektury catalog from a dedicated Catalog tab, grouped by genre. Provider book imports queue shared server-side source fetching and chapter-preserving alignment, then import an offline book through the existing validated file transaction path. Metadata lives in versioned DynamoDB catalog generations; sources are fetched on demand, and completed results are reused across callers. Manual catalog refresh replaces a scheduled sync. Operator-only access remains in force; catalog imports have their own size bounds (see [catalog long books](../docs/CATALOG.md#long-books)). See [catalog implementation](../docs/CATALOG.md); these changes do not imply deployment or catalog ingestion has occurred.
+than 100 tracks are joined into at most 100 chapters); long books run on the same book worker with
+bounded-memory guided alignment ([catalog long books](../docs/CATALOG.md#long-books)). See [catalog](../docs/CATALOG.md).
 
 ## Private-first cloud rollout (2026-11-09)
 

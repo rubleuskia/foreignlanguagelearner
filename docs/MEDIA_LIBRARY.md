@@ -13,7 +13,7 @@ The app uses **transcript segment** for a timed subtitle passage throughout the 
 
 1. Choose **Add book** from Library, then **Audio and text** to have both [synchronized in the cloud](CLOUD_BOOK_ALIGNMENT.md), or only TXT or one audio file. Archives are not offered for new books. The additional **Audio or video with SRT / VTT subtitles** option retains single-file timed import.
 2. Select files and check their contents. TXT must be UTF-8 under 10 MB. A synchronized book prepared by the service arrives as a ZIP with the strict book manifest contract and opens in the same wizard.
-3. Choose **Add book** after reviewing title, language and composition. Files are copied into Application Support; the server is asked only for a [book place](OPERATOR_CLOUD.md#what-is-included). Text-only reading and audio-only listening are supported.
+3. Choose **Add book** after reviewing title, language and composition. Files are copied into Application Support and never reach the backend; the app only asks it whether the account has Premium, which adding an own book needs ([purchases](PURCHASES.md#when-premium-ends)). Text-only reading and audio-only listening are supported.
 4. Open the item. Use the bottom controls to play, pause, skip ten seconds, or seek.
 5. Long-press transcript text and extend the native selection handles across words or paragraphs, including by dragging toward the scrolling edge. Choose **Add to Dictionary**.
 6. Open the **Dictionary** tab to see saved phrases and **Practice** to repeat them. Swipe to delete an entry.
@@ -40,7 +40,7 @@ SRT/WebVTT segments drive highlighting and automatic scrolling. Plain text remai
 - `TranscriptTextView` bridges UITextView for native selection and the dictionary edit-menu action. Highlight changes preserve the text and selection.
 - Video uses the same storage, player, and transcript model, with a video region above the transcript.
 
-Media stays local; background playback, local deletion and phrase translation are supported. Lock-screen controls, cloud library sync, arbitrary track editing and automatic alignment of untimed text remain outside the supported workflow. Contextual cloud translation requires explicit opt-in and a user-provided OpenAI key.
+Media stays local; background playback, local deletion and phrase translation are supported. Lock-screen controls, cloud library sync, arbitrary track editing and automatic alignment of untimed text remain outside the supported workflow. Contextual cloud translation requires explicit opt-in and goes through the account backend within the account's request allowance; the app has no personal OpenAI key.
 
 ## Validation
 
