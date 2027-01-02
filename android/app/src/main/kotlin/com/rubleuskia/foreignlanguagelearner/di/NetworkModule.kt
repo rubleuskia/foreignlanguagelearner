@@ -1,14 +1,18 @@
 package com.rubleuskia.foreignlanguagelearner.di
 
 import android.content.Context
+import com.rubleuskia.foreignlanguagelearner.BuildConfig
 import com.rubleuskia.foreignlanguagelearner.network.BookDownloadService
 import com.rubleuskia.foreignlanguagelearner.network.BuiltinLibraryService
 import com.rubleuskia.foreignlanguagelearner.network.account.AccountSession
+import com.rubleuskia.foreignlanguagelearner.network.di.AccountHttp
+import com.rubleuskia.foreignlanguagelearner.network.http.ClientVersion
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
+import okhttp3.OkHttpClient
 import java.io.File
 import javax.inject.Singleton
 
@@ -16,6 +20,11 @@ import javax.inject.Singleton
 @Module
 @InstallIn(SingletonComponent::class)
 object NetworkModule {
+    @Provides
+    @Singleton
+    fun clientVersion(): ClientVersion =
+        ClientVersion(BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE, BuildConfig.DEBUG)
+
     @Provides
     @Singleton
     fun bookDownloads(@ApplicationContext context: Context): BookDownloadService =
@@ -27,5 +36,6 @@ object NetworkModule {
     fun builtinLibrary(
         downloads: BookDownloadService,
         session: AccountSession,
-    ): BuiltinLibraryService = BuiltinLibraryService(downloads, authentication = session)
+        @AccountHttp client: OkHttpClient,
+    ): BuiltinLibraryService = BuiltinLibraryService(downloads, client, authentication = session)
 }

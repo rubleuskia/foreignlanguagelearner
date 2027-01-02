@@ -1141,6 +1141,8 @@
     <string name="this_sentence_is_too_long_for_automatic_translation">This sentence is too long for automatic translation.</string>
     <string name="this_subscription_was_bought_for_another_account_sign_in">This subscription was bought for another account. Sign in with that account to use it.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">This transcript has no timestamps. You can read and save phrases; synchronized scrolling requires SRT or WebVTT.</string>
+    <string name="this_version_of_the_app_is_no_longer_supported_update_it_to">This version of the app is no longer supported. Update it to use the catalog, translations and Premium. The books on this device stay available.</string>
+    <string name="this_version_of_the_app_is_no_longer_supported_update_the">This version of the app is no longer supported. Update the app to continue.</string>
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Time includes an open reader in the foreground and actual audio playback in the background. Reading and listening together count once.</string>
     <string name="time_with_books">Time with books</string>
     <string name="timed_track_requires_subtitles">Timed track %1$s requires subtitles.</string>
@@ -1232,9 +1234,11 @@
     <string name="untimed_track_must_not_reference_subtitles">Untimed track %1$s must not reference subtitles.</string>
     <string name="up_to_d_gb_of_your_own_books_in_the_cloud">Up to %1$d GB of your own books in the cloud.</string>
     <string name="up_to_d_questions_a_day_and_d_gb_of_downloads_a_day">Up to %1$d questions a day and %2$d GB of downloads a day.</string>
+    <string name="update">Update</string>
     <string name="update_book">Update book</string>
     <string name="update_phrase_audio">Update phrase audio</string>
     <string name="update_synchronization">Update synchronization</string>
+    <string name="update_the_app">Update the app</string>
     <string name="update_translations_only">Update translations only</string>
     <string name="updated">Updated: %1$s</string>
     <string name="updating">· Updating…</string>

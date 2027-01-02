@@ -1147,6 +1147,8 @@
     <string name="this_sentence_is_too_long_for_automatic_translation">Это предложение слишком длинное для автоматического перевода.</string>
     <string name="this_subscription_was_bought_for_another_account_sign_in">Эта подписка куплена для другого аккаунта. Войдите в него, чтобы ею пользоваться.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">В этом тексте нет временных меток. Читать и сохранять фразы можно; для синхронизации с аудио нужен SRT или WebVTT.</string>
+    <string name="this_version_of_the_app_is_no_longer_supported_update_it_to">Эта версия приложения больше не поддерживается. Обновите её, чтобы пользоваться каталогом, переводами и Premium. Книги на этом устройстве остаются доступны.</string>
+    <string name="this_version_of_the_app_is_no_longer_supported_update_the">Эта версия приложения больше не поддерживается. Обновите приложение, чтобы продолжить.</string>
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Время учитывает открытый экран чтения и воспроизведение аудио в фоне. Одновременное чтение и прослушивание считаются один раз.</string>
     <string name="time_with_books">Время с книгой</string>
     <string name="timed_track_requires_subtitles">Синхронизированной дорожке %1$s нужны субтитры.</string>
@@ -1238,9 +1240,11 @@
     <string name="untimed_track_must_not_reference_subtitles">Дорожка %1$s отмечена как несинхронизированная, но ссылается на субтитры.</string>
     <string name="up_to_d_gb_of_your_own_books_in_the_cloud">До %1$d ГБ своих книг в облаке.</string>
     <string name="up_to_d_questions_a_day_and_d_gb_of_downloads_a_day">До %1$d вопросов в день и %2$d ГБ загрузок в день.</string>
+    <string name="update">Обновить</string>
     <string name="update_book">Обновить книгу</string>
     <string name="update_phrase_audio">Обновить аудио фразы</string>
     <string name="update_synchronization">Обновить синхронизацию</string>
+    <string name="update_the_app">Обновите приложение</string>
     <string name="update_translations_only">Только обновить переводы</string>
     <string name="updated">Обновлено: %1$s</string>
     <string name="updating">· Обновление…</string>

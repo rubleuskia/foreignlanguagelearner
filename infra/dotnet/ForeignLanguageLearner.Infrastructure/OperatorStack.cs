@@ -42,6 +42,11 @@ internal sealed record OperatorOptions
     /// <summary>Alignment requests each person may create per UTC day: bounds repeated failing alignments, which use no hours.</summary>
     public int AlignmentDailyLimit { get; init; } = 10;
     public string TrialModel { get; init; } = "gpt-6-luna";
+    /// <summary>The oldest published version of each app that is still served, as <c>X.Y.Z</c>; older ones get <c>426 UPDATE_REQUIRED</c> and ask
+    /// the person to update. <c>null</c> serves every version.</summary>
+    public string? MinimumIosVersion { get; init; }
+    /// <inheritdoc cref="MinimumIosVersion"/>
+    public string? MinimumAndroidVersion { get; init; }
     /// <summary>
     /// Book worker tasks (8 vCPU each) that may align at once. 1 until the App Store release, 4 after it; bounded by the project's
     /// Fargate On-Demand vCPU quota of 32 (docs/PRODUCTION_CHECKLIST.md).
@@ -145,6 +150,8 @@ internal sealed class OperatorStack : Stack
         if (options.AlignmentDailyLimit is < 1 or > 1000) throw new ArgumentException("alignmentDailyLimit must be 1..1000");
         if (options.BookWorkerLimit is < 1 or > 10) throw new ArgumentException("bookWorkerLimit must be 1..10");
         BookWorkerLimit = options.BookWorkerLimit;
+        foreach (var (name, version) in new[] { ("minimumIosVersion", options.MinimumIosVersion), ("minimumAndroidVersion", options.MinimumAndroidVersion) })
+            if (version is not null && !Regex.IsMatch(version, @"\A[0-9]{1,4}(?:\.[0-9]{1,4}){2}\z")) throw new ArgumentException($"{name} must be a version like 1.2.0");
         // Kept in step with TranslationProtocol.ModelReasoning; the Lambda rejects any other model at start too.
         if (options.TrialModel is not ("gpt-6-luna" or "gpt-6.1-terra" or "gpt-6.1-sol"))
             throw new ArgumentException("trialModel must be a supported model");

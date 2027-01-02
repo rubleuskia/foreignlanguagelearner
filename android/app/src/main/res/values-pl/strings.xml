@@ -1147,6 +1147,8 @@
     <string name="this_sentence_is_too_long_for_automatic_translation">To zdanie jest za długie do automatycznego tłumaczenia.</string>
     <string name="this_subscription_was_bought_for_another_account_sign_in">Tę subskrypcję kupiono dla innego konta. Zaloguj się na nie, aby z niej korzystać.</string>
     <string name="this_transcript_has_no_timestamps_you_can_read_and_save">Ta transkrypcja nie ma znaczników czasu. Możesz czytać i zapisywać frazy; synchronizacja z audio wymaga SRT lub WebVTT.</string>
+    <string name="this_version_of_the_app_is_no_longer_supported_update_it_to">Ta wersja aplikacji nie jest już obsługiwana. Zaktualizuj ją, aby korzystać z katalogu, tłumaczeń i Premium. Książki na tym urządzeniu pozostają dostępne.</string>
+    <string name="this_version_of_the_app_is_no_longer_supported_update_the">Ta wersja aplikacji nie jest już obsługiwana. Zaktualizuj aplikację, aby kontynuować.</string>
     <string name="time_includes_an_open_reader_in_the_foreground_and_actual">Czas obejmuje otwarty ekran czytania oraz odtwarzanie audio w tle. Jednoczesne czytanie i słuchanie liczy się raz.</string>
     <string name="time_with_books">Czas z książką</string>
     <string name="timed_track_requires_subtitles">Zsynchronizowana ścieżka %1$s wymaga napisów.</string>
@@ -1238,9 +1240,11 @@
     <string name="untimed_track_must_not_reference_subtitles">Ścieżka %1$s jest oznaczona jako niezsynchronizowana, ale wskazuje napisy.</string>
     <string name="up_to_d_gb_of_your_own_books_in_the_cloud">Do %1$d GB własnych książek w chmurze.</string>
     <string name="up_to_d_questions_a_day_and_d_gb_of_downloads_a_day">Do %1$d pytań dziennie i %2$d GB pobierania dziennie.</string>
+    <string name="update">Zaktualizuj</string>
     <string name="update_book">Zaktualizuj książkę</string>
     <string name="update_phrase_audio">Zaktualizuj audio frazy</string>
     <string name="update_synchronization">Zaktualizuj synchronizację</string>
+    <string name="update_the_app">Zaktualizuj aplikację</string>
     <string name="update_translations_only">Tylko aktualizuj tłumaczenia</string>
     <string name="updated">Zaktualizowano: %1$s</string>
     <string name="updating">· Aktualizowanie…</string>

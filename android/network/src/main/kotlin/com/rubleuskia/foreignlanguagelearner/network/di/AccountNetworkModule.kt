@@ -11,6 +11,9 @@ import com.rubleuskia.foreignlanguagelearner.network.account.SecretsAccountCrede
 import com.rubleuskia.foreignlanguagelearner.network.cloud.CloudAlignmentClient
 import com.rubleuskia.foreignlanguagelearner.network.diagnostics.DiagnosticLog
 import com.rubleuskia.foreignlanguagelearner.network.feedback.FeedbackService
+import com.rubleuskia.foreignlanguagelearner.network.http.AppUpdateGate
+import com.rubleuskia.foreignlanguagelearner.network.http.ClientVersion
+import com.rubleuskia.foreignlanguagelearner.network.http.ClientVersionInterceptor
 import com.rubleuskia.foreignlanguagelearner.network.http.HttpExchange
 import com.rubleuskia.foreignlanguagelearner.network.report.SyncReportService
 import com.rubleuskia.foreignlanguagelearner.network.translation.AccountContextAnalysisProvider
@@ -34,7 +37,8 @@ annotation class AccountHttp
 
 /**
  * The account session and the clients that use it. `BookDownloadService` and `BuiltinLibraryService` are provided by
- * the app module (phase 2); `CloudAnalysisAvailability` is bound by the app, which owns the profile settings.
+ * the app module (phase 2), and so is the `ClientVersion`; `CloudAnalysisAvailability` is bound by the app, which owns
+ * the profile settings.
  */
 @Module
 @InstallIn(SingletonComponent::class)
@@ -48,7 +52,13 @@ object AccountNetworkModule {
     @Provides
     @Singleton
     @AccountHttp
-    fun httpClient(): okhttp3.OkHttpClient = HttpExchange.client(SHARED_TIMEOUT_SECONDS)
+    fun httpClient(
+        config: AccountConfig,
+        version: ClientVersion,
+        gate: AppUpdateGate,
+    ): okhttp3.OkHttpClient = HttpExchange.client(SHARED_TIMEOUT_SECONDS).newBuilder()
+        .addInterceptor(ClientVersionInterceptor(config.apiUrl.host, version, gate))
+        .build()
 
     @Provides
     @Singleton

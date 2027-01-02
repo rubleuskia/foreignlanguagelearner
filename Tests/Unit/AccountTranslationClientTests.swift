@@ -180,13 +180,14 @@ final class AccountTranslationClientTests: XCTestCase {
     func testOnlyAnAccountOrTheSettingFixesTheseFailures() {
         let others: [ContextAnalysisError] = [.invalidContext, .invalidLanguage, .inputTooLarge, .forbidden, .rateLimited, .networkUnavailable,
             .timeout, .serverError, .cancelled, .busy, .decodingFailure, .invalidOutput, .persistence, .unknown, .cloudOutcomeUnknown,
-            .cloudResultExpired, .trialExhausted, .questionLimitReached, .monthlyLimitReached, .dailyAttemptsReached]
+            .cloudResultExpired, .trialExhausted, .questionLimitReached, .monthlyLimitReached, .dailyAttemptsReached, .updateRequired]
         XCTAssertTrue(ContextAnalysisError.missingConfiguration.needsSetup)
         XCTAssertTrue(ContextAnalysisError.unauthorized.needsSetup)
         XCTAssertEqual(others.filter(\.needsSetup), [])
         XCTAssertEqual(others.filter(\.needsPremium), [.trialExhausted])
-        XCTAssertEqual(others.filter { !$0.allowsRetry }, [.trialExhausted, .questionLimitReached, .monthlyLimitReached, .dailyAttemptsReached])
-        XCTAssertEqual(others.filter(\.stopsAutomaticTranslation), [.trialExhausted, .monthlyLimitReached, .dailyAttemptsReached],
+        XCTAssertEqual(others.filter { !$0.allowsRetry }, [.trialExhausted, .questionLimitReached, .monthlyLimitReached, .dailyAttemptsReached,
+            .updateRequired])
+        XCTAssertEqual(others.filter(\.stopsAutomaticTranslation), [.trialExhausted, .monthlyLimitReached, .dailyAttemptsReached, .updateRequired],
                        "A day's questions do not stop the pages")
     }
 

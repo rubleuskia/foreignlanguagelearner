@@ -50,6 +50,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.account.rememberAccountActions
 import com.rubleuskia.foreignlanguagelearner.ui.cloud.CloudStorageSheet
 import com.rubleuskia.foreignlanguagelearner.ui.common.InlineProgress
 import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
+import com.rubleuskia.foreignlanguagelearner.ui.update.ServedVersionOnly
 
 /**
  * What the signed-in account has used, what Premium adds and, when the backend sells it, the subscription
@@ -57,10 +58,10 @@ import com.rubleuskia.foreignlanguagelearner.ui.common.localizedMessage
  * says the same without numbers. [limit] is set when a limit stopped the learner.
  */
 @Composable
-fun PremiumScreen(
-    limit: LibraryLimit? = null,
-    viewModel: PremiumViewModel = hiltViewModel(),
-) {
+fun PremiumScreen(limit: LibraryLimit? = null) = ServedVersionOnly { PremiumPage(limit) }
+
+@Composable
+private fun PremiumPage(limit: LibraryLimit?, viewModel: PremiumViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val account by viewModel.account.state.collectAsStateWithLifecycle()
     val activity = LocalActivity.current

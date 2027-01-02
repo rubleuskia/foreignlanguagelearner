@@ -25,7 +25,7 @@ struct ContentView: View {
             library
                 .tabItem { Label("Library", systemImage: "books.vertical") }
                 .tag(AppTab.library)
-            CatalogNavigationView()
+            CatalogTab()
                 .tabItem { Label("Catalog", systemImage: "square.grid.2x2") }
                 .tag(AppTab.catalog)
             // The first release ships without Exams; ExamsNavigationView returns to the tab bar later.

@@ -14,6 +14,12 @@ struct PremiumView: View {
     @State private var sessionEnded = false
 
     var body: some View {
+        if AppUpdateGate.shared.required {
+            UpdateRequiredView().navigationTitle("Premium").navigationBarTitleDisplayMode(.inline)
+        } else { page }
+    }
+
+    private var page: some View {
         ScrollViewReader { scroll in form
             // The answer to a purchase stands above the plans, and is brought into view at large text sizes too.
             // Bought from the plans below, Premium shows as active at the top of the page.

@@ -68,6 +68,7 @@ public sealed class CloudStackTests
                     variables["PREMIUM_STORAGE_GIGABYTES"]!.ToString(), variables["PREMIUM_ALIGNMENT_HOURS"]!.ToString(),
                     variables["ALIGNMENT_DAILY_LIMIT"]!.ToString(), variables["DOWNLOAD_DAILY_GIGABYTES"]!.ToString()));
                 Assert.Equal(("150", "600"), (variables["TRIAL_DAILY_ATTEMPTS"]!.ToString(), variables["PREMIUM_DAILY_ATTEMPTS"]!.ToString()));
+                Assert.Equal(("", ""), (variables["MINIMUM_IOS_VERSION"]!.ToString(), variables["MINIMUM_ANDROID_VERSION"]!.ToString()));
                 Assert.Null(variables["FREE_CATALOG_BOOKS"]);
             });
         // The owner hears of the daily limits of all users together at 80%, before they refuse everyone.
@@ -192,6 +193,13 @@ public sealed class CloudStackTests
             GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
             LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
             BookWorkerLimit = 0,
+        }));
+        using var unreadable = new Fixture();
+        Assert.Throws<ArgumentException>(() => new OperatorStack(unreadable.App, "Operator", Env, unreadable.Code, new OperatorOptions
+        {
+            GoogleClientId = "123-abc.apps.googleusercontent.com", GoogleClientSecretArn = GoogleSecret,
+            LoginDomainPrefix = "fll-operator-123456789012", DailyModelLimit = 50, OpenAiSecretArn = OpenAi, AlignmentEnabled = true,
+            MinimumIosVersion = "1.2",
         }));
     }
 

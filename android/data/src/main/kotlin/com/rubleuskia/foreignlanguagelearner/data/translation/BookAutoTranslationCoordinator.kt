@@ -77,7 +77,7 @@ class BookTranslationGateways(val pages: PageTranslationGateway, val sentences: 
  * and shown sentence by sentence. A sentence too long for a page request is asked for alone through
  * [ContextAnalysisGateway], as every sentence was before.
  *
- * When the account has no requests left ([ContextAnalysisError.outOfRequests]) the queue of the book stops: nothing
+ * When the account has no requests left ([ContextAnalysisError.stopsAutomaticTranslation]) the queue of the book stops: nothing
  * more is asked until the book is opened again or a newer answer of the account backend ([allowance]) shows requests
  * left, and [State.limit] names the reason while the page on screen has sentences waiting.
  *
@@ -547,7 +547,7 @@ class BookAutoTranslationCoordinator(
         } catch (error: CancellationException) {
             throw error
         } catch (error: ContextAnalysisException) {
-            if (error.error.outOfRequests) {
+            if (error.error.stopsAutomaticTranslation) {
                 halt(error.error, asked, token)
             } else {
                 val tooLong = alone != null && error.error == ContextAnalysisError.INPUT_TOO_LARGE

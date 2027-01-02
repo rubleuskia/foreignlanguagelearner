@@ -75,6 +75,7 @@ import com.rubleuskia.foreignlanguagelearner.ui.premium.PremiumViewModel
 import com.rubleuskia.foreignlanguagelearner.ui.reader.ReaderScreen
 import com.rubleuskia.foreignlanguagelearner.ui.settings.SettingsScreen
 import com.rubleuskia.foreignlanguagelearner.ui.translation.TranslationHelpScreen
+import com.rubleuskia.foreignlanguagelearner.ui.update.ServedVersionOnly
 import com.rubleuskia.foreignlanguagelearner.ui.youtube.YouTubeReaderScreen
 import kotlinx.serialization.Serializable
 import kotlin.reflect.KClass
@@ -349,7 +350,9 @@ private fun ProfilePages(navController: NavHostController) {
             ) {
                 composable<Route.Library> { LibraryScreen(navController) }
                 composable<Route.Dictionary> { DictionaryScreen(navController) }
-                composable<Route.Catalog> { CatalogScreen(navController) }
+                composable<Route.Catalog> {
+                    ServedVersionOnly { CatalogScreen(navController) }
+                }
                 composable<Route.Activity> { ActivityScreen() }
                 composable<Route.Settings> { SettingsScreen(navController) }
                 composable<Route.Account> { AccountScreen() }
@@ -358,7 +361,9 @@ private fun ProfilePages(navController: NavHostController) {
                 composable<Route.QuickGuide> { OnboardingGuideScreen() }
                 composable<Route.BookDetail> { BookDetailScreen(navController, it.toRoute<Route.BookDetail>().itemID) }
                 composable<Route.BookFiles> { BookFilesScreen() }
-                composable<Route.BuiltinLibrary> { BuiltinLibraryScreen(navController) }
+                composable<Route.BuiltinLibrary> {
+                    ServedVersionOnly { BuiltinLibraryScreen(navController) }
+                }
                 composable<Route.ImportWizard> { ImportWizardScreen(navController) }
                 composable<Route.LegacyImport> { LegacyImportScreen(navController) }
                 composable<Route.DictionaryEntry> { DictionaryEntryScreen(navController) }
@@ -378,13 +383,14 @@ private fun ProfilePages(navController: NavHostController) {
                     }
                 }
                 composable<Route.CatalogGenre> {
-                    CatalogGenreScreen(
-                        navController,
-                        it.toRoute<Route.CatalogGenre>().id,
-                    )
+                    ServedVersionOnly { CatalogGenreScreen(navController, it.toRoute<Route.CatalogGenre>().id) }
                 }
-                composable<Route.CatalogBook> { CatalogDetailScreen(navController, it.toRoute<Route.CatalogBook>().id) }
-                composable<Route.CatalogRequests> { CatalogRequestsScreen(navController) }
+                composable<Route.CatalogBook> {
+                    ServedVersionOnly { CatalogDetailScreen(navController, it.toRoute<Route.CatalogBook>().id) }
+                }
+                composable<Route.CatalogRequests> {
+                    ServedVersionOnly { CatalogRequestsScreen(navController) }
+                }
                 composable<Route.CloudAlignment> { CloudAlignmentScreen(navController) }
                 composable<Route.CloudAlignmentJob> { CloudAlignmentJobScreen(navController) }
                 composable<Route.TranslationHelp> { TranslationHelpScreen(navController) }

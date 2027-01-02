@@ -122,8 +122,7 @@ actor CloudAlignmentService {
     private let downloads: BookDownloadService
     private let baseURL: URL
     init(authentication: AccountSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
-            session: URLSession(configuration: .ephemeral)), downloads: BookDownloadService = .shared, send: FileUpload? = nil) {
+         client: any ContextAnalysisHTTPClient = AppAPIClient(), downloads: BookDownloadService = .shared, send: FileUpload? = nil) {
         self.authentication = authentication; self.client = client; self.baseURL = baseURL
         self.downloads = downloads
         let config = URLSessionConfiguration.ephemeral

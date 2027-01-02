@@ -39,8 +39,9 @@ class PageTranslationLimitsTest {
             ContextAnalysisError.TRIAL_EXHAUSTED,
             ContextAnalysisError.MONTHLY_LIMIT_REACHED,
             ContextAnalysisError.DAILY_ATTEMPTS_REACHED,
+            ContextAnalysisError.UPDATE_REQUIRED,
         )
-        assertEquals(out, ContextAnalysisError.entries.filter { it.outOfRequests })
+        assertEquals(out, ContextAnalysisError.entries.filter { it.stopsAutomaticTranslation })
         for (error in out) assertFalse(error.allowsRetry, error.name)
         assertEquals(
             listOf(ContextAnalysisError.TRIAL_EXHAUSTED),

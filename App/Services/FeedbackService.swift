@@ -54,7 +54,7 @@ actor FeedbackService {
     private let client: any ContextAnalysisHTTPClient
 
     init(authentication: AccountSession = .shared, baseURL: URL = BuiltinLibraryService.baseURL,
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral))) {
+         client: any ContextAnalysisHTTPClient = AppAPIClient()) {
         self.authentication = authentication; self.baseURL = baseURL; self.client = client
     }
 

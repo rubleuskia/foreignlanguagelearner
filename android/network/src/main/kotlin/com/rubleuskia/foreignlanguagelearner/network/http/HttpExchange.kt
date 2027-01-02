@@ -21,7 +21,7 @@ class HttpReply(val code: Int, val body: ByteArray, val headers: Headers) {
     val text: String get() = body.toString(Charsets.UTF_8)
 }
 
-/** Why an exchange produced no reply: the three `URLError` cases the iOS clients distinguish. */
+/** Why an exchange produced no reply to use: the three `URLError` cases the iOS clients distinguish and a refused version. */
 enum class HttpFailure(
     /** The English key the UI localizes; iOS shows the system text of the `URLError` instead. */
     val userMessage: String,
@@ -29,6 +29,9 @@ enum class HttpFailure(
     TIMEOUT("The request timed out. Try again."),
     CANCELLED("The request was cancelled."),
     NETWORK("No network connection. Check the connection and try again."),
+
+    /** The backend no longer serves this version of the app ([UpdateRequiredException]). */
+    UPDATE_REQUIRED("This version of the app is no longer supported. Update the app to continue."),
 }
 
 object HttpExchange {
@@ -59,6 +62,7 @@ object HttpExchange {
 
     /** `URLError.code` of an OkHttp failure: call and socket timeouts, an explicit cancel, anything else is the network. */
     fun classify(error: IOException): HttpFailure = when {
+        error is UpdateRequiredException -> HttpFailure.UPDATE_REQUIRED
         error is InterruptedIOException && error.message == TIMEOUT_MESSAGE -> HttpFailure.TIMEOUT
         error is InterruptedIOException -> HttpFailure.TIMEOUT
         error.message == "Canceled" -> HttpFailure.CANCELLED

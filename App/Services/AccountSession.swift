@@ -115,8 +115,7 @@ actor AccountSession {
 
     init(clientID: String = AccountSession.clientID, loginURL: URL = AccountSession.loginURL,
          apiURL: URL = BuiltinLibraryService.baseURL, store: any AccountCredentialStoring = KeychainAccountCredentialStore(),
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
-            session: URLSession(configuration: .ephemeral))) {
+         client: any ContextAnalysisHTTPClient = AppAPIClient()) {
         self.clientID = clientID; self.loginURL = loginURL; self.apiURL = apiURL; self.store = store; self.client = client
     }
     /// The hosted sign-in that goes straight to the provider's own page.

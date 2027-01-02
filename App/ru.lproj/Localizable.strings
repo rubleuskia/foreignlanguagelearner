@@ -1358,3 +1358,7 @@
 "Every phrase in the dictionary translated by the model, precise translations included, will ask for its translation again when you open it, and so will the pages of your books. This uses requests. Translations you wrote yourself stay." = "Все фразы словаря, которые перевёл ИИ, в том числе точно, запросят перевод заново, когда вы их откроете. Страницы книг тоже. На это уйдут запросы. Переводы, которые вы написали сами, останутся.";
 "Saved answers were reset." = "Сохранённые ответы сброшены.";
 "Could not reset the saved answers. Try again." = "Не удалось сбросить сохранённые ответы. Попробуйте ещё раз.";
+"Update the app" = "Обновите приложение";
+"Update" = "Обновить";
+"This version of the app is no longer supported. Update it to use the catalog, translations and Premium. The books on this device stay available." = "Эта версия приложения больше не поддерживается. Обновите её, чтобы пользоваться каталогом, переводами и Premium. Книги на этом устройстве остаются доступны.";
+"This version of the app is no longer supported. Update the app to continue." = "Эта версия приложения больше не поддерживается. Обновите приложение, чтобы продолжить.";

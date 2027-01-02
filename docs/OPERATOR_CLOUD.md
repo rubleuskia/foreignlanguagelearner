@@ -172,6 +172,24 @@ credits or a bad prompt; `live-test backend` does. To run the check at once, inv
 aws lambda invoke --region eu-north-1 --function-name MODEL_CHECK_FUNCTION_NAME /dev/stdout
 ```
 
+<a id="app-version"></a>
+**Version of the app.** Both apps send `X-Client: ios/0.1.0/4.1/release`: the platform, the version people see in the store, the build number and the kind
+of build. Nothing in it is about the person or the phone. `api_refused`, `operator_api_error` and `book_alignment_api_error` carry it in `client`, so errors can be
+split by release in Logs Insights:
+
+```
+filter event = "api_refused" | stats count() by client, route, code
+```
+
+To retire a broken version, set `minimumIosVersion` or `minimumAndroidVersion` (`X.Y.Z`) in the `context` of `.cloud-control/config.json` and deploy the
+operator stacks. Older release builds then get `426 UPDATE_REQUIRED` on every route except purchase reports (`POST /v1/purchases/apple` and `/google`),
+`DELETE /v1/me` and `/v1/feedback`, and ask the person to update; the books on the device still open. Requests without the header, with an unreadable one or from a debug
+build are served. Remove the setting to serve every version again; the app asks anew at its next launch.
+
+**Raise it only when everyone can already install the new version:** the update is out in every country, and a staged rollout on Google Play has reached 100 %.
+Otherwise the app closes the catalog and points to a store that has nothing newer. Why it works this way:
+[the decision](../knowledgebase/decisions/2027-01-02-an-outdated-app-is-refused-by-the-backend-and-keeps-its-books.md).
+
 The server keys are loaded lazily from a JSON secret
 (`{"api_key":"PRIMARY_KEY","fallback_api_key":"SPARE_KEY","fallback_model":"gpt-6-luna"}`; only `api_key` is required),
 cached only in the warm handler process and never fetched by health, login or audio routes.

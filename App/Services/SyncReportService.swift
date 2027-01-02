@@ -104,7 +104,7 @@ actor SyncReportService {
     private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
     init(authentication: AccountSession = .shared,
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(session: URLSession(configuration: .ephemeral))) {
+         client: any ContextAnalysisHTTPClient = AppAPIClient()) {
         self.authentication = authentication; self.client = client
     }
 

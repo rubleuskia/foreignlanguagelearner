@@ -81,6 +81,8 @@ enum ContextAnalysisError: String, Codable, Error, Equatable, Sendable {
     case questionLimitReached
     case monthlyLimitReached
     case dailyAttemptsReached
+    /// The backend no longer serves this version of the app (`AppAPIClient`).
+    case updateRequired
 }
 
 extension ContextAnalysisError {
@@ -93,10 +95,16 @@ extension ContextAnalysisError {
     /// Another attempt may succeed now, which it cannot for want of an account or before a used-up limit starts anew.
     var allowsRetry: Bool {
         !needsSetup && !needsPremium && self != .questionLimitReached && self != .monthlyLimitReached && self != .dailyAttemptsReached
+            && self != .updateRequired
     }
-    /// The requests of the account have run out, for life, for the month or for the day: the automatic translation of a book
-    /// sends nothing more after this answer.
-    var stopsAutomaticTranslation: Bool { self == .trialExhausted || self == .monthlyLimitReached || self == .dailyAttemptsReached }
+    /// The requests of the account have run out, for life, for the month or for the day, or this version of the app is no longer
+    /// served: the automatic translation of a book sends nothing more after this answer.
+    var stopsAutomaticTranslation: Bool {
+        self == .trialExhausted || self == .monthlyLimitReached || self == .dailyAttemptsReached || self == .updateRequired
+    }
+    /// Requests the account gets later lift it: the next month or Premium. The attempts of a day and a refused version of the app
+    /// are not in the account's answer.
+    var endsWithNewRequests: Bool { self == .trialExhausted || self == .monthlyLimitReached }
 
     var userMessage: String {
         switch self {
@@ -120,6 +128,7 @@ extension ContextAnalysisError {
         case .questionLimitReached: "You have used today's questions. More tomorrow."
         case .monthlyLimitReached: "You have used all contextual translations for this month. New ones start on the 1st."
         case .dailyAttemptsReached: "Too many requests today. Try again tomorrow."
+        case .updateRequired: "This version of the app is no longer supported. Update the app to continue."
         case .unknown: "Context analysis failed for an unknown reason."
         }
     }

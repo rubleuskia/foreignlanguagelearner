@@ -151,8 +151,7 @@ actor BuiltinLibraryService {
     private let authentication: AccountSession
     private let client: any ContextAnalysisHTTPClient
     init(authentication: AccountSession = .shared,
-         client: any ContextAnalysisHTTPClient = URLSessionContextAnalysisHTTPClient(
-            session: URLSession(configuration: .ephemeral)), downloads: BookDownloadService = .shared) {
+         client: any ContextAnalysisHTTPClient = AppAPIClient(), downloads: BookDownloadService = .shared) {
         self.authentication = authentication; self.client = client
         self.downloads = downloads
     }

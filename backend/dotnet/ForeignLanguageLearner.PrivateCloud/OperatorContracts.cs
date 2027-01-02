@@ -2,6 +2,7 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 using Amazon.Runtime;
+using ForeignLanguageLearner.Cloud;
 
 namespace ForeignLanguageLearner.PrivateCloud;
 
@@ -232,13 +233,15 @@ internal sealed record ApiErrorLog
     [JsonPropertyName("event")] public required string Event { get; init; }
     [JsonPropertyName("route")] public required string? Route { get; init; }
     [JsonPropertyName("errors")] public required IReadOnlyList<string> Errors { get; init; }
+    /// <summary>The app that sent the request (<see cref="ClientVersion"/>), so errors can be told apart by release.</summary>
+    [JsonPropertyName("client")] public required string? Client { get; init; }
 
-    public static ApiErrorLog Of(string name, string? route, Exception error)
+    public static ApiErrorLog Of(string name, CloudRequest request, Exception error)
     {
         List<string> errors = [];
         for (var current = error; current is not null && errors.Count < 5; current = current.InnerException)
             errors.Add(current is AmazonServiceException { ErrorCode: { Length: > 0 } code } ? $"{current.GetType().Name}:{code}" : current.GetType().Name);
-        return new ApiErrorLog { Event = name, Route = route, Errors = errors };
+        return new ApiErrorLog { Event = name, Route = request.Route, Errors = errors, Client = ClientVersion.Of(request)?.ToString() };
     }
 }
 

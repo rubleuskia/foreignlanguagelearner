@@ -23,6 +23,7 @@ internal static class BookFunctions
         var request = new CloudRequest(source);
         try
         {
+            MinimumVersions.Configured().Require(request);
             // Anonymous: a guest sees what the catalog has before signing in.
             if (CatalogApi.IsPublic(request.Route))
             {
@@ -86,10 +87,14 @@ internal static class BookFunctions
                 _ => throw new CloudException("NOT_FOUND", 404),
             };
         }
-        catch (CloudException error) { return Error(error.Code, error.Status); }
+        catch (CloudException error)
+        {
+            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiRefusedLog.Of(request, error)));
+            return Error(error.Code, error.Status);
+        }
         catch (Exception error)
         {
-            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiErrorLog.Of("book_alignment_api_error", request.Route, error)));
+            context.Logger.LogLine(PrivateCloudJson.Serialize(ApiErrorLog.Of("book_alignment_api_error", request, error)));
             return Error("INFRASTRUCTURE_FAILURE", 500);
         }
     }
