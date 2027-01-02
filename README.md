@@ -65,4 +65,4 @@ Workflows become available after these files are pushed to GitHub. See [release 
 - `knowledgebase/`: what the system is now ([PROJECT.md](knowledgebase/PROJECT.md)), why ([DECISIONS.md](knowledgebase/DECISIONS.md)) and what changed when ([CHANGELOG.md](knowledgebase/CHANGELOG.md)).
 - `AGENTS.md`: the rules for coding agents and the map of where project knowledge lives; `CLAUDE.md`, `GEMINI.md` and `.cursor/rules/` import it.
 
-The shipped app uses SwiftData and local file storage. ZIPFoundation is pinned for streamed local archive inspection; the app has no configured backend endpoint or analytics. The repository's undeployed cloud-alignment backend remains gated on its documented benchmarks. The app icon is a development placeholder; replace it before release.
+The shipped app uses SwiftData and local file storage. ZIPFoundation is pinned for streamed local archive inspection. The address of the account backend, the deployed operator stack, is built into both clients ([PROJECT.md](knowledgebase/PROJECT.md), [cloud rollout](docs/CLOUD_ROLLOUT.md)); the app has no analytics. The app icon is a development placeholder; replace it before release.

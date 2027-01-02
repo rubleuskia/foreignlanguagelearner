@@ -1,6 +1,14 @@
 # .NET backend deployment plan for AWS
 
-Date: 2026-12-18. Status: **scale-to-zero implemented on `codex/dotnet-aws-deployment` (section 2); not yet merged, tagged, deployed or accepted in AWS**.
+Status: **historical record.** This is the plan of 2026-12-18 and it was carried out: the .NET backend, the C# CDK and
+scale-to-zero for the book worker are merged and deployed. It no longer describes the deployment. The rule of section 2
+that one worker at most runs was replaced by the `bookWorkerLimit` setting
+([decision of 2026-12-24](../knowledgebase/decisions/2026-12-24-alignment-workers-run-on-8-vcpu-four-at-release.md)),
+and the baseline, branches, release tags and blockers below are those of 2026-12-18. Current references: the worker and its
+controller in [cloud book alignment](CLOUD_BOOK_ALIGNMENT.md), the backend in [operator cloud](OPERATOR_CLOUD.md),
+deployment in [Cloud Control](CLOUD_CONTROL.md).
+
+Date: 2026-12-18. Status at that date: **scale-to-zero implemented on `codex/dotnet-aws-deployment` (section 2); not yet merged, tagged, deployed or accepted in AWS**.
 
 Live baseline checked 2026-12-18 (read-only): both operator stacks run `v0.0.1-backend.289`
 (Python, `UPDATE_COMPLETE`); the book worker service is at desired 0 only through manual drift

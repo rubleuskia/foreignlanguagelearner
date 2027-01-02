@@ -194,7 +194,7 @@ A durable `paused` flag in the control item (`owner=control`, `job_id=book-worke
 claims; Cloud Control sets it before deploying, waits for zero tasks, forces the service back to
 zero if CloudFormation rolls back, and resumes admission only after a verified deployment.
 Alarms: idle compute for five minutes, starved demand for 20 minutes, more worker tasks than the limit,
-and a silent controller. See the [deployment plan](DOTNET_AWS_DEPLOYMENT_PLAN.md).
+and a silent controller. The plan this was built from is kept as a [historical record](DOTNET_AWS_DEPLOYMENT_PLAN.md).
 API/dispatch errors, queue age, DLQ messages and table throttles raise operational alarms.
 
 The worker independently checks pinned ZIP bytes and SHA-256; rejects unsafe/duplicate paths,

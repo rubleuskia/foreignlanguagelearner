@@ -33,7 +33,7 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 - [CLOUD_CONTROL.md](CLOUD_CONTROL.md) — the local Cloud Control panel: connecting AWS, release tags, prepare, deploy, roll back, API suites.
 - [CLOUD_CONTROL_OBSERVABILITY.md](CLOUD_CONTROL_OBSERVABILITY.md) — diagnostics and manual API tests in the panel.
 - [CLOUD_ROLLOUT.md](CLOUD_ROLLOUT.md) — the two-stage rollout: the private operator backend (deployed) and the paid service (not implemented).
-- [DOTNET_AWS_DEPLOYMENT_PLAN.md](DOTNET_AWS_DEPLOYMENT_PLAN.md) — the .NET backend deployment plan with scale-to-zero for the book worker (2026-12-18).
+- [DOTNET_AWS_DEPLOYMENT_PLAN.md](DOTNET_AWS_DEPLOYMENT_PLAN.md) — historical record: the .NET backend deployment plan with scale-to-zero for the book worker (2026-12-18), carried out.
 - [ALIGNMENT_BENCHMARKS.md](ALIGNMENT_BENCHMARKS.md) — the cloud alignment benchmark procedure and its deferred pipeline gate.
 - [AUDIO_PILOT_BENCHMARK.md](AUDIO_PILOT_BENCHMARK.md) — the measured Polish audio pilot runs (2026-11-10).
 - [RELEASING.md](RELEASING.md) — Apple and Google Play credentials, GitHub environments, first-release steps.

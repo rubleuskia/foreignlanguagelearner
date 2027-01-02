@@ -86,8 +86,8 @@ another text answers `409 IDEMPOTENCY_CONFLICT`. While three messages wait for a
 deleted and what is kept: [accounts](ACCOUNTS.md#deleting-an-account).
 
 **Alignment workers.** At most `bookWorkerLimit` Fargate workers align books at once (CDK context, default 1, 1..10;
-Lambda env `BOOK_WORKER_LIMIT`; Cloud Control may set it in the context). It is 1 until the App Store release and 5 after
-it; see [queue and estimate](CLOUD_BOOK_ALIGNMENT.md#queue-and-estimate) for what the apps show while books wait.
+Lambda env `BOOK_WORKER_LIMIT`; Cloud Control may set it in the context). It is 1 until the App Store release and 4 after
+it (4 × 8 vCPU fill the Fargate quota of 32); see [queue and estimate](CLOUD_BOOK_ALIGNMENT.md#queue-and-estimate) for what the apps show while books wait.
 
 **Question quota.** Sentence questions (`POST /v1/sentence-questions`, kind `question`, see
 [PARALLEL_TEXT.md](PARALLEL_TEXT.md#4-backend-route-post-v1sentence-questions)) are model requests like the
