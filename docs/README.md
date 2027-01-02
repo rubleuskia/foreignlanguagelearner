@@ -45,6 +45,8 @@ What the system is now is in [`knowledgebase/PROJECT.md`](../knowledgebase/PROJE
 
 ## Plans and design records (dated; the code may have moved on)
 
+- [MONITORING_PLAN_2027-01.md](MONITORING_PLAN_2027-01.md) — monitoring after go-live without third-party SDKs: the owner's decision on SDKs, the three phases, metrics, alarms, open questions; not decided or implemented yet (RU, 2027-01-02).
+- [MONITORING_AUDIT_2027-01.md](MONITORING_AUDIT_2027-01.md) — what the code records today about errors, crashes, purchases, book downloads, new-book uploads and timings, and what is missing; the basis of the monitoring plan (RU, 2027-01-02).
 - [ANDROID_IMPLEMENTATION_PLAN.md](ANDROID_IMPLEMENTATION_PLAN.md) — the plan and phase table of the Android port, with status per phase (RU).
 - [MOBILE_UX_REDESIGN.md](MOBILE_UX_REDESIGN.md) — the iOS screen redesign proposal and its implementation notes (RU, 2026-12-19).
 - [NEW_USER_FLOW_REVIEW.md](NEW_USER_FLOW_REVIEW.md) — a review of the first-run flow before the first users (RU, 2026-12-22).

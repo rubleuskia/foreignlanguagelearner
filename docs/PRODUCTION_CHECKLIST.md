@@ -459,6 +459,36 @@ below is an owner action in Play Console, Google Cloud or GitHub before the firs
 - [ ] Record target-region (eu-north-1) prices and measured alignment runtime. See
   [alignment architecture](AWS_ALIGNMENT_BACKEND_ARCHITECTURE.md) and [benchmarks](ALIGNMENT_BENCHMARKS.md).
 
+## Monitoring after launch
+
+Nothing here is decided or built yet. The plan is in [the monitoring plan](MONITORING_PLAN_2027-01.md) (in Russian), what
+the code records today is in [the monitoring audit](MONITORING_AUDIT_2027-01.md).
+
+- [ ] **Decide whether the first public build ships without third-party SDKs.** Why: the prepared store answers say
+  "No analytics, no advertising ID", and a crash or analytics SDK, or an own telemetry route, changes
+  `App/PrivacyInfo.xcprivacy`, App Privacy, Data safety and the privacy policy. The three options and what each changes
+  are in [the plan](MONITORING_PLAN_2027-01.md); record the choice in `knowledgebase/decisions/` and fill in the store
+  forms to match it.
+- [ ] **Decide what "uploads of new books" counts.** Why: the code has five flows that fit (own books sent for cloud
+  alignment, local import, adding a catalog or built-in book, new catalog books, the weekly refresh); only local import
+  is invisible to the backend, so the choice decides whether a client-side counter is needed.
+- [ ] **Put the client version header and the minimum supported version into the first public build of both apps.**
+  Why: neither can be added to a build that is already installed; without the header the backend cannot split errors
+  by release, and without the minimum version a broken build cannot be retired.
+- [ ] **Decide whether purchase events may be logged, then add them.** Why: the backend writes no log line or metric
+  about a purchase, renewal, refund or store notification, and the decision of 2026-12-23 says no event log is kept;
+  a log that is not a source of entitlements needs its own decision record. Do it before the sandbox purchase tests,
+  so that the lines can be checked against the real stores.
+- [ ] **Count issued download addresses and alignment job transitions as CloudWatch metrics, and add one dashboard.**
+  Why: book downloads and job outcomes are not counted anywhere today, and the API access log is kept for one week.
+  Check the CloudWatch price of the new metrics, alarms and dashboard first.
+- [ ] **Choose long-term storage for dSYM and `mapping.txt` and copy them there in both publish workflows.** Why: the
+  dSYM is kept for 7 days and `mapping.txt` for 30 days as workflow artifacts; a crash from an older build is
+  unreadable after that.
+- [ ] **Write down the post-release review: which consoles, how often, what stops a rollout.** Why: without an SDK
+  the only crash sources are Xcode Organizer, App Store Connect and Android vitals, and nothing in the repository
+  says who looks at them or when.
+
 ## On publication day
 
 - [ ] Record the first publication date (in `AGENTS.md` and `knowledgebase/PROJECT.md`). From then on
